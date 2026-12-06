@@ -128,12 +128,15 @@ def plan_problem(root, script=None):
         from enforce_gates import plan_problem as check, analysis_plan_for
     finally:
         del sys.path[:2]
-    plans = [plan]
+    # One plan per script: a script in a paper folder under data/ uses that paper's plan (as the hook does),
+    # any other script the manifest's plan.
     if script is not None and Path(script).resolve().is_relative_to((root / 'data').resolve()):
-        own = analysis_plan_for(Path(script).resolve())
-        if own.resolve() != plan:
-            plans.append(own.resolve())
-    for item in plans:
+        own = analysis_plan_for(Path(script).resolve()).resolve()
+        if own.parent != (root / 'data').resolve():
+            if not own.is_relative_to(root.resolve()):
+                return f'analysis plan escapes the paper folder: {own}'
+            plan = own
+    for item in [plan]:
         problem = check(item, 'analysis')
         label = item.relative_to(root.resolve()).as_posix() if item.is_relative_to(root.resolve()) else str(item)
         if problem == 'missing':
@@ -148,14 +151,21 @@ def run_script(args):
     if not args:
         print('usage: manuwright run data/py/<script>.py [args...]', file=sys.stderr)
         return 2
-    script = Path(args[0])
-    if script.exists():
-        args = [str(script.resolve()), *args[1:]]  # the script runs from the paper folder
+    if args[0].startswith('-'):
+        print('manuwright run: give the script first (python options such as -c, -m or -u are not taken)',
+              file=sys.stderr)
+        return 2
     try:
         root, paper_id = paper([])
-        problem = plan_problem(root, args[0] if script.exists() else None)
+        script = Path(args[0])
+        script = script if script.is_absolute() or script.exists() else root / script
+        args = [str(script.resolve()), *args[1:]]  # the script runs from the paper folder
+        problem = plan_problem(root, args[0])
         if problem:
             print(f'manuwright run: BLOCKED (Rule 7): {problem}', file=sys.stderr)
+            return 2
+        if not script.is_file():
+            print(f'manuwright run: script not found: {script}', file=sys.stderr)
             return 2
         claim_env(env_dir(paper_id), root)
         python = python_of(env_dir(paper_id))

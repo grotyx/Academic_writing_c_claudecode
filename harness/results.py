@@ -77,7 +77,7 @@ def validate_bindings(root, manifest, paper_id, artifacts, checker, results_dir=
         if len(values) != 1 or str(record['raw']).strip() != raw.strip():
             raise ValueError(f'result does not match exact CSV cell: {key}')
         records[key] = (record, checker.ResultNumber(values[0], checker.UNARY_DASH_RE.sub('-', raw.translate(checker.TYPOGRAPHIC)), path, row,
-                                                  source['column']))
+                                                  source['column'], checker.number_texts(raw)[0]))
     by_artifact = {inside(root, a): [] for a in artifacts}
     for binding in data['bindings']:
         path = inside(root, binding['artifact'])

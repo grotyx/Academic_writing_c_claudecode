@@ -91,7 +91,7 @@ expected_terms: eligibility criteria; excluded; prior surgery
 [/CHANGE]
 ```
 
-검증 게이트는 `scripts/check_revision_claims.py`로 실행한다. 이 스크립트는 (a) 해당 revised 섹션 파일 존재, (b) `expected_terms`가 revised 섹션에 포함되는지, (c) 응답서의 `Revised text:` 문구가 revised 섹션에 실제로 있는지, (d) 원본 섹션 파일이 있으면 revised 섹션이 원본과 동일하지 않은지 확인한다. 불일치 시 `GATE FAIL`을 출력하므로 원고를 고치거나 응답 문구를 수정한다 (최대 2회).
+검증 게이트는 `scripts/check_revision_claims.py`로 실행한다. 이 스크립트는 (a) 해당 revised 섹션 파일 존재, (b) `expected_terms`가 revised 섹션에 포함되는지, (c) 응답서의 `Revised text:` 문구가 revised 섹션에 실제로 있는지, (d) 원본 섹션 파일이 있으면 revised 섹션이 원본과 동일하지 않은지 확인한다. (e) v1.10.16부터 주장한 변경이 실제로 바뀐 자리에 있어야 한다: `Revised text:` 문장이 추가되거나 바뀐 문장 중에 있거나, `Revised text:`가 없으면 `expected_terms` **모두**가 바뀐 문장 안에 있어야 한다. 문장을 지우기만 한 개정은 지운 자리 바로 앞뒤 문장을 가리키면 된다. 응답서가 `revision/REVn/` 밖에 있으면 개정 파일의 REVn으로 직전 제출본을 찾는다. HTML 주석 안의 변경은 개정으로 보지 않는다. 불일치 시 `GATE FAIL`을 출력하므로 원고를 고치거나 응답 문구를 수정한다 (최대 2회).
 
 ```powershell
 python scripts/check_revision_claims.py drafts/revision/REV1/response_letter_REV1.md --strict

@@ -123,7 +123,11 @@ def _parse_article(elem):
     authors = []
     last_names = []
     parts = []  # [last, initials, fore name] per author, for journal-specific name formats
-    for au in elem.findall(".//Author"):
+    book = elem.find(".//BookDocument")
+    # a Bookshelf chapter lists editors too: only its authors are the citation's authors
+    author_elems = (elem.findall(".//AuthorList[@Type='authors']/Author") if book is not None else []) \
+        or elem.findall(".//Author")
+    for au in author_elems:
         ln = au.findtext("LastName", "")
         ini = au.findtext("Initials", "")
         if ln:
@@ -137,7 +141,7 @@ def _parse_article(elem):
 
     # Journal
     ji = elem.find(".//Journal/JournalIssue")
-    a["journal"] = _findtext(elem, ".//Journal/Title")
+    a["journal"] = _findtext(elem, ".//Journal/Title") or (_findtext(book, ".//Book/BookTitle") if book is not None else "")
     a["journal_abbr"] = _findtext(elem, ".//Journal/ISOAbbreviation")
     a["medline_ta"] = _findtext(elem, ".//MedlineJournalInfo/MedlineTA")
     a["volume"] = _findtext(ji, "Volume") if ji is not None else ""
@@ -145,6 +149,10 @@ def _parse_article(elem):
 
     # Year
     pub_date = ji.find("PubDate") if ji is not None else None
+    if pub_date is None and book is not None:  # Bookshelf: the book's date, else the chapter's
+        pub_date = book.find(".//Book/PubDate")
+        if pub_date is None:
+            pub_date = book.find(".//ContributionDate")
     if pub_date is not None:
         year = pub_date.findtext("Year", "")
         if not year:

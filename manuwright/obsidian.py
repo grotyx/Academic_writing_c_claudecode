@@ -374,8 +374,11 @@ def simple_yaml(block):
                 data[current] = value
         elif current == 'author':
             m = re.match(r'\s*-?\s*(family|given|literal):\s*(.+)', line)
-            if m:
-                if m.group(1) in ('family', 'literal') or not authors:
+            plain = re.match(r'\s*-\s*(?![\w-]+:)(.+)', line)  # - "Smith, John"
+            if not m and plain:
+                authors.append(plain.group(1).strip().strip('"').strip("'"))
+            elif m:
+                if m.group(1) in ('family', 'literal') or not authors or not isinstance(authors[-1], dict):
                     authors.append({})
                 authors[-1][m.group(1)] = m.group(2).strip().strip('"').strip("'")
         elif current == 'issued':
@@ -388,7 +391,20 @@ def simple_yaml(block):
     return data
 
 
+def author_list(fm):
+    """CSL authors as dicts; a plain string ("Smith, John" or "John Smith") becomes family/given."""
+    out = []
+    for a in fm.get('author') or [] if isinstance(fm.get('author'), list) else []:
+        if isinstance(a, dict):
+            out.append(a)
+        elif isinstance(a, str) and a.strip():
+            family, comma, given = a.partition(',')
+            out.append({'family': family.strip(), 'given': given.strip()} if comma else {'literal': a.strip()})
+    return out
+
+
 def csl_citation(fm):
+    fm = dict(fm, author=author_list(fm))
     names = [(a.get('family') or a.get('literal', '')) + (' ' + ''.join(p[0] for p in a.get('given', '').replace('-', ' ').split()) if a.get('given') else '')
              for a in fm.get('author') or [] if isinstance(a, dict)]
     authors = ', '.join(names[:6]) + (', et al' if len(names) > 6 else '')
@@ -430,11 +446,10 @@ def evidence_entry(citekey, note):
     fm, body = frontmatter(note.read_text(encoding='utf-8'))
     fm = fm or {}
     citation, year = csl_citation(fm)
-    authors = fm.get('author') if isinstance(fm.get('author'), list) else []
-    first = next((a for a in authors if isinstance(a, dict)), None)
-    if first is None:  # author: ["Smith, John"] (a plain string list) is valid frontmatter too
-        name = next((str(a) for a in authors if isinstance(a, str) and a.strip()), '')
-        first = {'family': name.split(',')[0].strip()} if name else {}
+    authors = author_list(fm)  # author: ["Smith, John"] (a plain string list) is valid frontmatter too
+    first = authors[0] if authors else {}
+    if 'literal' in first and 'family' not in first:
+        first = {'family': first['literal'].split()[-1]}
     background, methods, results, conclusions = summary_sections(body)
     design = fm.get('design') or 'not recorded in the Obsidian note'
     return f"""### {first.get('family', citekey)} et al., {year}

@@ -88,13 +88,16 @@ def approve_in_chat(plan,kind,by,quote):
     when=datetime.now(timezone.utc)
     note=f'- [x] 사용자 승인 완료 — {by}, {when.strftime("%Y-%m-%d %H:%M UTC")}, 채팅 승인: "{quote.strip()}"'
     hidden=m.hidden_spans(text)  # never tick an example box inside a comment or code block
-    lines=[x for x in re.finditer(APPROVAL_LINE+r'[^\n]*',text) if not any(a<=x.start()<b for a,b in hidden)]
+    # Only the box and its label change; whatever follows on the line (an opening comment) stays.
+    lines=[x for x in re.finditer(APPROVAL_LINE,text) if not any(a<=x.start()<b for a,b in hidden)]
     if lines:  # the first approval line carries the note; any other one is ticked too, so none stays unticked
         for x in reversed(lines[1:]):
             text=text[:x.start()]+re.sub(r'\[[ \t]*\]','[x]',x.group(0),count=1)+text[x.end():]
         text=text[:lines[0].start()]+note+text[lines[0].end():]
     else:
         text=text.rstrip('\n')+'\n\n'+note+'\n'
+    if m.find_placeholder(text) or m.validate_plan_content(text,kind) or not m.has_checked_approval(text):
+        raise ValueError('the approval line could not be ticked cleanly (check comments around it); tick it by hand')
     plan.write_text(text,encoding='utf-8')
     data={'status':'approved','approved_by':by,'decision_reference':f'chat approval: "{quote.strip()}"',
           'method':'chat (recorded by the agent at the author\'s request)','sha256':digest(plan),
@@ -125,8 +128,8 @@ def main():
             text=plan.read_text(encoding='utf-8')
             missing=m.validate_plan_content(text,args.kind)
             import re
-            if missing or not m.has_checked_approval(text):
-                raise ValueError('complete the plan and record the actual human approval checkbox first')
+            if missing or m.find_placeholder(text) or not m.has_checked_approval(text):
+                raise ValueError('complete the plan (no template placeholder left) and record the actual human approval checkbox first')
             if not args.approved_by.strip() or not args.decision_reference.strip():
                 raise ValueError('reviewer and decision reference cannot be blank')
             data={'status':'approved','approved_by':args.approved_by,'decision_reference':args.decision_reference,

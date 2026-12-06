@@ -890,7 +890,7 @@ def known_bootstraps(engine):
 def is_template_checkout(root):
     """A clone of the engine template: CLAUDE.md imports WORKFLOW.md. Its rule files are never refreshed."""
     return any('@WORKFLOW.md' in (root / n).read_text(encoding='utf-8', errors='replace')
-               for n in BOOTSTRAP_FILES if (root / n).is_file())
+               for n in BOOTSTRAP_FILES if (root / n).is_file() and not (root / n).is_symlink())
 
 
 def rule_status(engine, root):
@@ -901,6 +901,9 @@ def rule_status(engine, root):
     status = {}
     for name in BOOTSTRAP_FILES:
         path = root / name
+        if path.is_symlink():  # never read through a link; refresh leaves it alone
+            status[name] = 'link'
+            continue
         if not path.is_file():
             status[name] = 'missing'
             continue
@@ -912,7 +915,7 @@ def rule_status(engine, root):
 def _backup(path):
     """Copy the file's bytes to name.bak; an earlier, different .bak is kept under a dated name."""
     backup = path.with_name(path.name + '.bak')
-    if backup.exists() and backup.read_bytes() != path.read_bytes():
+    if backup.is_symlink() or (backup.exists() and backup.read_bytes() != path.read_bytes()):
         stamp, n = datetime.now().strftime('%Y%m%d-%H%M%S'), 0
         while True:  # never overwrite: a second backup in the same second gets -1, -2, ...
             backup = path.with_name(f"{path.name}.{stamp}{'-' + str(n) if n else ''}.bak")
@@ -950,8 +953,8 @@ def refresh_files(engine, root, auto=False):
     bootstrap = (engine / 'docs' / 'agent_bootstrap.md').read_text(encoding='utf-8')
     changed, kept = [], []
     for name, state in rule_status(engine, root).items():
-        if state == 'current' or (auto and state == 'missing'):
-            continue
+        if state in ('current', 'link') or (auto and state == 'missing'):
+            continue  # a link is never followed (it could lead outside the paper)
         if auto and state == 'yours':
             kept.append(name)
             continue

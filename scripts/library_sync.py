@@ -81,14 +81,11 @@ def paper_terminology(root: Path) -> Path | None:
     except (OSError, ValueError, AttributeError):
         declared = None
     path = root / (declared or 'Style/terminology.md')
-    try:
-        path.resolve().relative_to(root.resolve())
-    except ValueError:
-        return None
-    return path
+    return path if contained(path, root) else None  # no link out of the paper either
 
 
 OUTSIDE = 'project.json "terminology" points outside the paper folder; its wording rules are not synced'
+LIB_LINK = 'the library terminology file is a link; it is neither read nor written'
 
 
 def keep_backup(path: Path) -> None:
@@ -193,7 +190,9 @@ def remember_term(prefer: str, avoid: str, context: str, project: Path | None) -
     """One wording rule into the library and, inside a paper, into the paper. Returns report lines."""
     rule = {a.strip().lower(): (prefer.strip(), a.strip(), context) for a in re.split(r'[;,]', avoid) if a.strip()}
     report = []
-    targets = [('library', library_terminology())]
+    targets = [('library', library_terminology())] if contained(library_terminology(), library()) else []
+    if not targets:
+        report.append(f'library: {LIB_LINK}')
     root = paper_root(project)
     if root and not is_template(root):
         if paper_terminology(root) is None:
@@ -296,6 +295,9 @@ def sync(root: Path, direction: str | None) -> dict:
     paper_terms, lib_terms = paper_terminology(root), library_terminology()
     if paper_terms is None:
         result['conflicts'].append(OUTSIDE)
+    if not contained(lib_terms, library()):
+        result['conflicts'].append(LIB_LINK)
+        paper_terms = None  # nothing to compare with
     lib_rules = rules(lib_terms) if paper_terms is not None else {}
     paper_rules = rules(paper_terms) if paper_terms is not None else {}
     pull_rules = {k: v for k, v in lib_rules.items() if k not in paper_rules}

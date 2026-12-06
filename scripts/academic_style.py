@@ -1066,7 +1066,7 @@ def apply_pending(pending: Path, terminology: Path) -> list[str]:
     lines = pending.read_text(encoding='utf-8').splitlines()
     for i, line in enumerate(lines):
         m = re.match(r'-\s*\[[xX]\]\s*P\d\s+(?:replace "(.+?)" with "(.+?)"|delete "(.+?)")', line.strip())
-        if m and '(applied)' not in line:
+        if m and '(applied)' not in line and '(not applied:' not in line:
             old, new = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), '(delete)')
             if re.search(r'[,;|]', old + new):  # lint splits the Avoid column on commas: "pain ," would ban "pain"
                 lines[i] = line + ' (not applied: contains , ; or |)'

@@ -77,7 +77,7 @@ def comment_ids(comments: Path) -> list[str]:
 
 # sections (numbered, 10_appendix too, or by name), revised tables and supplements
 SECTION_GLOBS = ('[0-9]*_*.md', 'table_*.md', 'supp*.md', 'title*.md', 'abstract*.md', 'introduction*.md',
-                 'methods*.md', 'results*.md', 'discussion*.md', 'conclusion*.md')
+                 'methods*.md', 'results*.md', 'discussion*.md', 'conclusion*.md', 'main_*.md', 'manuscript*.md')
 
 
 def manuscript_files(folder: Path) -> list[Path]:
@@ -87,7 +87,20 @@ def manuscript_files(folder: Path) -> list[Path]:
 
 
 def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
+    if Path(comments).is_symlink():
+        raise ValueError(f'{comments} is a link; give the reviewer comments file itself')
     original, revised, out = Path(original).resolve(), Path(revised).resolve(), Path(out).resolve()  # "--revised ."
+    comments = Path(comments).resolve()
+    for source in (original, revised, comments):  # the packet folders are rebuilt: never inside an input
+        if source.is_relative_to(out):
+            raise ValueError(f'the packet folder {out} overlaps the input {source}; write the packet elsewhere')
+    ids = comment_ids(comments)
+    if not ids:
+        raise ValueError(f'no reviewer comments found in {comments}. Write them as "Reviewer #1:" followed by '
+                         '"Comment 1) ...", "Comment 2) ..." (docs/revision_guide.md), then build the packet again.')
+    if not [p for p in manuscript_files(revised) if not is_letter(p)]:
+        raise ValueError(f'no revised sections found in {revised} (expected files such as 05_results_REV1.md, '
+                         'results_REV1.md, table_2_REV1.md); nothing to review')
     out.mkdir(parents=True, exist_ok=True)
     previous = out / 'packet.json'
     old_digests = json.loads(previous.read_text(encoding='utf-8')).get('sha256', {}) if previous.is_file() else None
@@ -117,13 +130,6 @@ def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
             (out / 'diffs').mkdir(exist_ok=True)
             (out / 'diffs' / f'{key}.diff').write_text('\n'.join(diff) + '\n', encoding='utf-8')
         files.append(new.name)
-    if not files:
-        raise ValueError(f'no revised sections found in {revised} (expected files such as 05_results_REV1.md, '
-                         'results_REV1.md, table_2_REV1.md); nothing to review')
-    ids = comment_ids(comments)
-    if not ids:
-        raise ValueError(f'no reviewer comments found in {comments}. Write them as "Reviewer #1:" followed by '
-                         '"Comment 1) ...", "Comment 2) ..." (docs/revision_guide.md), then build the packet again.')
     blocks = [f'## {cid}\nexpectation: \nblind_verdict: \nanchor: \nfinal_verdict: \nfinal_anchor: \nbasis: \nnew_issue: none\n'
               for cid in ids]
     template = ('# Letter-blind re-review record\n\n'
@@ -139,8 +145,12 @@ def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
     if verdicts.exists() and old_digests is not None and old_digests != now:
         # the verdicts judged another packet: keep them beside it, never as the record of this one
         from datetime import datetime
-        stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
-        verdicts.rename(out.parent / f'{out.name}.verdicts.superseded-{stamp}.md')
+        stamp, n = datetime.now().strftime('%Y%m%d-%H%M%S'), 1
+        target = out.parent / f'{out.name}.verdicts.superseded-{stamp}.md'
+        while target.exists():  # two rebuilds in one second keep both
+            n += 1
+            target = out.parent / f'{out.name}.verdicts.superseded-{stamp}-{n}.md'
+        verdicts.rename(target)
     if not verdicts.exists():
         verdicts.write_text(template, encoding='utf-8')
     manifest = {'comments': ids, 'revised_sections': files, 'sha256': now}

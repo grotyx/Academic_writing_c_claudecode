@@ -56,7 +56,9 @@ def load_project(path):
     for key in ('analysis_not_applicable', 'numbers_not_applicable'):
         if key in config and not (isinstance(config[key], str) and config[key].strip()):
             raise ValueError(f'{key} must be a written reason, not true or a blank string')
-    revision_inputs = config.get('comments') or any(re.search(r'(?:^|/)revision/REV\d+/', str(a)) for a in artifacts)
+    declared = [str(a).replace('\\', '/') for key in ('artifacts', 'tables', 'supplements')
+                for a in config.get(key) or [] if isinstance(a, str)]
+    revision_inputs = config.get('comments') or any(re.search(r'(?:^|/)revision/REV\d+/', a, re.I) for a in declared)
     if revision_inputs and not (config.get('response') and config.get('comments')):
         raise ValueError('a revision (reviewer comments or revision/REVn artifacts) needs both "response" and '
                          '"comments", or its revision checks would be skipped')
@@ -160,12 +162,18 @@ def snapshot(path, config):
         bindings = json.loads(inside(root, config['result_bindings']).read_text(encoding='utf-8'))
         files.update(inside(root, item['source']['file']) for item in bindings['results'])
     if config.get('response'):
+        # the earlier versions check_revision_claims compares against, found the same way it finds them
         response = inside(root, config['response'])
-        revision = re.fullmatch(r'REV(\d+)', response.parent.name)
-        if revision and response.parent.parent.name == 'revision':
-            draft_root = response.parent.parent.parent
+        rc = checker('check_revision_claims')
+        draft_root = rc.infer_draft_root(response, default=root / 'drafts')
+        revision = rc.infer_revision_id(response)
+        if not revision:
+            numbers = [int(m.group(1)) for a in config.get("artifacts", [])
+                       for m in [re.search(r'/revision/REV(\d+)/', inside(root, a).as_posix(), re.I)] if m]
+            revision = f'REV{max(numbers)}' if numbers else ''
+        if revision:
             found = list(draft_root.glob('*.md'))
-            for prior in range(1, int(revision.group(1))):
+            for prior in range(1, int(revision[3:])):
                 found += (draft_root / 'revision' / f'REV{prior}').glob('*.md')
             files.update(f for f in found if f.is_file() and f.resolve().is_relative_to(root.resolve()))
     # Content and membership both matter; adding/deleting a dependency invalidates review.

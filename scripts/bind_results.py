@@ -84,7 +84,7 @@ def cells(root: Path, results: Path) -> list[dict]:
                     found.append({'file': path.relative_to(root).as_posix(), 'path': path, 'row': row_number,
                                   'column': column, 'raw': raw, 'label': label,
                                   'number': cn.ResultNumber(values[0], cn.UNARY_DASH_RE.sub('-', raw.translate(cn.TYPOGRAPHIC)),
-                                                            path, row_number, column)})
+                                                            path, row_number, column, cn.number_texts(raw)[0])})
     return found
 
 

@@ -62,6 +62,7 @@ class ResultNumber(NamedTuple):
     source: Path
     row: int
     column: str
+    text: str = ""  # the number as written in the cell (kept exact: a float loses digits past 2**53)
 
 
 class NumberToken(NamedTuple):
@@ -73,6 +74,7 @@ class NumberToken(NamedTuple):
     decimals: int
     context: str
     before: str = ""  # the text just before the number ("<" of "<5 events")
+    percent: bool = False
 
 
 class NumberIssue(NamedTuple):
@@ -131,6 +133,11 @@ def extract_numbers_from_text(text: str) -> list[float]:
     return [to_float(match.group("num")) for match in NUMBER_RE.finditer(UNARY_DASH_RE.sub("-", text.translate(TYPOGRAPHIC)))]
 
 
+def number_texts(text: str) -> list[str]:
+    """Each number of a cell exactly as written (commas dropped)."""
+    return [m.group("num").replace(",", "") for m in NUMBER_RE.finditer(UNARY_DASH_RE.sub("-", text.translate(TYPOGRAPHIC)))]
+
+
 def load_result_numbers(results_dir: Path) -> list[ResultNumber]:
     numbers: list[ResultNumber] = []
     if not results_dir.exists():
@@ -148,14 +155,16 @@ def load_result_numbers(results_dir: Path) -> list[ResultNumber]:
                     # list under key None; skip them instead of crashing.
                     if value is None or column is None:
                         continue
-                    for number in extract_numbers_from_text(value):
+                    raw = UNARY_DASH_RE.sub("-", value.translate(TYPOGRAPHIC))
+                    for found in NUMBER_RE.finditer(raw):
                         numbers.append(
                             ResultNumber(
-                                value=number,
-                                raw=UNARY_DASH_RE.sub("-", value.translate(TYPOGRAPHIC)),
+                                value=to_float(found.group("num")),
+                                raw=raw,
                                 source=csv_path,
                                 row=row_index,
                                 column=column or "<unnamed>",
+                                text=found.group("num").replace(",", ""),
                             )
                         )
     return numbers
@@ -376,7 +385,8 @@ def iter_artifact_numbers(artifact: Path) -> list[NumberToken]:
                     is_p_value=is_p_value,
                     decimals=decimal_places(raw_number),
                     context=line.strip(),
-                    before=line[max(0, match.start() - 4):match.start()],
+                    before=line[max(0, match.start() - 12):match.start()],
+                    percent=bool(match.group("pct")),
                 )
             )
     return tokens
@@ -393,19 +403,23 @@ def result_is_p_value(result_number: ResultNumber) -> bool:
 
 def result_bound_comparator(result_number: ResultNumber) -> str:
     match = RESULT_BOUND_RE.match(result_number.raw)
-    return match.group("comp") if match else ""
+    first = NUMBER_RE.match(result_number.raw, match.end()) if match else None
+    if not match or (result_number.text and not (first and first.group("num").replace(",", "") == result_number.text)):
+        return ""  # only the number right after the sign is censored ("<5 to 12": 12 is a plain value)
+    return match.group("comp")
 
 
-def rounded_candidates(value: float, decimals: int) -> tuple[Decimal, ...]:
+def rounded_candidates(value: float, decimals: int, text: str = "") -> tuple[Decimal, ...]:
     """The CSV value printed at the manuscript's precision: half up (manuscripts, most packages) and half even
     (R/IEEE), on the printed value (2.675 -> 2.68), never the binary float."""
-    exact = Decimal(repr(value))
+    exact = Decimal(text) if text else Decimal(repr(value))
     with localcontext() as ctx:
         ctx.prec = max(28, len(exact.as_tuple().digits) + decimals + abs(exact.adjusted()) + 2)
         quantum = Decimal(1).scaleb(-decimals)
         printed = tuple(exact.quantize(quantum, rounding=mode) for mode in (ROUND_HALF_UP, ROUND_HALF_EVEN))
     binary = round(value, decimals)  # what round() on the stored float gives (2.675 -> 2.67): software prints this too
-    return printed + ((Decimal(repr(binary)),) if math.isfinite(binary) else ())
+    rounds = -exact.as_tuple().exponent > decimals  # only when the text really drops digits
+    return printed + ((Decimal(repr(binary)),) if rounds and math.isfinite(binary) else ())
 
 
 def matches_number(token: NumberToken, result_number: ResultNumber) -> bool:
@@ -440,16 +454,16 @@ def matches_number(token: NumberToken, result_number: ResultNumber) -> bool:
     bound = result_bound_comparator(result_number)
     if bound:  # a censored cell ("<0.1", "<5") supports only the same bound in the text, never an exact value
         written = re.search(r"(<=|>=|<|>)\s*$", token.before)
-        return bool(written) and written.group(1)[0] == bound[0] and token.value == result_number.value
+        return (bool(written) and written.group(1) == bound
+                and Decimal(token.number.replace(",", "")) == Decimal(result_number.text or repr(result_number.value)))
     try:
         printed = Decimal(token.number.replace(",", ""))
-        if printed == Decimal(repr(result_number.value)):
+        if printed == Decimal(result_number.text or repr(result_number.value)):
             return True
-        if result_number.value != 0 and printed == 0:
-            return False  # rounding a nonzero result to 0 hides it ("0 deaths" from a p of 0.023)
-        if token.decimals == 0 and abs(result_number.value) < 1:
-            return False  # a count of 1 is not a rounded 0.72
-        return any(printed == rounded for rounded in rounded_candidates(result_number.value, token.decimals))
+        if token.decimals == 0 and not token.percent and abs(result_number.value) < 1:
+            return False  # a count ("0 deaths", "1 reoperation") is not a rounded 0.023 or 0.72
+        return any(printed == rounded
+                   for rounded in rounded_candidates(result_number.value, token.decimals, result_number.text))
     except (InvalidOperation, ValueError, OverflowError):
         return False
 

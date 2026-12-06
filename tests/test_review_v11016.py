@@ -1,6 +1,7 @@
 """v1.10.16: findings of the Codex Astra and AGY Carbon reviews of v1.10.15 (261206). Synthetic data only."""
 import json
 import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -290,3 +291,169 @@ def test_analysis_plan_template_has_missing_data():
     import re
     text = (ROOT / 'data/analysis_plan.md').read_text(encoding='utf-8')
     assert re.search(r'^##.*Missing Data', text, re.M)  # the section the validator requires is in the template
+
+
+# --- second round: Codex Sol and AGY Neon reviews of the v1.10.16 change ---------------------------
+
+@pytest.mark.parametrize('text,csv,ok', [
+    ('The estimate was 9007199254740993.', 'a\n9007199254740993\n', True),   # exact beyond 2**53
+    ('The estimate was 9007199254740992.', 'a\n9007199254740993\n', False),
+    ('There were <5 events.', 'e\n<=5\n', False),                            # <= is not <
+    ('There were <    5 events.', 'e\n<5\n', True),
+    ('Balance (SMD 0.00, mean difference 0.00, rate 0.0%).', 'm,s,d,p\na,0.003,-0.002,0.04\n', True),
+    ('Complications occurred in 1% of patients.', 'p\n0.8\n', True),
+    ('The upper bound was 12.', 'r\n<5 to 12\n', True),                     # only 5 is censored
+])
+def test_second_round_numbers(tmp_path, text, csv, ok):
+    assert numbers(tmp_path, text, csv).passed is ok
+
+
+def test_template_prompts_in_backticks_and_reference_links():
+    assert PLAN.find_placeholder('**Design:** `[연구 설계 입력: RCT]`')
+    assert PLAN.find_placeholder('| `[var]` | Continuous | `[설명]` |')
+    assert PLAN.find_placeholder('- Primary: [정의]')
+    assert PLAN.find_placeholder('registered trial [비교 자료][trial].\n\n[trial]: https://example.invalid') is None
+    for template in ('docs/draft_plan_template.md', 'data/analysis_plan.md'):
+        import re
+        text = PLAN.BLOCK_HIDDEN_RE.sub('', (ROOT / template).read_text(encoding='utf-8'))
+        for m in re.finditer(r'\[[^\]\n]*\](?![(\[:])', text):
+            prompt = m.group(0)
+            if re.fullmatch(r'\[[ \txX]*\]|\[IQR\]', prompt) or prompt.startswith('[EVID'):
+                continue
+            assert PLAN.find_placeholder(prompt), f'{template}: {prompt}'
+
+
+def test_approve_keeps_a_comment_opened_on_the_approval_line(tmp_path):
+    from harness.__main__ import approve_in_chat
+    plan = put(tmp_path / 'drafts/draft_plan.md', DRAFT_CONTENT + '\n- [ ] 사용자 승인 완료 <!--\n[작성]\n-->\n')
+    approve_in_chat(plan, 'draft', 'Synthetic author', 'Approved')
+    text = plan.read_text(encoding='utf-8')
+    assert '<!--' in text and PLAN.find_placeholder(text) is None and PLAN.has_checked_approval(text)
+
+
+def test_record_approval_refuses_a_placeholder(tmp_path):
+    import subprocess
+    plan = put(tmp_path / 'analysis_plan.md', ANALYSIS_CONTENT + '\n**Expected Sample Size:** [N]\n\n- [x] 사용자 승인 완료\n')
+    done = subprocess.run([sys.executable, '-m', 'harness', 'record-approval', str(plan), '--kind', 'analysis',
+                           '--approved-by', 'Author', '--decision-reference', 'ok'], cwd=ROOT, capture_output=True)
+    assert done.returncode != 0 and not plan.with_suffix('.approval.json').exists()
+
+
+def test_quoted_two_sentence_revision_and_pure_deletion_pass(tmp_path):
+    rc = checker('check_revision_claims')
+    letter = revision_paper(tmp_path, '# Methods\nWe enrolled 100 patients.\n',
+                            '# Methods\nWe enrolled 100 patients. We added a sensitivity analysis. Results were unchanged.\n',
+                            'expected_terms: sensitivity analysis\n[/CHANGE]\nRevised text: "We added a sensitivity '
+                            'analysis. Results were unchanged."\n[CHANGE]\ncomment_id: 1.2\nsection: 04_methods\n'
+                            'expected_terms: unchanged')
+    assert rc.check_revision_claims(letter, strict=True).passed
+    letter = revision_paper(tmp_path, '# Discussion\nWe found an association. This proves causality. Trials are needed.\n',
+                            '# Discussion\nWe found an association. Trials are needed.\n',
+                            'expected_terms: association')
+    assert rc.check_revision_claims(letter, strict=True).passed
+
+
+def test_every_expected_term_must_be_in_the_change(tmp_path):
+    rc = checker('check_revision_claims')
+    letter = revision_paper(tmp_path, '# Methods\nPropensity score was used. Patients were enrolled.\n',
+                            '# Methods\nPropensity score was used. Patients were enrolled in March.\n',
+                            'expected_terms: propensity score; patients')
+    assert not rc.check_revision_claims(letter, strict=True).passed
+
+
+def test_letter_outside_revision_compares_rev2_with_rev1(tmp_path):
+    rc = checker('check_revision_claims')
+    put(tmp_path / 'drafts/04_methods.md', '# Methods\nOld text.\n')
+    put(tmp_path / 'drafts/revision/REV1/04_methods_REV1.md', '# Methods\nNew text in REV1.\n')
+    put(tmp_path / 'drafts/revision/REV2/04_methods_REV2.md', '# Methods\nNew text in REV1.\n')
+    letter = put(tmp_path / 'review/response.md', '[CHANGE]\ncomment_id: 1.1\nsection: drafts/revision/REV2/04_methods_REV2.md\n'
+                 'expected_terms: REV1\n[/CHANGE]\n')
+    assert not rc.check_revision_claims(letter, draft_root=tmp_path / 'drafts', strict=True).passed
+
+
+def test_table_only_revision_needs_response(project):  # noqa: F811
+    config = json.loads(project.read_text(encoding='utf-8'))
+    put(project.parent / 'drafts/revision/REV1/table_1_REV1.md', '| A |\n|---|\n| 1 |\n')
+    put(project, dict(config, tables=['drafts/revision/rev1/table_1_REV1.md']))
+    with pytest.raises(ValueError, match='response'):
+        load_project(project)
+
+
+def test_run_uses_the_scripts_own_plan(tmp_path):
+    from manuwright import analysis_env
+    put(tmp_path / 'project.json', {'analysis_plan': 'review/renamed-analysis.md'})
+    put(tmp_path / 'review/renamed-analysis.md', ANALYSIS_CONTENT + '\n- [x] 사용자 승인 완료\n')
+    put(tmp_path / 'data/paper2/analysis_plan.md', '# Plan\n- [ ] 사용자 승인 완료\n')
+    assert analysis_env.plan_problem(tmp_path, tmp_path / 'data/py/a.py') is None
+    assert 'paper2' in analysis_env.plan_problem(tmp_path, tmp_path / 'data/paper2/py/a.py')
+
+
+def test_run_refuses_python_flags_first(capsys):
+    from manuwright import analysis_env
+    assert analysis_env.run_script(['-u', 'data/paper2/py/main.py']) == 2
+
+
+def test_blind_packet_never_deletes_an_input_and_finds_named_manuscripts(tmp_path):
+    blind = checker('blind_review')
+    comments = put(tmp_path / 'comments.md', 'Reviewer #1:\nComment 1) Add power.\n')
+    out = tmp_path / 'pkt'
+    put(out / 'original/04_methods.md', '# Methods\nKeep me.\n')
+    put(tmp_path / 'rev/manuscript_REV1.md', '# Manuscript\nPower was 80%.\n')
+    with pytest.raises(ValueError, match='overlaps'):
+        blind.packet(comments, out / 'original', tmp_path / 'rev', out)
+    assert (out / 'original/04_methods.md').exists()
+    assert blind.packet(comments, tmp_path / 'rev', tmp_path / 'rev', tmp_path / 'pkt2')['revised_sections'] == [
+        'manuscript_REV1.md']
+
+
+def test_gate_checks_the_recorded_response_hash(tmp_path):
+    gate = checker('check_gate')
+    sec, resp = put(tmp_path / 'sec.md', '# R\n'), put(tmp_path / 'resp.md', '# L\n')
+    ledger = put(tmp_path / 'g.GATE.md', f'artifact: sec.md\nresponse: resp.md\nstatus: PASS\nprovenance:\n'
+                 f'  artifact: {digest(sec)}\n  response: {digest(resp)}\n')
+    assert gate.check_gate(ledger, max_round=2, base_dir=tmp_path).passed
+    resp.write_text('# L edited\n', encoding='utf-8')
+    assert not gate.check_gate(ledger, max_round=2, base_dir=tmp_path).passed
+    other = put(tmp_path / 'other.md', '# L edited\n')
+    result = gate.check_gate(ledger, max_round=2, base_dir=tmp_path, verify_hashes=[('response', other)])
+    assert any('mismatch' in f.reason for f in result.failures)
+
+
+def test_tracked_build_check_sees_a_disclosure_table(project):  # noqa: F811
+    from harness.build import build_problems
+    config = json.loads(project.read_text(encoding='utf-8'))
+    put(project.parent / 'drafts/manuscript_old.md', '# Results\n\nOld prose.\n')
+    put(project.parent / 'review/ai.json', {'used': True, 'reviewed_by': 'x',
+                                            'disclosure': '| Task | Tool |\n|---|---|\n| Editing | Example |'})
+    problems = build_problems(project.parent, dict(config, tracked_baseline='drafts/manuscript_old.md'))
+    assert any('ai_usage disclosure' in p and 'tables' in p for p in problems)
+
+
+def test_obsidian_string_authors_reach_the_citation():
+    from manuwright import obsidian
+    fm = obsidian.simple_yaml('author:\n  - "Smith, John"\ntitle: Spinal Outcomes')
+    assert obsidian.csl_citation(dict(fm, issued={'date-parts': [[2020]]}))[0].startswith('Smith J.')
+
+
+def test_bookshelf_chapter_keeps_year_book_and_authors_only():
+    import xml.etree.ElementTree as ET
+    sys.path.insert(0, str(ROOT / 'scripts'))
+    try:
+        import search_pubmed as sp
+    finally:
+        sys.path.pop(0)
+    x = ET.fromstring('<PubmedBookArticle><BookDocument><PMID>1</PMID><Book><BookTitle>StatPearls</BookTitle>'
+                      '<PubDate><Year>2024</Year></PubDate><AuthorList Type="editors"><Author><LastName>Ed</LastName>'
+                      '</Author></AuthorList></Book><ArticleTitle>Stenosis</ArticleTitle><AuthorList Type="authors">'
+                      '<Author><LastName>Raja</LastName><Initials>A</Initials></Author></AuthorList></BookDocument>'
+                      '</PubmedBookArticle>')
+    a = sp._parse_article(x)
+    assert (a['authors'], a['journal'], a['year']) == (['Raja A'], 'StatPearls', '2024')
+
+
+def test_rejected_learned_rule_is_marked_once(tmp_path):
+    style = checker('academic_style')
+    pending = put(tmp_path / 'p.md', '- [x] P1 replace "pain, fever" with "symptoms" (2x)\n')
+    for _ in range(2):
+        style.apply_pending(pending, tmp_path / 't.md')
+    assert pending.read_text(encoding='utf-8').count('not applied') == 1

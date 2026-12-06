@@ -407,6 +407,9 @@ def check_gate(
         (str(path) for label, path in verify_hashes or [] if normalize_key(label) == "response"), "")
     bound_paths = [("provenance.artifact", path, declared) for label, path in verify_hashes or []
                    if normalize_key(label) == "artifact"]
+    if entry.fields.get("response"):  # the response hash is the hash of the letter the gate names
+        bound_paths += [("provenance.response", path, entry.fields["response"]) for label, path in verify_hashes or []
+                        if normalize_key(label) == "response"]
     bound_paths += [("cross_check." + label, path, response if normalize_key(label) == "revision_claims" else declared)
                     for label, path in cross_checks or []]
     for field, path, expected in bound_paths:
@@ -440,6 +443,10 @@ def check_gate(
         else:
             failures.append(GateIssue(gate_path, "artifact", "provenance records an artifact hash but no artifact:",
                                       "Record artifact: <path> for the file the PASS was earned on."))
+    # the same for a recorded response hash: an edited letter must not keep its PASS
+    if ("response" in entry.provenance and entry.fields.get("response")
+            and not any(normalize_key(label) == "response" for label, _ in verify_hashes)):
+        verify_hashes.append(("response", Path(entry.fields["response"])))
     for label, file_path in verify_hashes:
         prov_key = normalize_key(label)
         recorded = entry.provenance.get(prov_key)

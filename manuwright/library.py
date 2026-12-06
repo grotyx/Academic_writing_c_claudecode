@@ -275,7 +275,7 @@ def copy_into_paper(paper):
             if current.is_symlink():
                 return False
         return True
-    if profile_path().is_file() and not (paper / 'profile' / 'authors.md').exists() \
+    if profile_path().is_file() and not profile_path().is_symlink() and not (paper / 'profile' / 'authors.md').exists() \
             and safe(paper / 'profile' / 'authors.md'):
         (paper / 'profile').mkdir(exist_ok=True)
         shutil.copyfile(profile_path(), paper / 'profile' / 'authors.md')

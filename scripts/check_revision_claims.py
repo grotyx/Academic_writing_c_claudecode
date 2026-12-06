@@ -10,6 +10,7 @@ section is unchanged, which catches ghost revisions.
 from __future__ import annotations
 
 import argparse
+import difflib
 import re
 from pathlib import Path
 from typing import NamedTuple
@@ -30,6 +31,20 @@ def shown(text: str) -> str:
 def sentences(text: str) -> list[str]:
     return [s for s in (normalize_for_compare(part) for part in re.split(r"(?<=[.!?])\s+|\n\s*\n|\n(?=\s*[#|>-])", text))
             if s]
+
+
+def changed_sentences(original: str, revised: str) -> list[str]:
+    """Sentences of the revision in an added or replaced run, by position (a sentence copied from elsewhere in
+    the section still counts where it is new). Where text was only deleted, the sentences on either side of
+    the cut are the changed place, so a pure deletion can be pointed at."""
+    a, b = sentences(original), sentences(revised)
+    region: list[str] = []
+    for tag, _i1, _i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
+        if tag in ("replace", "insert"):
+            region += b[j1:j2]
+        elif tag == "delete":
+            region += b[max(0, j1 - 1):j1 + 1]
+    return region
 
 
 class ChangeClaim(NamedTuple):
@@ -237,12 +252,15 @@ def resolve_revised_section_path(claim: ChangeClaim, response_path: Path, draft_
     return None
 
 
-def resolve_original_section_path(claim: ChangeClaim, response_path: Path, draft_root: Path) -> Path | None:
+def resolve_original_section_path(claim: ChangeClaim, response_path: Path, draft_root: Path,
+                                  revised_path: Path | None = None) -> Path | None:
     section = claim.section.strip()
     if not section:
         return None
 
-    revision_id = infer_revision_id(response_path)
+    # a letter outside revision/REVn/ (review/response.md): the revision is the one of the revised file
+    revision_id = infer_revision_id(response_path) or (
+        infer_revision_id(revised_path) if revised_path is not None and REV_RE.fullmatch(revised_path.parent.name) else "")
     base_stem = normalize_section_stem(section, revision_id)
     # Reconstruct the preceding submission overlay: newest earlier revision
     # containing this section, then the initial draft. Never compare REV2 to
@@ -351,7 +369,7 @@ def check_claim(
             )
         )
 
-    original_path = resolve_original_section_path(claim, response_path, draft_root)
+    original_path = resolve_original_section_path(claim, response_path, draft_root, revised_path)
     if original_path is None:
         warning = CheckWarning(claim.comment_id, claim.section, "original section file not found; diff unchanged check skipped")
         if strict:
@@ -379,9 +397,9 @@ def check_claim(
         else:
             # The claimed change must be in what changed: a sentence that was already there does not prove a
             # revision just because another sentence of the section changed.
-            before = set(sentences(original_text))
-            changed = " ".join(x for x in sentences(revised_text) if x not in before)
-            quote = [x for x in sentences(claim.revised_text)] if claim.revised_text else []
+            changed = " ".join(changed_sentences(original_text, revised_text))
+            # a quoted quote ("We added X. Results held.") loses its outer quotes before it is split
+            quote = sentences(normalize_for_compare(claim.revised_text)) if claim.revised_text else []
             if quote and not any(x in changed or (changed and changed in x) for x in quote):
                 failures.append(
                     CheckFailure(
@@ -392,13 +410,15 @@ def check_claim(
                         "to existing text instead of a change.",
                     )
                 )
-            elif not quote and not any(normalize_for_compare(t) in changed for t in claim.expected_terms):
+            elif not quote and any(normalize_for_compare(t) not in changed for t in claim.expected_terms):
                 failures.append(
                     CheckFailure(
                         claim.comment_id,
                         claim.section,
-                        "none of the expected terms is in the changed text; they were already in the original",
-                        "List terms from the sentences that were actually added or changed.",
+                        "an expected term is not in the changed text (it was already in the original): "
+                        + "; ".join(t for t in claim.expected_terms if normalize_for_compare(t) not in changed),
+                        "List terms from the sentences that were actually added or changed, or quote the "
+                        "changed sentence in Revised text.",
                     )
                 )
 

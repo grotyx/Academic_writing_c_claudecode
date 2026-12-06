@@ -195,6 +195,7 @@ def build_problems(root, config):
         if path.name.startswith('08_references'):
             continue
         problems += [f'{item}: {p}' for p in markdown_problems(path.read_text(encoding='utf-8'))]
+    ai = {}
     if config.get('ai_usage') and inside(root, config['ai_usage']).is_file():
         try:
             ai = json.loads(inside(root, config['ai_usage']).read_text(encoding='utf-8'))
@@ -206,9 +207,12 @@ def build_problems(root, config):
         from .tracked import blocks
         body = [config['tracked_baseline']] + [a for a in config['artifacts']
                                                if not Path(a).name.startswith(('01_title', '08_references'))]
-        for item in body:
+        texts = [(item, inside(root, item).read_text(encoding='utf-8')) for item in body]
+        if isinstance(ai, dict) and ai.get('used') and str(ai.get('disclosure') or '').strip():
+            texts.append(('ai_usage disclosure', str(ai['disclosure'])))  # build merges it into the same text
+        for item, text in texts:
             try:
-                blocks(inside(root, item).read_text(encoding='utf-8'))
+                blocks(text)
             except ValueError as exc:
                 problems.append(f'{item}: {exc}')
     problems += [f'{item}: a table file name needs its number (table_1.md)' for item in config.get('tables', [])
