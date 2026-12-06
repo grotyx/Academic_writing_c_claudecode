@@ -113,19 +113,10 @@ def saved_settings() -> dict:
 
 
 def keep_backup(path: Path) -> None:
-    """Copy to name.bak; an earlier, different .bak is never overwritten (dated name, -1, -2 in one second)."""
-    backup = path.with_name(path.name + '.bak')
-    if backup.exists() and backup.read_bytes() != path.read_bytes():
-        stamp, n = datetime.now().strftime('%Y%m%d-%H%M%S'), 0
-        while True:  # never overwrite: a second backup in the same second gets -1, -2, ...
-            backup = path.with_name(f"{path.name}.{stamp}{'-' + str(n) if n else ''}.bak")
-            try:
-                with open(backup, 'xb') as out:
-                    out.write(path.read_bytes())
-                return
-            except FileExistsError:
-                n += 1
-    backup.write_bytes(path.read_bytes())
+    """Copy to name.bak; an earlier, different .bak is never overwritten; never through a linked .bak."""
+    sys.path.insert(0, str(HERE.parent))
+    from harness import paths
+    paths.keep_backup(path)
 
 
 def save_list(text: str) -> Path:

@@ -64,10 +64,8 @@ def words(text: str) -> set[str]:
 def cells(root: Path, results: Path) -> list[dict]:
     """Every CSV cell holding exactly one number (the validator's rule), with its row label."""
     found = []
-    base = results.resolve()
-    for path in sorted(results.rglob('*.csv')):
-        if path.is_symlink() or not path.resolve().is_relative_to(base) or not path.is_file():
-            continue  # the validator accepts only regular CSV files inside results/
+    from harness import paths
+    for path in paths.files(results, '.csv'):  # the validator's rule: regular CSV files in results/, .CSV too
         with path.open(encoding='utf-8-sig', newline='') as stream:
             reader = csv.DictReader(stream)
             if reader.fieldnames and len(reader.fieldnames) != len(set(reader.fieldnames)):
@@ -119,7 +117,10 @@ def context_for(cell: dict, defaults: dict, extra: dict | None = None) -> dict |
 
 
 def load_overrides(root: Path) -> tuple[dict, list[dict], list[str]]:
+    from harness import paths
     path = root / OVERRIDES
+    if path.is_symlink() or path.exists() and paths.linked(root, path):
+        return {}, [], [f'{OVERRIDES}: is or passes through a link; keep it a file of the paper']
     if not path.is_file():
         return {}, [], []
     try:
@@ -264,19 +265,8 @@ def propose(root: Path, config: dict) -> dict:
 def write_atomic(path: Path, text: str) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     if path.is_file() and path.read_text(encoding='utf-8') != text:
-        backup = path.with_name(path.name + '.bak')
-        if backup.exists() and backup.read_bytes() != path.read_bytes():
-            stamp, n = datetime.now().strftime('%Y%m%d-%H%M%S'), 0
-            while True:
-                backup = path.with_name(f"{path.name}.{stamp}{'-' + str(n) if n else ''}.bak")
-                try:
-                    with open(backup, 'xb') as out:
-                        out.write(path.read_bytes())
-                    break
-                except FileExistsError:
-                    n += 1
-        else:
-            backup.write_bytes(path.read_bytes())
+        from harness import paths
+        paths.keep_backup(path)  # never through a linked .bak
     handle, temporary = tempfile.mkstemp(dir=path.parent, prefix='.' + path.name)
     with os.fdopen(handle, 'w', encoding='utf-8') as out:
         out.write(text)

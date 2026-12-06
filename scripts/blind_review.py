@@ -41,6 +41,8 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent))
+from harness import paths as pathrules  # noqa: E402  (one set of path rules for every checker)
 from check_response_coverage import parse_original_comments  # noqa: E402
 
 VERDICTS = ('FULLY', 'PARTIALLY', 'NOT_ADDRESSED', 'MADE_WORSE', 'CANNOT_VERIFY')
@@ -62,6 +64,11 @@ def is_letter(path: Path) -> bool:
 
 
 def digests(out: Path) -> dict:
+    """Hash of every packet file. A link anywhere in the packet is an error: it could show the blind phase files
+    from outside the packet (the response letter) that no check below would see."""
+    linked = [p for p in out.rglob('*') if p.is_symlink()]
+    if linked:
+        raise ValueError(f'the packet holds a link ({linked[0].relative_to(out).as_posix()}); rebuild the packet')
     return {str(p.relative_to(out)).replace('\\', '/'): hashlib.sha256(p.read_bytes()).hexdigest()
             for p in sorted(out.rglob('*')) if p.is_file() and p.name not in ('verdicts.md', 'packet.json')}
 BLOCK = re.compile(r'^##\s+(R\d+-C\d+)\s*$', re.MULTILINE)
@@ -93,13 +100,19 @@ def manuscript_files(folder: Path) -> list[Path]:
 
 
 def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
-    # No link on the way to any input or to the packet folder below the folder they share (the paper): a linked
-    # folder would copy files from outside the paper, or clear and write folders wherever the link points.
-    paths = [Path(os.path.abspath(x)) for x in (comments, original, revised, out)]
-    shared = Path(os.path.commonpath(paths))
-    for path in paths:
-        if any(p.is_symlink() for p in [path, *path.parents] if p.is_relative_to(shared) and p != shared):
-            raise ValueError(f'{path} is or passes through a link; give the folder itself')
+    # No link on the way to any input or to the packet folder below the paper folder (project.json or WORKFLOW.md
+    # above them; without one, the folder they all share): a linked folder would copy files from outside the
+    # paper, or clear and write folders wherever the link points. /tmp and /private/tmp spellings are one folder.
+    given = [pathrules.lexical(x) for x in (comments, original, revised, out)]
+    anchor = next((r for r in map(pathrules.paper_root, given) if r is not None), None)
+    if anchor is None:
+        shared = Path(os.path.commonpath([pathrules.lexical(x) for x in given]))
+        if shared.is_symlink():
+            raise ValueError(f'{shared} is a link; run it on the folders themselves')
+        anchor = Path(os.path.commonpath([pathrules.real(x) for x in given]))
+    for path in given:
+        if pathrules.linked(anchor, path):
+            raise ValueError(f'{path} is or passes through a link, or lies outside {anchor}; give the folder itself')
     original, revised, out = Path(original).resolve(), Path(revised).resolve(), Path(out).resolve()  # "--revised ."
     comments = Path(comments).resolve()
     for source in (original, revised, comments):  # the packet folders are rebuilt: never inside an input
@@ -118,18 +131,21 @@ def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
             raise ValueError(f'{out / name} is a link; remove it and build the packet again')
     previous = out / 'packet.json'
     old_digests = json.loads(previous.read_text(encoding='utf-8')).get('sha256', {}) if previous.is_file() else None
+    if old_digests is None and any((out / f).exists() for f in ('revised', 'original', 'diffs')):
+        raise ValueError(f'{out} already holds revised/, original/ or diffs/ that no packet built; '
+                         'write the packet to a new folder')
     for folder in ('revised', 'original', 'diffs'):  # a section left out this time must not linger from last time
         shutil.rmtree(out / folder, ignore_errors=True)
     shutil.copyfile(comments, out / 'reviewer_comments.md')
-    originals = {section_key(p): p for p in manuscript_files(original)}
+    # an earlier response letter is never a baseline section (the blind phase must not read any letter)
+    originals = {section_key(p): p for p in manuscript_files(original) if not is_letter(p)}
     # REV2 is reviewed against the submitted REV1 text: overlay the earlier revision folders on the original
     number = re.fullmatch(r'REV(\d+)', revised.name, flags=re.IGNORECASE)
     if number and revised.parent.name.lower() == 'revision':
         for earlier in range(1, int(number.group(1))):
-            folder = next((f for f in revised.parent.iterdir()
-                           if f.name.upper() == f'REV{earlier}' and f.is_dir() and not f.is_symlink()), None)
-            if folder is not None:  # a linked earlier folder is never read (it could lead outside the paper)
-                originals.update({section_key(p): p for p in manuscript_files(folder)})
+            folder = pathrules.child(revised.parent, f'REV{earlier}')  # a linked one is an error, not skipped
+            if folder is not None:
+                originals.update({section_key(p): p for p in manuscript_files(folder) if not is_letter(p)})
     files = []
     for new in manuscript_files(revised):
         if is_letter(new):
@@ -224,8 +240,7 @@ def check(verdicts: Path) -> list[str]:
     problems += [f'{name} was added to the packet after it was built; the blind phase must see only the packet'
                  for name in now if name not in recorded]
     problems += [f'packet contains {name}: it reads like the response letter' for name in now
-                 if name.lower().endswith('.md') and name != 'reviewer_comments.md' and name.startswith('revised/')
-                 and is_letter(folder / name)]
+                 if name.lower().endswith('.md') and name != 'reviewer_comments.md' and is_letter(folder / name)]
     record = parse_record(verdicts.read_text(encoding='utf-8'))
     if not manifest.get('comments'):
         problems.append('the packet has no reviewer comments, so nothing was reviewed; rebuild it with numbered comments')

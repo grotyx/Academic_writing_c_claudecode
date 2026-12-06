@@ -1,5 +1,17 @@
 # Changelog
 
+### v1.11.0 (261206)
+
+One module for every path rule, after a whole-code path audit (Codex Sol 6.2, Gemini 4 Neon) of v1.10.19. Four review rounds had found new variants of the same bugs in the many copies of these rules.
+
+- New `harness/paths.py`, used by the hooks, harness, checkers and CLI: one spelling for written paths, where a path is asked for and where it really is, position below the paper folder in any case, files confined to the paper with no link on the way, revision folders and section files in any case (a linked one is an error), regular files of a suffix in any case, backups never through a link.
+- Plan-first hook and `manuwright run`: judge both the written and the real target (links to drafts/ or to another paper's script), only folders below the paper (a paper under `~/data/` is not in data/), `Drafts/`, `DATA/`, `.MD` too; `run` uses the plan next to the script as the hook does.
+- Revisions: revision artifacts recognized by declared and real path (`./`, links, any case); sub-paper files compared with their own folder; a folder named drafts or revision above the paper ignored; a letter without a number checked against the newest revision on disk.
+- Snapshot keys use `/` on every OS (Windows reviews recorded before become stale once); `.CSV`/`.MD` included; a declared link records both names. The state file may not be any input.
+- Plans, approval receipts, reference metadata and figure provenance never read through a link. `abstract` uses the validated manifest's `numeric_allow`; `numeric_allow` and gate ledgers accept `\` and `..` spellings; bindings refuse a link anywhere on the way.
+- Blind review: no link inside the packet, an earlier letter is never a baseline, folders it did not build are never cleared; `/tmp` and `/private/tmp` spellings are one folder.
+- Writes: `.bak` files (bindings, journal list) never through a link; `style edits --apply` never writes a linked library registry; `journal fit` never reads a linked section into the external reviewer packet.
+
 ### v1.10.19 (261206)
 
 Fixes from a fourth review (Codex Sol 6.2, Gemini 4 Neon) of the v1.10.18 changes.

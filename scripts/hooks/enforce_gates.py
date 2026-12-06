@@ -32,6 +32,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from harness import paths  # noqa: E402  (one set of path rules for the hooks, harness and checkers)
 from plan_validation import has_checked_approval, validate_plan_content, approval_problem, describe_missing, find_placeholder
 
 # Tools that can create or modify files in Claude Code.
@@ -113,8 +115,8 @@ def is_prose_file(raw_path: str) -> bool:
     figure legends, response letters, notes or plans."""
     import academic_style
 
-    spath = "/" + _norm(raw_path).lstrip("/")
-    name = spath.rsplit("/", 1)[-1].lower()
+    spath = "/" + _norm(raw_path).lstrip("/").lower()  # Drafts/ and .MD too
+    name = spath.rsplit("/", 1)[-1]
     return ("/drafts/" in spath and name.endswith(".md") and "/figures/" not in spath
             and academic_style.section_of(name) is not None and "letter" not in name and "plan" not in name)
 
@@ -219,21 +221,26 @@ def in_revision(target: Path) -> bool:
 
 
 def decide_path(event_cwd: str, raw_path: str) -> str | None:
-    cwd = _norm(event_cwd)
-    target = Path(_norm(raw_path))
-    if not target.is_absolute():
-        target = Path(cwd) / target
-    # "drafts/revision/../05_results.md" is drafts/05_results.md: resolve dot segments before any check.
-    target = Path(_norm(os.path.normpath(str(target))))
-    # Force a single leading slash so the slash-anchored dir checks below
-    # ("/drafts/", "/data/.../py/") fire even when cwd is relative/missing and
-    # the path normalizes to e.g. "drafts/03_results.md" (no leading slash).
-    # Without this the plan-first gate would FAIL OPEN on a relative cwd.
-    spath = "/" + _norm(str(target)).lstrip("/")
+    """Judge the write where it is asked for and where it really lands (a link to drafts/ or to a script in
+    data/paper2/ is judged as that file); either one blocked blocks the write."""
+    for target in paths.places(_norm(raw_path), cwd=_norm(event_cwd) or "."):
+        reason = decide_target(target)
+        if reason:
+            return reason
+    return None
+
+
+def decide_target(target: Path) -> str | None:
+    # Only the folders below the paper folder count (a paper under ~/data/ or ~/drafts/ is not in data/ or
+    # drafts/), in any case. Without a project.json or WORKFLOW.md above, the whole path is read.
+    root = paths.paper_root(target.parent)
+    below = paths.parts(root, target) if root is not None else None
+    spath = "/" + "/".join(below) if below else "/" + _norm(str(target)).lstrip("/").lower()
+    target_in = Path(spath)  # for the folder tests below; the plan is found next to the real target
 
     # Rule 8 — drafting a section requires a completed draft plan.
     # Revisions (Phase 8) revise an existing manuscript and are exempt.
-    if in_drafts(target) and not in_revision(target) and (SECTION_RE.search(spath) or UNNUMBERED_SECTION_RE.search(spath)):
+    if in_drafts(target_in) and not in_revision(target_in) and (SECTION_RE.search(spath) or UNNUMBERED_SECTION_RE.search(spath)):
         plan = target.parent / "draft_plan.md"
         problem = plan_problem(plan)
         if problem:

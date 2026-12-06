@@ -13,7 +13,11 @@ import hashlib
 import importlib.util
 import re
 from pathlib import Path
+import sys
 from typing import NamedTuple
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from harness import paths  # noqa: E402  (one set of path rules for every checker)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -66,12 +70,9 @@ def normalize_path(value: str) -> str:
 
     The documented Windows commands pass `drafts\\05_results.md` while ledgers
     record `drafts/05_results.md`; both must mean the same artifact. Backslashes
-    become "/", and a leading "./" is dropped.
+    become "/", and "." and ".." segments are folded (harness.paths.key).
     """
-    value = value.strip().replace("\\", "/")
-    while value.startswith("./"):
-        value = value[2:]
-    return value
+    return paths.key(value.strip())  # drafts/sub/../05_results.md is one artifact
 
 
 def normalize_path_obj(path: Path) -> Path:

@@ -92,8 +92,9 @@ def profile_path(journal: str, root: Path | None) -> Path:
     names = list(dict.fromkeys([slug(journal), aliases().get(slug(journal), slug(journal))]))
     for folder in ([root / 'profile' / 'journals'] if root else []) + [library_journals()]:  # the paper's first
         for name in names:
-            if (folder / f'{name}.md').is_file():
-                return folder / f'{name}.md'
+            found = folder / f'{name}.md' if folder == library_journals() else _inside(root, f'profile/journals/{name}.md')
+            if found.is_file():  # the paper's own never through a link
+                return found
     return library_journals() / f'{aliases().get(slug(journal), slug(journal))}.md'
 
 
@@ -219,10 +220,14 @@ def words(text: str) -> int:
 
 
 def _inside(root: Path, item: str) -> Path:
-    """A project.json path; one that leaves the paper folder becomes a path that does not exist, so its file is
-    never read into the measurement or the packet sent to external reviewers."""
-    path = (root / item.replace('\\', '/')).resolve()
-    return path if path.is_relative_to(root.resolve()) else root / '.outside-the-paper-folder'
+    """A paper file by its project path; one that leaves the paper folder or passes a link becomes a path that does
+    not exist, so its file is never read into the measurement or the packet sent to external reviewers."""
+    sys.path.insert(0, str(HERE.parent))
+    from harness import paths
+    try:
+        return paths.confined(root, root / paths.key(item))
+    except ValueError:
+        return root / '.outside-the-paper-folder'
 
 
 def declared(root: Path) -> dict:
@@ -245,7 +250,7 @@ def declared(root: Path) -> dict:
 
 
 def section_path(root: Path, name: str) -> Path:
-    return declared(root).get(Path(name).stem) or root / 'drafts' / name
+    return declared(root).get(Path(name).stem) or _inside(root, 'drafts/' + name)
 
 
 def read(root: Path, name: str) -> str:
@@ -277,7 +282,8 @@ def measure(root: Path) -> dict:
     figures = len(set(re.findall(r'(?i)\bfig(?:ure)?\.?\s*(\d+)', read(root, '09_figure_legends.md'))))
     declared_tables = declared(root)['tables']
     tables = (len([t for t in declared_tables if t.is_file()]) if declared_tables
-              else len([t for t in (root / 'drafts').glob('table_*.md') if re.fullmatch(r'table_\d+', t.stem)]))
+              else len([t for t in (root / 'drafts').glob('table_*.md') if re.fullmatch(r'table_\d+', t.stem)
+                        and not t.is_symlink()]))
     return {'abstract_words': words(read(root, '02_abstract.md')),
             'main_text_words': sum(words(read(root, n)) for n in BODY),
             'references': references, 'tables_figures': tables + figures}
@@ -333,7 +339,7 @@ def design(pub_types: list[str]) -> str:
 def own_list(root: Path | None) -> list[tuple[str, str]]:
     """[(name, abbreviation)] in the order of the author's profile/journals.md (paper, else library)."""
     import library_sync
-    for path in ([root / 'profile' / 'journals.md'] if root else []) + [library_sync.library() / 'profile' / 'journals.md']:
+    for path in ([_inside(root, 'profile/journals.md')] if root else []) + [library_sync.library() / 'profile' / 'journals.md']:
         if path.is_file():
             found = re.findall(r'(?m)^##\s+([^(\n]+?)\s*(?:\(([^)\n]+)\))?\s*(?:✓)?\s*$', path.read_text(encoding='utf-8'))
             return [(n.strip(), a.strip()) for n, a in found if not re.search(r'[가-힣]|principle', n, re.I)]
@@ -400,7 +406,11 @@ def run_reviews(packet: str, reviewers: str | None, run_dir: Path) -> list[str]:
 
 
 def new_run(root: Path, name: str) -> Path:
+    sys.path.insert(0, str(HERE.parent))
+    from harness import paths
     run_dir = root / 'review' / 'journal' / f"{slug(name)}_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
+    if paths.linked(root, run_dir.parent):  # never write the review run through a link out of the paper
+        raise ValueError(f'{run_dir.parent} is or passes through a link; keep review/journal/ a folder of the paper')
     run_dir.mkdir(parents=True, exist_ok=True)
     return run_dir
 

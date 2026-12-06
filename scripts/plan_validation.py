@@ -149,6 +149,8 @@ def plan_hash(plan: Path) -> str:
 
 def approval_problem(plan: Path, *, required: bool = False) -> str | None:
     receipt = plan.with_suffix('.approval.json')
+    if plan.is_symlink() or receipt.is_symlink():  # another paper's plan or receipt, or one outside the paper
+        return 'the plan or its approval receipt is a link; keep both as files of this paper'
     if not receipt.exists():
         return 'missing approval receipt' if required else None
     try:

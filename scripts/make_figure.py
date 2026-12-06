@@ -229,9 +229,12 @@ def check(root: Path, config: dict, image: Path, spec: Path | None = None) -> tu
     """('ok', detail) | ('unbound', '') | ('fail', why). Read-only, no matplotlib. With `spec`, the image must
     have been drawn from that spec (another spec writing the same file is not current)."""
     side = sidecar_of(image)
+    name = rel(root, image)
+    if side.is_symlink():  # a provenance record must be the file written next to the image, not a link
+        return 'fail', f'{name}: its provenance record is a link'
     if not side.exists():
         return 'unbound', ''
-    name = rel(root, image)
+
     try:
         record = json.loads(side.read_text(encoding='utf-8'))
         if record.get('schema_version') != SCHEMA or record.get('output') != name:
@@ -263,7 +266,7 @@ def dependencies(root: Path, figures: list[str]) -> set[Path]:
     for value in figures:
         try:
             side = sidecar_of(inside(root, value))
-            if side.exists():
+            if side.exists() and not side.is_symlink():
                 raw = side.read_bytes()  # a directory or unreadable file stays out; check() fails the figure
                 found.add(side)
                 record = json.loads(raw.decode('utf-8'))

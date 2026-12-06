@@ -62,8 +62,10 @@ def validate_bindings(root, manifest, paper_id, artifacts, checker, results_dir=
             raise ValueError(f'incomplete result context: {key}')
         source = record['source']
         path = inside(root, source['file'])
+        from . import paths
+        written = Path(root) / paths.key(source['file'])  # results\\x.csv too; no link anywhere on the way
         if results_dir is not None and (not path.is_relative_to(Path(results_dir).resolve()) or not path.is_file()
-                                        or (Path(root) / source['file']).is_symlink()):
+                                        or paths.linked(root, written)):
             raise ValueError(f'bound CSV is not a regular file in the results directory: {source["file"]}')
         if cached_digest(path) != source['sha256']:
             raise ValueError(f'stale CSV source: {key}')

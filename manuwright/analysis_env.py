@@ -128,28 +128,30 @@ def plan_problem(root, script=None):
         from enforce_gates import plan_problem as check, analysis_plan_for, paper_folder
     finally:
         del sys.path[:2]
-    # A script in a paper folder under data/ uses that paper's plan (as the hook does), any other script the
-    # manifest's plan. A linked script is judged both where the link sits and where it leads; each plan applies.
+    # The plan the hook uses for a script in data/ (the nearest analysis_plan.md up to its paper folder), and for
+    # a script of the paper itself (data/py/) also the manifest's plan. A linked script is judged where it is asked
+    # for and where it really is; every plan that applies must be approved. Folder names in any case (DATA/).
+    from harness import paths
     plans = [plan]
     if script is not None:
         script = Path(script)
-        target = script.resolve()
-        if not target.is_relative_to(root.resolve()):
+        if not paths.real(paths.lexical(script)).is_relative_to(root.resolve()):
             return f'{script} leads outside the paper folder; run scripts that live in it'
-        data = (root / 'data').resolve()
-        # where the script was asked for, inside the paper and with no link inside the paper followed (only a
-        # link to the paper folder itself, /tmp -> /private/tmp, is folded); and where it really is
-        asked = Path(os.path.normpath(os.path.abspath(script)))
-        alias = next((parent for parent in [asked, *asked.parents] if parent.resolve() == root.resolve()), None)
-        asked = root.resolve() / asked.relative_to(alias) if alias is not None else asked
         plans = []
-        for place in dict.fromkeys([asked, target]):
-            if place.is_relative_to(data) and paper_folder(data, place) != data:
-                own = analysis_plan_for(place).resolve()
-                if not own.is_relative_to(root.resolve()):
-                    return f'analysis plan escapes the paper folder: {own}'
+        for place in paths.places(script):
+            below = paths.parts(root, place)
+            if not below or below[0] != 'data' or len(below) < 2:
+                plans.append(plan)
+                continue
+            where = root.resolve().joinpath(*paths.relative(root, place).parts)
+            data = where.parents[len(below) - 2]
+            own = analysis_plan_for(where).resolve()
+            if not own.is_relative_to(root.resolve()):
+                return f'analysis plan escapes the paper folder: {own}'
+            top = paper_folder(data, where) == data
+            if own.exists() or not top:  # a plan next to the script, or a paper's own: it applies
                 plans.append(own)
-            else:
+            if top:  # a script of this paper: its manifest plan (which may be renamed) applies as well
                 plans.append(plan)
     for item in dict.fromkeys(plans):
         problem = check(item, 'analysis')

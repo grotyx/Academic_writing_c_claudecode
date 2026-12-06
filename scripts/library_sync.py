@@ -90,22 +90,10 @@ LIB_LINK = 'the library terminology file is a link; it is neither read nor writt
 
 
 def keep_backup(path: Path) -> None:
-    """Copy to name.bak; an earlier, different .bak is kept under a dated name (never overwritten)."""
-    backup = path.with_name(path.name + '.bak')
-    if backup.is_symlink() or backup.exists() and backup.read_bytes() != path.read_bytes():  # never through a link
-        stamp, n = datetime.now().strftime('%Y%m%d-%H%M%S'), 0
-        while True:  # never overwrite: a second backup in the same second gets -1, -2, ...
-            backup = path.with_name(f"{path.name}.{stamp}{'-' + str(n) if n else ''}.bak")
-            try:
-                with open(backup, 'xb') as out:
-                    out.write(path.read_bytes())
-                return
-            except FileExistsError:
-                n += 1
-    if backup.exists():
-        backup.unlink()  # the same bytes: rewrite it, created anew
-    with open(backup, 'xb') as out:
-        out.write(path.read_bytes())
+    """Copy to name.bak; an earlier, different .bak is kept under a dated name (never overwritten or linked)."""
+    sys.path.insert(0, str(HERE.parent))
+    from harness import paths
+    paths.keep_backup(path)
 
 
 # --- wording rules -------------------------------------------------------------------
@@ -343,6 +331,8 @@ def sync(root: Path, direction: str | None) -> dict:
 def _declare(root: Path, key: str, path: Path) -> None:
     """Point project.json at a registry the sync created, so verify and the lint use it."""
     manifest = root / 'project.json'
+    if manifest.is_symlink():  # never rewrite a file outside the paper
+        return
     try:
         data = json.loads(manifest.read_text(encoding='utf-8'))
     except (OSError, ValueError):

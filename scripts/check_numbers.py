@@ -16,6 +16,10 @@ import math
 import re
 from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from pathlib import Path
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from harness import paths  # noqa: E402  (one set of path rules for every checker)
 from typing import NamedTuple
 
 
@@ -146,10 +150,7 @@ def load_result_numbers(results_dir: Path) -> list[ResultNumber]:
     if not results_dir.exists():
         return numbers
 
-    base = results_dir.resolve()
-    for csv_path in sorted(results_dir.rglob("*.csv")):
-        if not csv_path.resolve().is_relative_to(base) or not csv_path.resolve().is_file():
-            continue  # a symlink out of results/ is not a result source
+    for csv_path in paths.files(results_dir, ".csv"):  # .CSV too; a link is never a result source
         with csv_path.open(newline="", encoding="utf-8-sig") as handle:
             reader = csv.DictReader(handle)
             for row_index, row in enumerate(reader, start=2):
@@ -291,7 +292,7 @@ def _spans_from(folder: Path, entries, artifact: Path) -> list[str]:
                 and isinstance(entry.get("reason"), str) and entry["reason"].strip()):
             continue
         target = entry.get("artifact")
-        if target and (folder / target).resolve() != artifact:
+        if target and (folder / paths.key(target)).resolve() != artifact:  # drafts\\05_results.md too
             continue
         spans.append(span_text(entry["text"]))
     return spans
@@ -330,7 +331,7 @@ def allow_report(root: Path, entries: list, artifacts: list[Path]) -> tuple[int,
     """(numbers exempted, entries that match nothing): a stale numeric_allow rule is reported, not ignored."""
     exempted, unmatched = 0, []
     for entry in entries:
-        targets = [Path(root, entry["artifact"]).resolve()] if entry.get("artifact") else artifacts
+        targets = [Path(root, paths.key(entry["artifact"])).resolve()] if entry.get("artifact") else artifacts
         span = span_text(entry["text"])
         hits = 0
         for artifact in targets:

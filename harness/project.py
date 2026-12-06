@@ -2,9 +2,9 @@
 from __future__ import annotations
 import importlib.util
 import json
-import os
 import re
 from pathlib import Path
+from . import paths
 from .results import inside, digest, plain_name, validate_bindings
 
 REPO = Path(__file__).resolve().parents[1]
@@ -33,8 +33,8 @@ def load_project(path):
         raise ValueError('artifacts must list manuscript sections in publication order')
     # supplements: supplementary tables/figures (e.g. drafts/supp_table_1.md) -- checked like tables,
     # built as separate supplementary files, never numbered as main Table N.
-    paths = artifacts + config.get('tables', []) + config.get('supplements', []) + config.get('figures', [])
-    resolved = [inside(path.parent, item) for item in paths]
+    listed = artifacts + config.get('tables', []) + config.get('supplements', []) + config.get('figures', [])
+    resolved = [inside(path.parent, item) for item in listed]
     if len(resolved) != len(set(resolved)):
         raise ValueError('duplicate artifact paths')
     missing = [str(item.relative_to(path.parent)) for item in resolved if not item.is_file()]
@@ -57,9 +57,10 @@ def load_project(path):
     for key in ('analysis_not_applicable', 'numbers_not_applicable'):
         if key in config and not (isinstance(config[key], str) and config[key].strip()):
             raise ValueError(f'{key} must be a written reason, not true or a blank string')
-    declared = [str(a).replace('\\', '/') for key in ('artifacts', 'tables', 'supplements')
-                for a in config.get(key) or [] if isinstance(a, str)]
-    revision_inputs = config.get('comments') or any(re.search(r'(?:^|/)revision/REV\d+/', a, re.I) for a in declared)
+    # a revision artifact, by where it is declared or where it really is (a link, "./", any case)
+    declared = [a for key in ('artifacts', 'tables', 'supplements') for a in config.get(key) or [] if isinstance(a, str)]
+    revision_inputs = config.get('comments') or any(
+        in_revision(path.parent, place) for a in declared for place in (path.parent / paths.key(a), inside(path.parent, a)))
     if revision_inputs and not (config.get('response') and config.get('comments')):
         raise ValueError('a revision (reviewer comments or revision/REVn artifacts) needs both "response" and '
                          '"comments", or its revision checks would be skipped')
@@ -126,22 +127,13 @@ def load_project(path):
     return path, config
 
 
-def paper_path(root, file):
-    """file relative to the paper folder, written out without following links inside the paper ('..' folded;
-    a link to the paper folder itself, such as /tmp -> /private/tmp, is the paper). None outside it."""
-    file = Path(os.path.normpath(os.path.abspath(file)))
-    for base in (Path(os.path.normpath(os.path.abspath(root))), Path(root).resolve()):
-        if file.is_relative_to(base):
-            return file.relative_to(base)
-    return next((file.relative_to(parent) for parent in file.parents if parent.resolve() == Path(root).resolve()),
-                None)
-
-
 def snapshot(path, config):
     root = path.parent
     files = {path}
     for key in ('artifacts', 'tables', 'supplements', 'figures', 'dependencies'):
         files.update(inside(root, item) for item in config.get(key, []))
+        # where each is declared too: pointing a declared link at another file changes the snapshot
+        files.update(root / paths.key(item) for item in config.get(key, []) if (root / paths.key(item)).is_symlink())
     for key in ('evidence', 'draft_plan', 'analysis_plan', 'result_bindings', 'abstract',
                 'response', 'comments', 'ai_usage', 'checklist', 'terminology', 'style_spec', 'tracked_baseline'):
         if config.get(key):
@@ -155,12 +147,12 @@ def snapshot(path, config):
     if reference:  # the Word template shapes the built manuscript
         files.add(inside(root, reference))
     metadata = inside(root, config['evidence']).with_name('reference_metadata.json') if config.get('evidence') else None
-    if metadata and metadata.exists():  # cached PubMed metadata shapes the journal-formatted bibliography
+    if metadata and metadata.exists() and not metadata.is_symlink():  # cached PubMed metadata shapes the journal-formatted bibliography
         files.add(metadata)
     for key in ('draft_plan', 'analysis_plan'):
         if config.get(key):
-            receipt = inside(root, config[key]).with_suffix('.approval.json')
-            if receipt.exists():
+            receipt = (root / paths.key(config[key])).with_suffix('.approval.json')  # next to the plan as declared
+            if receipt.exists() and not receipt.is_symlink():
                 files.add(receipt)
     # figures drawn by `manuwright figure`: their provenance and the spec/CSV it names
     files.update(checker('make_figure').dependencies(root, config.get('figures', [])))
@@ -169,30 +161,34 @@ def snapshot(path, config):
         if not directory.is_dir():
             raise ValueError('results directory not found')
         # the same CSV set check_numbers reads: regular files inside results/, never a link out of it
-        files.update(f for f in directory.rglob('*.csv') if f.is_file() and f.resolve().is_relative_to(directory.resolve()))
+        files.update(paths.files(directory, '.csv'))
     if config.get('result_bindings'):
         bindings = json.loads(inside(root, config['result_bindings']).read_text(encoding='utf-8'))
         files.update(inside(root, item['source']['file']) for item in bindings['results'])
     if config.get('response'):
         # the earlier versions check_revision_claims compares against, found by the same functions it uses
-        response = inside(root, config['response'])
-        rc = checker('check_revision_claims')
-        draft_root = rc.infer_draft_root(response, default=root / 'drafts')
-        found = list(draft_root.glob('*.md'))
-        own = rc.infer_revision_id(response)
-        for prior in range(1, int(own[3:]) if own else 1):
-            found += (rc.revision_folder(draft_root, prior) or draft_root / '.none').glob('*.md')
-        if response.is_file():
-            for claim in rc.parse_change_blocks(response.read_text(encoding='utf-8')):
-                revised = rc.resolve_revised_section_path(claim, response, draft_root)
-                original = rc.resolve_original_section_path(claim, response, draft_root, revised)
-                found += [f for f in (revised, original) if f is not None]
-                # a later earlier-version file would change what is compared: its folders are watched too
-                revision = rc.infer_revision_id(response) or (rc.infer_revision_id(revised) if revised else '')
-                base = rc.infer_draft_root(revised, default=draft_root) if revised else draft_root
-                found += list(base.glob('*.md'))
-                for prior in range(1, int(revision[3:]) if revision else 1):
-                    found += (rc.revision_folder(base, prior) or base / '.none').rglob('*.md')
+        found = []
+        try:  # a linked revision folder is an error the revision check reports (BLOCKED)
+            response = inside(root, config['response'])
+            rc = checker('check_revision_claims')
+            draft_root = rc.infer_draft_root(response, default=root / 'drafts')
+            found += paths.files(draft_root, '.md', recursive=False)
+            own = rc.infer_revision_id(response)
+            for prior in range(1, int(own[3:]) if own else 1):
+                found += paths.files(rc.revision_folder(draft_root, prior) or draft_root / '.none', '.md', False)
+            if response.is_file():
+                for claim in rc.parse_change_blocks(response.read_text(encoding='utf-8')):
+                    revised = rc.resolve_revised_section_path(claim, response, draft_root)
+                    original = rc.resolve_original_section_path(claim, response, draft_root, revised)
+                    found += [f for f in (revised, original) if f is not None]
+                    # a later earlier-version file would change what is compared: its folders are watched too
+                    revision = rc.infer_revision_id(response) or (rc.infer_revision_id(revised) if revised else '')
+                    base = rc.infer_draft_root(revised, default=draft_root) if revised else draft_root
+                    found += paths.files(base, '.md', recursive=False)
+                    for prior in range(1, int(revision[3:]) if revision else 1):
+                        found += paths.files(rc.revision_folder(base, prior) or base / '.none', '.md')
+        except ValueError:
+            pass
         files.update(f for f in found if f.is_file() and f.resolve().is_relative_to(root.resolve()))
     # Content and membership both matter; adding/deleting a dependency invalidates review. Keyed by the path
     # inside the paper ("review/../drafts/x.md" and "/tmp/..." spellings are one key); a linked file also
@@ -200,9 +196,9 @@ def snapshot(path, config):
     result = {}
     for file in files:
         for place in (file, file.resolve()):
-            key = paper_path(root, place)
+            key = paths.relative(root, place)
             if key is not None:
-                result[str(key)] = digest(file)
+                result[key.as_posix()] = digest(file)  # one spelling on every OS
     result = dict(sorted(result.items()))
     # A review is also bound to the checker implementation and terminology rules.
     for folder in ('harness', 'scripts'):
@@ -293,6 +289,12 @@ def receipt_problem(path, dependencies, *, human=False):
     return None
 
 
+def in_revision(root, file):
+    """file lies in a revision/REV<n>/ folder below the paper folder (any case, '..' folded)."""
+    below = paths.parts(root, file) or ()
+    return any(a == 'revision' and re.fullmatch(r'rev\d+', b) for a, b in zip(below, below[1:]))
+
+
 def revision_scope(root, config, artifacts):
     module = checker('check_revision_claims')
     response = inside(root, config['response'])
@@ -303,22 +305,19 @@ def revision_scope(root, config, artifacts):
         if revised is None or revised.resolve() not in included:
             return 'revision claim target is absent from submission artifacts'
     revision = module.infer_revision_id(response)
-    if not revision:  # a letter outside revision/REVn/: the newest revision among the artifacts
-        numbers = [int(m.group(1)) for a in artifacts for m in [re.search(r'/revision/REV(\d+)/', a.as_posix(), re.I)] if m]
-        revision = f'REV{max(numbers)}' if numbers else ''
-    if revision:
-        number = int(revision[3:])
-        for artifact in artifacts:
-            stem = re.sub(r'_REV\d+$', '', artifact.stem, flags=re.I)
-            # drafts/paper2/ for its own files: above its revision folder, or the folder of a first draft
-            first_draft = artifact.parent if artifact.is_relative_to((root / 'drafts').resolve()) else draft_root
-            base = module.infer_draft_root(artifact, default=first_draft)
-            versions = [folder / name for n in range(number, 0, -1)
-                        for folder in [module.revision_folder(base, n)] if folder is not None
-                        for name in (f'{stem}_REV{n}.md', f'{stem}.md')]
-            latest = next((p.resolve() for p in versions if p.is_file()), None)
-            if latest is not None and artifact != latest:
-                return f'stale revision artifact: {artifact.name}; use {latest.name}'
+    for artifact in artifacts:
+        stem = re.sub(r'_REV\d+$', '', artifact.stem, flags=re.I)
+        # drafts/paper2/ for its own files: above its revision folder, or the folder of a first draft
+        first_draft = artifact.parent if artifact.is_relative_to((root / 'drafts').resolve()) else draft_root
+        base = module.infer_draft_root(artifact, default=first_draft)
+        # the revision of the letter; a letter without one (review/response.md): the newest on disk
+        top = int(revision[3:]) if revision else max(
+            (int(m.group(1)) for folder in [paths.child(base, 'revision')] if folder is not None and folder.is_dir()
+             for f in folder.iterdir() for m in [re.fullmatch(r'rev(\d+)', f.name, re.I)] if m), default=0)
+        latest = next((f.resolve() for n in range(top, 0, -1)
+                       for f in [paths.section_file(module.revision_folder(base, n), stem, n)] if f is not None), None)
+        if latest is not None and artifact != latest:
+            return f'stale revision artifact: {artifact.name}; use {latest.name}'
     return True
 
 
@@ -361,6 +360,9 @@ def verify(path, profile='draft'):
         record('engine_pin', 'BLOCKED' if problem else 'PASS', problem or '')
     artifacts = [inside(root, item) for item in config['artifacts'] + config.get('tables', []) + config.get('supplements', [])]
     initial = snapshot(path, config)
+    state = paths.relative(root, inside(root, config.get('state', 'review/state.json')))
+    if state is not None and state.as_posix() in initial:  # verify writes the state: it must not be an input
+        raise ValueError(f'state {state.as_posix()} is also a project input (it would be overwritten); choose another')
     cc = checker('check_citations')
     run('citations', lambda: explain(cc.check_citations(artifacts, evidence_path=inside(root, config['evidence']))))
     lint = checker('lint_manuscript')
@@ -387,7 +389,8 @@ def verify(path, profile='draft'):
         if not config.get(key):
             record(key, 'NOT_APPLICABLE', config['analysis_not_applicable']); continue
         def validate_plan(key=key, kind=kind):
-            plan = inside(root, config[key]); text = plan.read_text(encoding='utf-8')
+            plan = paths.confined(root, root / paths.key(config[key]))  # never a link (another paper's plan)
+            text = plan.read_text(encoding='utf-8')
             missing = plan_module.validate_plan_content(text, kind)
             if missing:
                 return 'missing/empty sections: ' + plan_module.describe_missing(missing)
@@ -432,7 +435,9 @@ def verify(path, profile='draft'):
         record('numbers', 'BLOCKED', 'Declare numeric_artifacts or a justified non-research exemption.')
     if config.get('abstract'):
         body = [item for item in artifacts if item != inside(root, config['abstract'])]
-        run('abstract', lambda: explain(checker('check_abstract').check_abstract(inside(root, config['abstract']), body)))
+        abstract = checker('check_abstract')
+        abstract._cn.select_manifest(root, config.get('numeric_allow', []))  # its own copy of check_numbers
+        run('abstract', lambda: explain(abstract.check_abstract(inside(root, config['abstract']), body)))
     else:
         record('abstract', 'NOT_APPLICABLE', 'No separate abstract declared.')
     cross = checker('check_crossrefs')

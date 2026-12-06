@@ -1160,7 +1160,8 @@ def _main(argv: list[str] | None = None) -> int:
             shown = registry.relative_to(root).as_posix() if registry.is_relative_to(root) else registry
             print(f'Added {len(rows)} approved rule(s) to {shown}.' if rows
                   else f'Nothing new to apply: no ticked rules, or they are already in {shown}.')
-            if rows and library_sync.sync_mode() != 'off':
+            if (rows and library_sync.sync_mode() != 'off'  # never written through a linked library file
+                    and library_sync.contained(library_sync.library_terminology(), library_sync.library().parent)):
                 # what the author taught in this paper reaches every later paper
                 learned = {}
                 for row in rows:

@@ -913,19 +913,9 @@ def rule_status(engine, root):
 
 
 def _backup(path):
-    """Copy the file's bytes to name.bak; an earlier, different .bak is kept under a dated name."""
-    backup = path.with_name(path.name + '.bak')
-    if backup.is_symlink() or (backup.exists() and backup.read_bytes() != path.read_bytes()):
-        stamp, n = datetime.now().strftime('%Y%m%d-%H%M%S'), 0
-        while True:  # never overwrite: a second backup in the same second gets -1, -2, ...
-            backup = path.with_name(f"{path.name}.{stamp}{'-' + str(n) if n else ''}.bak")
-            try:
-                with open(backup, 'xb') as out:
-                    out.write(path.read_bytes())
-                return
-            except FileExistsError:
-                n += 1
-    shutil.copyfile(path, backup)
+    """Copy the file's bytes to name.bak; an earlier, different .bak is kept under a dated name; never a link."""
+    from harness import paths
+    paths.keep_backup(path)
 
 
 def pin_problem(engine, root):

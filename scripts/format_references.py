@@ -107,7 +107,12 @@ def reference_string(evidence_id: str, entry) -> str:
 
 
 def metadata_path(evidence_path: Path) -> Path:
-    return evidence_path.with_name(METADATA_NAME)
+    """reference_metadata.json next to evidence.md. A link there is never read or written (it could lead outside
+    the paper): ValueError."""
+    path = evidence_path.with_name(METADATA_NAME)
+    if path.is_symlink():
+        raise ValueError(f'{path} is a link; keep the cached reference metadata as a file in the paper')
+    return path
 
 
 def journal_build(entries, known, unknown, missing, evidence_path: Path, journal: str) -> FormatResult:

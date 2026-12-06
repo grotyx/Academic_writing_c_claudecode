@@ -112,7 +112,7 @@ def _overclaim_lines(target: Path) -> list[str]:
 def _is_manuscript_md(spath: str) -> bool:
     # Force a single leading slash so "/drafts/" matches even for a relative path
     # like "drafts/05_results.md" (cwd relative/missing), consistent with enforce_gates.
-    s = "/" + spath.replace("\\", "/").lstrip("/")
+    s = "/" + spath.replace("\\", "/").lstrip("/").lower()  # Drafts/ and .MD too
     return (
         "/drafts/" in s
         and s.endswith(".md")

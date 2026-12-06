@@ -13,10 +13,13 @@ import argparse
 import difflib
 import re
 from pathlib import Path
+import sys
 from typing import NamedTuple
 
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+from harness import paths  # noqa: E402  (one set of path rules for every checker)
 CHANGE_RE = re.compile(r"\[CHANGE\](.*?)\[/CHANGE\]", flags=re.IGNORECASE | re.DOTALL)
 REV_RE = re.compile(r"REV\d+", flags=re.IGNORECASE)
 HIDDEN_RE = re.compile(r"<!--.*?(?:-->|\Z)|```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)", flags=re.DOTALL)
@@ -46,15 +49,8 @@ def strip_outer_quotes(value: str) -> str:
 
 def revision_folder(draft_root: Path, number: int) -> Path | None:
     """drafts/revision/REV<n>, found in any case (revision/rev1 on a case-sensitive file system); None when
-    there is none. A linked revision or REV<n> folder is never used: it could lead outside the paper."""
-    if not draft_root.is_dir():
-        return None
-    for base in draft_root.iterdir():
-        if base.name.lower() == "revision" and base.is_dir() and not base.is_symlink():
-            for folder in base.iterdir():
-                if folder.name.upper() == f"REV{number}" and folder.is_dir() and not folder.is_symlink():
-                    return folder
-    return None
+    there is none. A linked revision or REV<n> folder is an error (ValueError), never silently skipped."""
+    return paths.revision_folder(draft_root, number)
 
 
 def markdown_plain(text: str) -> str:
@@ -209,25 +205,37 @@ def infer_revision_id(response_path: Path) -> str:
 
 def in_revision_folder(path: Path) -> bool:
     """path sits directly in a revision/REV<n>/ folder (folders above the paper do not count)."""
-    folder = path.resolve().parent
+    folder = paths.lexical(path).parent
     return bool(REV_RE.fullmatch(folder.name)) and folder.parent.name.lower() == "revision"
 
 
-def infer_draft_root(response_path: Path, default: Path | None = None) -> Path:
-    """The drafts folder above the response's revision/REV<n>/ folder (the innermost one, so a folder named
-    revision above the paper is ignored). Without that layout: drafts/ of the current folder, never the
-    engine's own template drafts. `default` (the manifest's drafts/) is used before the current folder."""
-    parts = list(response_path.resolve().parts)
-    lowered = [part.lower() for part in parts]
-    for index in range(len(parts) - 2, 0, -1):
-        if lowered[index] == "revision" and REV_RE.fullmatch(parts[index + 1]):
-            return Path(*parts[:index])
+def infer_draft_root(path: Path, default: Path | None = None) -> Path:
+    """The drafts folder a file belongs to: above its revision/REV<n>/ folder, or, for a file in the paper's drafts/
+    (drafts/paper2/04_methods_REV1.md), its own folder. Only folders below the paper folder count (a folder named
+    revision or drafts above the paper is ignored). Otherwise `default` (the manifest's drafts/), else drafts/ of
+    the current folder, never the engine's own template drafts."""
+    whole = list(paths.lexical(path).parts)
+    lowered = [part.lower() for part in whole]
+    root = paths.paper_root(Path(path).parent)
+    below = paths.parts(root, path) if root is not None else None
+    if below is not None:  # the paper folder is known: only what lies below it counts
+        start = len(whole) - len(below)
+    else:  # no project.json: the innermost folder named drafts stands for the paper's
+        start = max((i for i, part in enumerate(lowered[:-1]) if part == "drafts"), default=1)
+    for index in range(len(whole) - 2, start - 1, -1):
+        if lowered[index] == "revision" and REV_RE.fullmatch(whole[index + 1]):
+            return Path(*whole[:index])
+    if start < len(whole) - 1 and lowered[start] == "drafts" and lowered[-1].endswith(".md"):
+        return Path(*whole[:-1])
     return Path(default) if default is not None else Path.cwd() / "drafts"
 
 
 def paper_root(draft_root: Path) -> Path:
-    """The paper folder: the parent of the nearest folder named drafts (drafts/paper1_x/ -> the project); a draft
-    root that is not inside a drafts folder (revision/REV1/ directly in the paper) is the paper itself."""
+    """The paper folder: the folder holding project.json (or WORKFLOW.md) at or above the draft root; without one,
+    the parent of the nearest folder named drafts; a draft root that is not inside a drafts folder is the paper."""
+    found = paths.paper_root(draft_root)
+    if found is not None:
+        return paths.real(found)
     root = draft_root.resolve()
     return next((p.parent for p in [root, *root.parents] if p.name.lower() == "drafts"), root)
 
@@ -270,14 +278,12 @@ def resolve_revised_section_path(claim: ChangeClaim, response_path: Path, draft_
         )
     else:
         stem = section_path.as_posix()
-        folder = revision_folder(draft_root, int(revision_id[3:])) if revision_id else None  # any case
-        if revision_id:
-            candidates.append(response_path.parent / f"{stem}_{revision_id}.md")
-            if folder is not None:
-                candidates.append(folder / f"{stem}_{revision_id}.md")
-        candidates.append(response_path.parent / f"{stem}.md")
-        if folder is not None:
-            candidates.append(folder / f"{stem}.md")
+        number = int(revision_id[3:]) if revision_id else None
+        folder = revision_folder(draft_root, number) if number else None  # any case
+        for place in (response_path.parent, folder, draft_root):
+            found = paths.section_file(place, stem, number) if place is not None and "/" not in stem else None
+            if found is not None:
+                candidates.append(found)
         candidates.append(draft_root / f"{stem}.md")
 
     paper = paper_root(draft_root)
@@ -307,11 +313,12 @@ def resolve_original_section_path(claim: ChangeClaim, response_path: Path, draft
     if revision_id:
         number = int(revision_id[3:])
         for previous in range(number - 1, 0, -1):
-            folder = revision_folder(draft_root, previous)
-            for name in () if folder is None else (f"{base_stem}_REV{previous}.md", f"{base_stem}.md"):
-                candidate = folder / name
-                if candidate.is_file() and candidate.resolve().is_relative_to(paper):  # never outside the paper
-                    return candidate
+            candidate = paths.section_file(revision_folder(draft_root, previous), base_stem, previous)  # any case
+            if candidate is not None and candidate.resolve().is_relative_to(paper):  # never outside the paper
+                return candidate
+    first = paths.section_file(draft_root, base_stem)
+    if first is not None and first.resolve().is_relative_to(paper):
+        return first
     section_path = Path(section)
     candidates: list[Path] = []
 

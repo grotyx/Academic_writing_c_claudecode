@@ -552,7 +552,7 @@ def test_snapshot_covers_the_table_a_letter_compares_with(project):  # noqa: F81
         'expected_terms: 2\n[/CHANGE]\n')
     config = dict(json.loads(project.read_text(encoding='utf-8')), tables=['drafts/revision/REV2/table_1_REV2.md'],
                   response='review/response.md', comments='review/comments.md')
-    assert str(Path('drafts/revision/REV1/table_1_REV1.md')) in snapshot(project, config)  # OS separators
+    assert 'drafts/revision/REV1/table_1_REV1.md' in snapshot(project, config)  # '/' on every OS
 
 
 def test_gate_refuses_a_response_hash_without_its_letter(tmp_path):
@@ -729,7 +729,8 @@ def test_blind_packet_refuses_linked_out_and_skips_linked_earlier_revision(tmp_p
     put(tmp_path / 'secret/05_results_REV1.md', 'OUTSIDE SECRET\n')
     (tmp_path / 'paper/drafts/revision/REV1').symlink_to(tmp_path / 'secret')
     out = tmp_path / 'paper/review/blind'
-    blind.packet(comments, tmp_path / 'paper/drafts', tmp_path / 'paper/drafts/revision/REV2', out)
+    with pytest.raises(ValueError, match='link'):  # a linked earlier revision is an error, never read
+        blind.packet(comments, tmp_path / 'paper/drafts', tmp_path / 'paper/drafts/revision/REV2', out)
     assert not any('OUTSIDE' in p.read_text(encoding='utf-8') for p in out.rglob('*.md'))
     (tmp_path / 'outside').mkdir()
     (tmp_path / 'paper/review/link_out').symlink_to(tmp_path / 'outside')
@@ -856,7 +857,8 @@ def test_linked_revision_folder_is_never_used(tmp_path):
     put(tmp_path / 'other/REV1/04_methods_REV1.md', '# M\nx\n')
     (tmp_path / 'drafts').mkdir()
     (tmp_path / 'drafts/revision').symlink_to(tmp_path / 'other')
-    assert rc.revision_folder(tmp_path / 'drafts', 1) is None
+    with pytest.raises(ValueError, match='link'):  # an error, never silently skipped
+        rc.revision_folder(tmp_path / 'drafts', 1)
 
 
 def test_first_draft_of_a_sub_paper_is_stale_beside_its_revision(tmp_path):
@@ -873,20 +875,24 @@ def test_first_draft_of_a_sub_paper_is_stale_beside_its_revision(tmp_path):
 
 
 @LINKS
-def test_snapshot_follows_a_linked_baseline(project):  # noqa: F811
+def test_linked_baseline_is_refused_and_declared_links_are_in_the_snapshot(project):  # noqa: F811
     from harness.project import snapshot
+    rc = checker('check_revision_claims')
     root = project.parent
     a = put(root / 'drafts/baseline_a.md', '# A\n')
     put(root / 'drafts/baseline_b.md', '# B\n')
     put(root / 'drafts/revision/REV1/methods_REV1.md', '# M\nNew.\n')
     (root / 'drafts/methods.md').symlink_to(a)
-    put(root / 'drafts/revision/REV1/response_REV1.md', '[CHANGE]\ncomment_id: 1.1\nsection: methods\n'
-        'expected_terms: New\n[/CHANGE]\n')
-    config = dict(json.loads(project.read_text(encoding='utf-8')), response='drafts/revision/REV1/response_REV1.md')
+    letter = put(root / 'drafts/revision/REV1/response_REV1.md', '[CHANGE]\ncomment_id: 1.1\nsection: methods\n'
+                 'expected_terms: New\n[/CHANGE]\n')
+    with pytest.raises(ValueError, match='link'):  # the compared baseline must be the file itself
+        rc.check_revision_claims(letter, strict=True)
+    # a declared artifact that is a link: its declared name and its target are both in the snapshot
+    config = dict(json.loads(project.read_text(encoding='utf-8')), dependencies=['drafts/methods.md'])
     before = snapshot(project, config)
     (root / 'drafts/methods.md').unlink()
     (root / 'drafts/methods.md').symlink_to(root / 'drafts/baseline_b.md')
-    assert snapshot(project, config) != before
+    assert 'drafts/methods.md' in before and snapshot(project, config) != before
 
 
 @LINKS
