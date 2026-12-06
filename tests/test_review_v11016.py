@@ -373,8 +373,8 @@ def test_letter_outside_revision_compares_rev2_with_rev1(tmp_path):
 
 def test_table_only_revision_needs_response(project):  # noqa: F811
     config = json.loads(project.read_text(encoding='utf-8'))
-    put(project.parent / 'drafts/revision/REV1/table_1_REV1.md', '| A |\n|---|\n| 1 |\n')
-    put(project, dict(config, tables=['drafts/revision/rev1/table_1_REV1.md']))
+    put(project.parent / 'drafts/revision/rev1/table_1_rev1.md', '| A |\n|---|\n| 1 |\n')  # lowercase on any OS
+    put(project, dict(config, tables=['drafts/revision/rev1/table_1_rev1.md']))
     with pytest.raises(ValueError, match='response'):
         load_project(project)
 
