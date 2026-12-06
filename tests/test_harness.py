@@ -289,8 +289,8 @@ def test_packet_lists_omitted_sources(project,capsys):
     with patch('sys.argv',['harness','packet','--project',str(project)]):
         assert main()==0
     result=json.loads(capsys.readouterr().out)
-    assert str(Path('results/table.csv')) in result['omitted_sources']
-    assert str(Path('review/checklist.json')) not in result['omitted_sources']
+    assert 'results/table.csv' in result['omitted_sources']
+    assert 'review/checklist.json' not in result['omitted_sources']
 
 
 def test_project_style_spec_is_checked(project):
