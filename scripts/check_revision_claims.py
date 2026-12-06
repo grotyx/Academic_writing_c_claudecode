@@ -205,8 +205,12 @@ def infer_revision_id(response_path: Path) -> str:
 
 def in_revision_folder(path: Path) -> bool:
     """path sits directly in a revision/REV<n>/ folder (folders above the paper do not count)."""
-    folder = paths.lexical(path).parent
-    return bool(REV_RE.fullmatch(folder.name)) and folder.parent.name.lower() == "revision"
+    path = paths.lexical(path)
+    root = paths.paper_root(path.parent)
+    below = paths.parts(root, path) if root is not None else None
+    if below is not None:
+        return len(below) >= 3 and below[-3] == "revision" and bool(REV_RE.fullmatch(below[-2]))
+    return bool(REV_RE.fullmatch(path.parent.name)) and path.parent.parent.name.lower() == "revision"
 
 
 def infer_draft_root(path: Path, default: Path | None = None) -> Path:
@@ -225,9 +229,27 @@ def infer_draft_root(path: Path, default: Path | None = None) -> Path:
     for index in range(len(whole) - 2, start - 1, -1):
         if lowered[index] == "revision" and REV_RE.fullmatch(whole[index + 1]):
             return Path(*whole[:index])
-    if start < len(whole) - 1 and lowered[start] == "drafts" and lowered[-1].endswith(".md"):
+    between = set(lowered[start + 1:-1])  # drafts/x.md or drafts/paper2/x.md, not drafts/revision/ or ~/drafts/p/review/
+    if (start < len(whole) - 1 and lowered[start] == "drafts" and lowered[-1].endswith(".md")
+            and not between & NOT_DRAFT_FOLDERS):
         return Path(*whole[:-1])
     return Path(default) if default is not None else Path.cwd() / "drafts"
+
+
+NOT_DRAFT_FOLDERS = {"revision", "review", "knowledge", "data", "output", "results", "style", "profile", "docs"}
+
+
+def find_in(base: Path | None, written: str) -> Path | None:
+    """The file `written` (drafts\\revision\\REV1\\x.md, Drafts/x.MD) below base: '/' and '\\' alike, each name in
+    any case; a link on the way is an error (ValueError), as for every other revision file."""
+    if base is None:
+        return None
+    current = Path(base)
+    for part in Path(paths.key(written)).parts:
+        current = current.parent if part == ".." else paths.child(current, part)
+        if current is None:
+            return None
+    return current if current.is_file() else None
 
 
 def paper_root(draft_root: Path) -> Path:
@@ -252,7 +274,7 @@ def dedupe_paths(paths: list[Path]) -> list[Path]:
 
 
 def normalize_section_stem(section: str, revision_id: str) -> str:
-    stem = Path(section).stem if section else ""
+    stem = Path(paths.key(section)).stem if section else ""  # drafts\\x_REV1.md too
     # any _REVn suffix: a response outside revision/REVn/ (review/response_letter.md) still names 05_results_REV1
     return re.sub(r"_REV\d+$", "", stem, flags=re.IGNORECASE)
 
@@ -263,30 +285,28 @@ def resolve_revised_section_path(claim: ChangeClaim, response_path: Path, draft_
         return None
 
     revision_id = infer_revision_id(response_path)
-    section_path = Path(section)
+    section_path = Path(paths.key(section))
     candidates: list[Path] = []
+    paper = paper_root(draft_root)
 
     if section_path.is_absolute():
-        candidates.append(section_path)
+        candidates.append(paths.confined(paper, section_path))  # a link or a file outside the paper: an error
     elif section_path.suffix:
-        candidates.extend(
-            [
-                response_path.parent / section_path,
-                draft_root / section_path,
-                paper_root(draft_root) / section_path,
-            ]
-        )
+        candidates += [find_in(base, section) for base in (response_path.parent, draft_root, paper)]
     else:
         stem = section_path.as_posix()
         number = int(revision_id[3:]) if revision_id else None
         folder = revision_folder(draft_root, number) if number else None  # any case
-        for place in (response_path.parent, folder, draft_root):
-            found = paths.section_file(place, stem, number) if place is not None and "/" not in stem else None
-            if found is not None:
-                candidates.append(found)
+        # the numbered copy wherever it is first (REV1/04_methods_REV1.md before an old 04_methods.md next to the
+        # letter), then the plain name
+        for name in ([f"{stem}_REV{number}.md"] if number else []) + [f"{stem}.md"]:
+            for place in (response_path.parent, folder, draft_root):
+                found = paths.child(place, name) if place is not None and "/" not in stem else None
+                if found is not None and found.is_file():
+                    candidates.append(found)
         candidates.append(draft_root / f"{stem}.md")
+    candidates = [c for c in candidates if c is not None]
 
-    paper = paper_root(draft_root)
     for candidate in dedupe_paths(candidates):
         if candidate.exists() and candidate.resolve().is_relative_to(paper):  # never a file outside the paper
             return candidate
@@ -319,20 +339,10 @@ def resolve_original_section_path(claim: ChangeClaim, response_path: Path, draft
     first = paths.section_file(draft_root, base_stem)
     if first is not None and first.resolve().is_relative_to(paper):
         return first
-    section_path = Path(section)
-    candidates: list[Path] = []
-
-    if section_path.is_absolute():
-        candidates.append(draft_root / f"{base_stem}.md")
-    elif section_path.suffix:
-        candidates.extend(
-            [
-                draft_root / f"{base_stem}.md",
-                draft_root / section_path.name,
-            ]
-        )
-    else:
-        candidates.append(draft_root / f"{base_stem}.md")
+    section_path = Path(paths.key(section))
+    candidates: list[Path] = [draft_root / f"{base_stem}.md"]
+    if section_path.suffix and not section_path.is_absolute():
+        candidates.append(find_in(draft_root, section_path.name) or draft_root / section_path.name)
 
     for candidate in dedupe_paths(candidates):
         if candidate.exists() and candidate.resolve().is_relative_to(paper):  # never a file outside the paper

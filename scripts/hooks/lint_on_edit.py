@@ -109,12 +109,12 @@ def _overclaim_lines(target: Path) -> list[str]:
         return []
 
 
-def _is_manuscript_md(spath: str) -> bool:
-    # Force a single leading slash so "/drafts/" matches even for a relative path
-    # like "drafts/05_results.md" (cwd relative/missing), consistent with enforce_gates.
-    s = "/" + spath.replace("\\", "/").lstrip("/").lower()  # Drafts/ and .MD too
+def _is_manuscript_md(spath: str, cwd: str | None = None) -> bool:
+    # The file's folders below its paper folder, as the plan-first hook reads them (a paper under ~/drafts/ is not
+    # in drafts/; Drafts/ and .MD count).
+    s = _gates().position(spath, cwd)
     return (
-        "/drafts/" in s
+        _gates().in_drafts(Path(s))
         and s.endswith(".md")
         and "/draft_plan" not in s
         and "/figures/" not in s
@@ -153,14 +153,22 @@ def evaluate(event: dict) -> tuple[int, str]:
     return (2, "".join(messages)) if messages else (0, "")
 
 
+def _gates():
+    if "enforce_gates" not in sys.modules:
+        spec = importlib.util.spec_from_file_location("enforce_gates", Path(__file__).resolve().with_name("enforce_gates.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules["enforce_gates"] = module
+    return sys.modules["enforce_gates"]
+
+
 def evaluate_path(event: dict, raw_path: str) -> tuple[int, str]:
     cwd = (event.get("cwd") or ".").replace("\\", "/")
-    target = Path(raw_path)
-    if not target.is_absolute():
-        target = Path(cwd) / target
-    target = Path(os.path.normpath(str(target)))  # drafts/figures/../05_results.md is drafts/05_results.md
-    if not _is_manuscript_md(str(target)) or not target.is_file():
+    # where the write is asked for and where it really lands (a link into drafts/), as the plan-first hook judges
+    places = _gates().paths.places(raw_path.replace("\\", "/"), cwd=cwd)
+    if not any(_is_manuscript_md(str(p), cwd) for p in places) or not places[-1].is_file():
         return 0, ""
+    target = places[-1]
 
     lint = _load_lint()
     forbidden = lint.load_forbidden_terms(project_terminology(target) or lint.TERMINOLOGY_FILE)

@@ -914,6 +914,9 @@ def rule_status(engine, root):
 
 def _backup(path):
     """Copy the file's bytes to name.bak; an earlier, different .bak is kept under a dated name; never a link."""
+    from manuwright.cli import ENGINE
+    if str(ENGINE) not in sys.path:  # installed: the engine (and harness/) lives inside the manuwright package
+        sys.path.insert(0, str(ENGINE))
     from harness import paths
     paths.keep_backup(path)
 

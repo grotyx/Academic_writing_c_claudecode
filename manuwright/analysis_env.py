@@ -111,51 +111,44 @@ def main(args):
     return 0
 
 
-def plan_problem(root, script=None):
-    """Why this paper's analysis plan does not allow running analysis, else None (the same check as the hook).
-    A script under data/<paper>/ also needs that paper's own plan (multi-paper projects, Rule 7)."""
+def _hooks():
+    """The plan-first hook module of the engine (the same rules for `manuwright run`), loaded by file."""
+    import importlib.util
     from manuwright.cli import ENGINE
+    if str(ENGINE) not in sys.path:
+        sys.path.insert(0, str(ENGINE))
+    if 'enforce_gates' not in sys.modules:
+        spec = importlib.util.spec_from_file_location('enforce_gates', ENGINE / 'scripts' / 'hooks' / 'enforce_gates.py')
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        sys.modules['enforce_gates'] = module
+    return sys.modules['enforce_gates']
+
+
+def plan_problem(root, script=None):
+    """Why this paper's analysis plan does not allow running analysis, else None: the plans the hook would ask for
+    when the script was written (enforce_gates.analysis_plans), judged where the script is asked for and where it
+    really is. A plan or its folder reached through a link is refused, as in the hook."""
+    gates = _hooks()
+    from harness import paths
+    root = Path(root)
     config = json.loads((root / 'project.json').read_text(encoding='utf-8'))
     if not isinstance(config, dict):
         return 'project.json must hold a JSON object'
-    name = config.get('analysis_plan') or 'data/analysis_plan.md'
-    plan = (root / str(name)).resolve()
-    if not plan.is_relative_to(root.resolve()):
-        return f'analysis_plan escapes the paper folder: {name}'
-    sys.path.insert(0, str(ENGINE / 'scripts' / 'hooks'))
-    sys.path.insert(0, str(ENGINE / 'scripts'))
-    try:
-        from enforce_gates import plan_problem as check, analysis_plan_for, paper_folder
-    finally:
-        del sys.path[:2]
-    # The plan the hook uses for a script in data/ (the nearest analysis_plan.md up to its paper folder), and for
-    # a script of the paper itself (data/py/) also the manifest's plan. A linked script is judged where it is asked
-    # for and where it really is; every plan that applies must be approved. Folder names in any case (DATA/).
-    from harness import paths
+    plan = root / paths.key(config.get('analysis_plan') or 'data/analysis_plan.md')
     plans = [plan]
     if script is not None:
-        script = Path(script)
-        if not paths.real(paths.lexical(script)).is_relative_to(root.resolve()):
+        places = paths.places(Path(script))
+        if paths.relative(root, places[-1]) is None:
             return f'{script} leads outside the paper folder; run scripts that live in it'
         plans = []
-        for place in paths.places(script):
+        for place in places:
             below = paths.parts(root, place)
-            if not below or below[0] != 'data' or len(below) < 2:
-                plans.append(plan)
-                continue
-            where = root.resolve().joinpath(*paths.relative(root, place).parts)
-            data = where.parents[len(below) - 2]
-            own = analysis_plan_for(where).resolve()
-            if not own.is_relative_to(root.resolve()):
-                return f'analysis plan escapes the paper folder: {own}'
-            top = paper_folder(data, where) == data
-            if own.exists() or not top:  # a plan next to the script, or a paper's own: it applies
-                plans.append(own)
-            if top:  # a script of this paper: its manifest plan (which may be renamed) applies as well
-                plans.append(plan)
+            plans += gates.analysis_plans(root, place) if below and below[0] == 'data' and len(below) > 1 else [plan]
     for item in dict.fromkeys(plans):
-        problem = check(item, 'analysis')
-        label = item.relative_to(root.resolve()).as_posix() if item.is_relative_to(root.resolve()) else str(item)
+        rel = paths.relative(root, item)
+        label = rel.as_posix() if rel is not None else str(item)
+        problem = gates.linked_plan(root, item) or gates.plan_problem(item, 'analysis')
         if problem == 'missing':
             return f'{label} does not exist; write it and get the author\'s approval first'
         if problem:

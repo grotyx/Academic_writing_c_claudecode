@@ -102,22 +102,41 @@ def event_paths(event: dict) -> list[str]:
 
 def decide(event: dict) -> str | None:
     """Return a block reason, or None to allow. Pure function for testing."""
+    cwd = event.get("cwd") or "."
     for raw_path in event_paths(event):
-        reason = decide_path(event.get("cwd") or ".", raw_path) or strict_style(event, raw_path,
-                                                                                 normalized(event.get("cwd") or ".", raw_path))
+        reason = decide_path(cwd, raw_path) or next(
+            (r for t in paths.places(_norm(raw_path), cwd=_norm(cwd)) if (r := strict_style(event, raw_path, t, cwd))), None)
         if reason:
             return reason
     return None
 
 
-def is_prose_file(raw_path: str) -> bool:
-    """A manuscript section under drafts/ (01_title ... 07_conclusion, incl. revision copies); not references,
-    figure legends, response letters, notes or plans."""
+def paper_of(target: Path, cwd: str | None = None) -> Path | None:
+    """The paper folder of a write target: the nearest folder holding project.json or WORKFLOW.md, else the
+    event's working folder when the target lies in it, else None (then the whole path is read)."""
+    root = paths.paper_root(Path(target).parent)
+    if root is None and cwd and paths.relative(paths.lexical(_norm(cwd)), target) is not None:
+        root = paths.lexical(_norm(cwd))
+    return root
+
+
+def position(target, cwd: str | None = None) -> str:
+    """'/drafts/05_results.md': the target's folders below its paper folder, casefolded (Drafts/, .MD); a paper
+    under ~/drafts/ or ~/data/ is not in drafts/ or data/. Without a paper folder, the whole path."""
+    target = paths.lexical(_norm(str(target)), cwd=_norm(cwd) if cwd else None)
+    root = paper_of(target, cwd)
+    below = paths.parts(root, target) if root is not None else None
+    return "/" + "/".join(below) if below else "/" + _norm(str(target)).lstrip("/").lower()
+
+
+def is_prose_file(raw_path: str, cwd: str | None = None) -> bool:
+    """A manuscript section in the paper's drafts/ (01_title ... 07_conclusion, incl. revision copies); not
+    references, figure legends, response letters, notes or plans."""
     import academic_style
 
-    spath = "/" + _norm(raw_path).lstrip("/").lower()  # Drafts/ and .MD too
+    spath = position(raw_path, cwd)
     name = spath.rsplit("/", 1)[-1]
-    return ("/drafts/" in spath and name.endswith(".md") and "/figures/" not in spath
+    return (in_drafts(Path(spath)) and name.endswith(".md") and "/figures/" not in spath
             and academic_style.section_of(name) is not None and "letter" not in name and "plan" not in name)
 
 
@@ -141,18 +160,10 @@ def new_text(event: dict, raw_path: str) -> str:
     return "\n".join(added)
 
 
-def normalized(event_cwd: str, raw_path: str) -> str:
-    """The write target joined with the event cwd and with dot segments resolved (drafts/figures/../05_results.md)."""
-    target = Path(_norm(raw_path))
-    if not target.is_absolute():
-        target = Path(_norm(event_cwd)) / target
-    return _norm(os.path.normpath(str(target)))
-
-
-def strict_style(event: dict, raw_path: str, target: str | None = None) -> str | None:
+def strict_style(event: dict, raw_path: str, target=None, cwd: str | None = None) -> str | None:
     """Strict academic writing mode: block new manuscript prose with high-severity findings."""
-    target = target or raw_path
-    if not is_prose_file(target):
+    target = str(target or raw_path)
+    if not is_prose_file(target, cwd):
         return None
     import academic_style
 
@@ -179,23 +190,56 @@ def paper_folder(data: Path, target: Path) -> Path:
     if len(below) > 1 and below[0].lower() not in SCRIPT_FOLDERS:
         name = below[0]
         if (re.match(r"paper", name, re.I) or (data / name / "analysis_plan.md").exists()
-                or (data.parent / "drafts" / name).is_dir() or (data.parent / "results" / name).is_dir()):
+                or _folder(data.parent, "drafts", name) or _folder(data.parent, "results", name)):
             return data / name
     return data
 
 
-def analysis_plan_for(target: Path) -> Path:
-    """The nearest analysis_plan.md from the script's folder up to its paper folder (data/paper1/py/models/x.py may
-    use data/paper1/analysis_plan.md, never data/analysis_plan.md, which belongs to another study: Rule 7 asks for a
-    plan per paper). None existing: the expected one for the reply."""
-    data = next((f for f in target.parents if f.name.lower() == "data"), target.parent)
+def _folder(parent: Path, *names: str) -> bool:
+    """parent/names... is a folder, each name in any case (Drafts/study2/ on a case-sensitive disk)."""
+    for name in names:
+        parent = next((f for f in parent.iterdir() if f.name.casefold() == name.casefold() and f.is_dir()), None) \
+            if parent.is_dir() else None
+        if parent is None:
+            return False
+    return True
+
+
+def analysis_plans(root: Path | None, target: Path) -> list[Path]:
+    """The plans that govern an analysis script, for the hook and `manuwright run` alike (Rule 7: a plan per paper).
+
+    The paper's data/ is the folder directly below the paper folder (a nested data/paper2/data/ is not another
+    paper). A sub-paper's script (data/paper2/...) uses the nearest analysis_plan.md up to data/paper2/, never
+    data/analysis_plan.md, which belongs to another study. A script of the paper itself uses the manifest's plan
+    (project.json "analysis_plan", which may be renamed) or else data/analysis_plan.md, plus a plan of its own
+    folder (data/py/analysis_plan.md) when there is one. None existing: the expected one for the reply."""
+    rel = paths.relative(root, target) if root is not None else None
+    if rel is None or not rel.parts or rel.parts[0].casefold() != "data":
+        data = next((f for f in target.parents if f.name.lower() == "data"), target.parent)  # no paper folder
+    else:
+        target = Path(root).joinpath(*rel.parts)
+        data = Path(root) / rel.parts[0]
     paper = paper_folder(data, target) if target.is_relative_to(data) else data
-    for folder in target.parents:
-        if (folder / "analysis_plan.md").exists():
-            return folder / "analysis_plan.md"
-        if folder == paper:
-            break
-    return paper / "analysis_plan.md"
+    own = next((f / "analysis_plan.md" for f in target.parents if (f / "analysis_plan.md").exists()
+                or f == paper), paper / "analysis_plan.md")
+    if paper != data or root is None:
+        return [own]
+    try:
+        declared = json.loads((Path(root) / "project.json").read_text(encoding="utf-8")).get("analysis_plan")
+    except (OSError, ValueError, AttributeError):
+        declared = None
+    if not declared:
+        return [own]
+    plan = Path(root) / paths.key(declared)
+    return [plan] + ([own] if own.exists() and own.parent != data and own != plan else [])
+
+
+def linked_plan(root: Path | None, plan: Path) -> str | None:
+    """A plan or its folder reached through a link is not this paper's plan (it may be another paper's)."""
+    if root is not None and paths.linked(root, plan):
+        return (f"{plan} is or passes through a link, or lies outside the paper folder; a plan and its approval "
+                "receipt must be this paper's own files")
+    return None
 
 
 NOT_DRAFT_FOLDERS = {"knowledge", "data", "review", "output", "results", "style", "profile", "docs"}
@@ -224,25 +268,24 @@ def decide_path(event_cwd: str, raw_path: str) -> str | None:
     """Judge the write where it is asked for and where it really lands (a link to drafts/ or to a script in
     data/paper2/ is judged as that file); either one blocked blocks the write."""
     for target in paths.places(_norm(raw_path), cwd=_norm(event_cwd) or "."):
-        reason = decide_target(target)
+        reason = decide_target(target, event_cwd)
         if reason:
             return reason
     return None
 
 
-def decide_target(target: Path) -> str | None:
+def decide_target(target: Path, cwd: str | None = None) -> str | None:
     # Only the folders below the paper folder count (a paper under ~/data/ or ~/drafts/ is not in data/ or
-    # drafts/), in any case. Without a project.json or WORKFLOW.md above, the whole path is read.
-    root = paths.paper_root(target.parent)
-    below = paths.parts(root, target) if root is not None else None
-    spath = "/" + "/".join(below) if below else "/" + _norm(str(target)).lstrip("/").lower()
+    # drafts/), in any case. Without a project.json or WORKFLOW.md above, the event's working folder bounds it.
+    root = paper_of(target, cwd)
+    spath = position(target, cwd)
     target_in = Path(spath)  # for the folder tests below; the plan is found next to the real target
 
     # Rule 8 — drafting a section requires a completed draft plan.
     # Revisions (Phase 8) revise an existing manuscript and are exempt.
     if in_drafts(target_in) and not in_revision(target_in) and (SECTION_RE.search(spath) or UNNUMBERED_SECTION_RE.search(spath)):
         plan = target.parent / "draft_plan.md"
-        problem = plan_problem(plan)
+        problem = linked_plan(root, plan) or plan_problem(plan)
         if problem:
             if problem == "missing":
                 detail = f"{plan} does not exist."
@@ -260,8 +303,11 @@ def decide_target(target: Path) -> str | None:
 
     # Rule 7 — generating an analysis script requires an approved analysis plan.
     if ANALYSIS_SCRIPT_RE.search(spath):
-        plan = analysis_plan_for(target)
-        problem = plan_problem(plan)
+        problem = plan = None
+        for plan in analysis_plans(root, target):
+            problem = linked_plan(root, plan) or plan_problem(plan, "analysis")
+            if problem:
+                break
         if problem:
             if problem == "missing":
                 detail = f"{plan} does not exist."

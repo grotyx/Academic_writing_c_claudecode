@@ -103,7 +103,7 @@ def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
     # No link on the way to any input or to the packet folder below the paper folder (project.json or WORKFLOW.md
     # above them; without one, the folder they all share): a linked folder would copy files from outside the
     # paper, or clear and write folders wherever the link points. /tmp and /private/tmp spellings are one folder.
-    given = [pathrules.lexical(x) for x in (comments, original, revised, out)]
+    given = [pathrules.absolute(x) for x in (comments, original, revised, out)]  # '..' after a link kept
     anchor = next((r for r in map(pathrules.paper_root, given) if r is not None), None)
     if anchor is None:
         shared = Path(os.path.commonpath([pathrules.lexical(x) for x in given]))
@@ -129,14 +129,7 @@ def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
     for name in ('verdicts.md', 'packet.json', 'reviewer_comments.md', 'revised', 'original', 'diffs'):
         if (out / name).is_symlink():  # writing it would write wherever the link points
             raise ValueError(f'{out / name} is a link; remove it and build the packet again')
-    previous = out / 'packet.json'
-    old_digests = json.loads(previous.read_text(encoding='utf-8')).get('sha256', {}) if previous.is_file() else None
-    if old_digests is None and any((out / f).exists() for f in ('revised', 'original', 'diffs')):
-        raise ValueError(f'{out} already holds revised/, original/ or diffs/ that no packet built; '
-                         'write the packet to a new folder')
-    for folder in ('revised', 'original', 'diffs'):  # a section left out this time must not linger from last time
-        shutil.rmtree(out / folder, ignore_errors=True)
-    shutil.copyfile(comments, out / 'reviewer_comments.md')
+    # Every input is read before anything is cleared: an error leaves the earlier packet as it was.
     # an earlier response letter is never a baseline section (the blind phase must not read any letter)
     originals = {section_key(p): p for p in manuscript_files(original) if not is_letter(p)}
     # REV2 is reviewed against the submitted REV1 text: overlay the earlier revision folders on the original
@@ -146,6 +139,18 @@ def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
             folder = pathrules.child(revised.parent, f'REV{earlier}')  # a linked one is an error, not skipped
             if folder is not None:
                 originals.update({section_key(p): p for p in manuscript_files(folder) if not is_letter(p)})
+    previous = out / 'packet.json'
+    old_digests = json.loads(previous.read_text(encoding='utf-8')).get('sha256', {}) if previous.is_file() else None
+    built = {k.replace('\\', '/') for k in old_digests or {}}
+    for folder in ('revised', 'original', 'diffs'):  # only files an earlier packet built are ever cleared
+        foreign = [f for f in sorted((out / folder).rglob('*')) if (f.is_file() or f.is_symlink())
+                   and f.relative_to(out).as_posix() not in built] if (out / folder).is_dir() else []
+        if foreign or (old_digests is None and (out / folder).exists()):
+            shown = foreign[0].relative_to(out).as_posix() if foreign else folder + '/'
+            raise ValueError(f'{out} holds {shown}, which no packet built; move it or write the packet to a new folder')
+    for folder in ('revised', 'original', 'diffs'):  # a section left out this time must not linger from last time
+        shutil.rmtree(out / folder, ignore_errors=True)
+    shutil.copyfile(comments, out / 'reviewer_comments.md')
     files = []
     for new in manuscript_files(revised):
         if is_letter(new):
@@ -226,6 +231,8 @@ def check(verdicts: Path) -> list[str]:
     folder = verdicts.parent
     problems = []
     manifest_path = folder / 'packet.json'
+    if manifest_path.is_symlink() or verdicts.is_symlink():
+        return [f'{folder}: packet.json and verdicts.md must be the files themselves, not links; rebuild the packet']
     if not manifest_path.is_file():
         return [f'{manifest_path} missing: build the packet with `manuwright blind-review packet` first']
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
@@ -309,7 +316,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f'Fill {Path(args.out) / "verdicts.md"} phase by phase, then: manuwright blind-review check '
               f'{Path(args.out) / "verdicts.md"}')
         return 0
-    problems = check(Path(args.verdicts))
+    try:
+        problems = check(Path(args.verdicts))
+    except ValueError as exc:  # a link added to the packet
+        problems = [str(exc)]
     for problem in problems:
         print(f'FAIL: {problem}')
     print('PASS: letter-blind re-review complete; record response_alignment in the phase 8 gate.' if not problems

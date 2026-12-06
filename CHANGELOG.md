@@ -1,5 +1,17 @@
 # Changelog
 
+### v1.11.1 (261206)
+
+Fixes from the Codex Sol 6.2 and Gemini 4 Neon reviews of v1.11.0.
+
+- `manuwright init --refresh-rules` crashed in an installed copy (`No module named 'harness'`); fixed.
+- Paths: `..` after a link is followed as the operating system does (it could slip past the plan-first hook, `manuwright run`, bindings and the blind packet); a manifest path whose `..` leads elsewhere than written is an error; link loops are errors; an alias of the paper folder itself is the paper; written paths keep `C:/` and `//server/share/`; case-only duplicates and linked drafts folders are errors for revision files; an identical `.bak` is kept rather than rewritten; Windows junctions are skipped like links.
+- Plans: the hook and `manuwright run` share one plan rule. A renamed manifest plan replaces `data/analysis_plan.md` for the paper's own scripts; `data/paper2/data/x.py` uses paper2's plan; without project.json the working folder bounds the paper; a plan or its folder reached through a link is refused in both; plan names written with `\` are read.
+- Strict writing mode and the edit lint judge the real target of a link and only the paper's own `drafts/`.
+- Revisions: a letter in `drafts/revision/` reads `drafts/`; the numbered copy wins over an old copy next to the letter; `section:` paths with `\`, any case, and links refused; a revised figure needs a response; a letter without a number puts every revision folder in the snapshot.
+- Manifests: the state file may not be where reference metadata or figure provenance will be written; a file behind a linked folder is recorded under both names; `harness packet` no longer lists a declared link as omitted.
+- Blind review: every input is read before anything is cleared; only files an earlier packet built are cleared; `check` reports a link or a linked `packet.json` as a FAIL instead of crashing.
+
 ### v1.11.0 (261206)
 
 One module for every path rule, after a whole-code path audit (Codex Sol 6.2, Gemini 4 Neon) of v1.10.19. Four review rounds had found new variants of the same bugs in the many copies of these rules.

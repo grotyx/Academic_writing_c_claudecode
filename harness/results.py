@@ -15,9 +15,12 @@ CONTEXT = ('outcome', 'timepoint', 'population', 'comparison', 'statistic', 'uni
 def inside(root: Path, value: str) -> Path:
     if not isinstance(value, str) or not value.strip():
         raise ValueError('expected a nonempty project-relative path')
-    path = (root / value.replace('\\', '/')).resolve()
+    from . import paths
+    path = paths.real(root / value.replace('\\', '/'), strict=True)  # as the operating system opens it
     if not path.is_relative_to(root.resolve()):
         raise ValueError(f'path escapes project: {value}')
+    if paths.real(root / paths.key(value)) != path:  # 'sub/link/../x.md' opens another file than it reads as
+        raise ValueError(f"'..' after a link leads elsewhere than written: {value}; write the path plainly")
     return path
 
 
@@ -63,7 +66,7 @@ def validate_bindings(root, manifest, paper_id, artifacts, checker, results_dir=
         source = record['source']
         path = inside(root, source['file'])
         from . import paths
-        written = Path(root) / paths.key(source['file'])  # results\\x.csv too; no link anywhere on the way
+        written = Path(root) / source['file'].replace('\\', '/')  # results\\x.csv too; no link anywhere on the way
         if results_dir is not None and (not path.is_relative_to(Path(results_dir).resolve()) or not path.is_file()
                                         or paths.linked(root, written)):
             raise ValueError(f'bound CSV is not a regular file in the results directory: {source["file"]}')

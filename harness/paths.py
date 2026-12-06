@@ -14,6 +14,7 @@ Standard library only: the hooks and standalone scripts import it too.
 """
 from __future__ import annotations
 
+import ntpath
 import os
 import posixpath
 from datetime import datetime
@@ -23,31 +24,45 @@ PAPER_MARKERS = ('project.json', 'WORKFLOW.md')
 
 
 def key(value) -> str:
-    """'drafts\\x.md', './drafts/sub/../x.md' -> 'drafts/x.md'."""
-    text = str(value or '').replace('\\', '/')
-    folded = posixpath.normpath(text) if text else ''
-    return '' if folded == '.' else folded
+    """'drafts\\x.md', './drafts/sub/../x.md' -> 'drafts/x.md'. A drive or share (C:, //server/share) is kept."""
+    text = str(value or '')
+    drive, rest = ntpath.splitdrive(text) if len(text) > 1 and (text[1] == ':' or text[:2] in ('\\\\', '//')) \
+        else ('', text)
+    rest = rest.replace('\\', '/')
+    folded = posixpath.normpath(rest) if rest else ''
+    folded = '' if folded == '.' else folded
+    return drive.replace('\\', '/') + folded
 
 
 def lexical(path, cwd=None) -> Path:
     """Absolute, '.' and '..' folded, links not followed; backslashes read as separators."""
+    return Path(os.path.normpath(absolute(path, cwd)))
+
+
+def absolute(path, cwd=None) -> Path:
+    """Absolute with backslashes read as separators, '..' kept: the path the operating system would open (after a
+    link, '..' goes up from the link's target, not from the link)."""
     path = Path(str(path).replace('\\', '/'))
     if not path.is_absolute():
-        path = Path(str(cwd).replace('\\', '/') if cwd else os.getcwd()) / path
-    return Path(os.path.normpath(path))
+        path = Path(os.path.abspath(str(cwd).replace('\\', '/') if cwd else os.getcwd())) / path
+    return path
 
 
-def real(path) -> Path:
+def real(path, strict: bool = False) -> Path:
+    """The path with every link followed, as the operating system opens it. A link loop: the path itself, or
+    ValueError when strict."""
     try:
         return Path(path).resolve()
-    except (OSError, RuntimeError):  # a link loop
+    except (OSError, RuntimeError) as exc:  # a link loop
+        if strict:
+            raise ValueError(f'{path} is a link loop') from exc
         return Path(path)
 
 
 def places(path, cwd=None) -> list[Path]:
-    """Where the path is asked for (as written) and where it really is (links followed); one entry if the same."""
-    asked = lexical(path, cwd)
-    return list(dict.fromkeys([asked, real(asked)]))
+    """Where the path is asked for (as written, '..' folded) and where it really is (links followed, '..' after a
+    link from the link's target); one entry if the same."""
+    return list(dict.fromkeys([lexical(path, cwd), real(absolute(path, cwd))]))
 
 
 def relative(root, path) -> Path | None:
@@ -57,7 +72,9 @@ def relative(root, path) -> Path | None:
     for base in (lexical(root), root_real):
         if path.is_relative_to(base):
             return path.relative_to(base)
-    return next((path.relative_to(p) for p in path.parents if real(p) == root_real), None)
+    # the outermost folder that is the paper (an alias such as /tmp/paper), so a link to the paper further down
+    # (paper/sub/loop -> paper) stays a link on the way
+    return next((path.relative_to(p) for p in reversed((path, *path.parents)) if real(p) == root_real), None)
 
 
 def parts(root, path) -> tuple[str, ...] | None:
@@ -75,7 +92,7 @@ def paper_root(path) -> Path | None:
 def linked(root, path) -> bool:
     """A link on the way from root (exclusive) down to path (inclusive), or path outside root."""
     rel = relative(root, path)
-    if rel is None:
+    if rel is None or real(absolute(path)) != real(lexical(path)):  # '..' after a link leads elsewhere
         return True
     current = Path(root)
     for part in rel.parts:
@@ -87,7 +104,7 @@ def linked(root, path) -> bool:
 
 def confined(root, path, links: bool = False) -> Path:
     """The real path of path, which must lie in root; links=False: no link on the way either. ValueError else."""
-    target = real(lexical(path))
+    target = real(absolute(path), strict=True)
     if not target.is_relative_to(real(root)):
         raise ValueError(f'{path} leads outside {root}')
     if not links and linked(root, path):
@@ -100,15 +117,16 @@ def child(folder, name: str) -> Path | None:
     link (a linked revision folder could lead anywhere: it is an error, never silently skipped) or if two
     entries differ only in case."""
     folder = Path(folder)
+    if folder.is_symlink():
+        raise ValueError(f'{folder} is a link; revision and section folders must be the folders themselves')
     if not folder.is_dir():
         return None
     found = sorted(f for f in folder.iterdir() if f.name.casefold() == name.casefold())
     if not found:
         return None
-    exact = [f for f in found if f.name == name]
-    if len(found) > 1 and not exact:
+    if len(found) > 1:
         raise ValueError(f'{folder} has {len(found)} entries named {name} in different cases; keep one')
-    pick = (exact or found)[0]
+    pick = found[0]
     if pick.is_symlink():
         raise ValueError(f'{pick} is a link; revision and section files must be the files themselves')
     return pick
@@ -136,9 +154,9 @@ def files(directory, suffix: str, recursive: bool = True) -> list[Path]:
     directory = Path(directory)
     if not directory.is_dir() or directory.is_symlink():
         return []
-    found = []
+    found, here = [], real(directory)
     for entry in sorted(directory.iterdir()):
-        if entry.is_symlink():
+        if entry.is_symlink() or real(entry) != here / entry.name:  # a link, or a Windows junction
             continue
         if entry.is_dir():
             found += files(entry, suffix, recursive) if recursive else []
@@ -154,7 +172,7 @@ def keep_backup(path) -> Path:
     data = path.read_bytes()
     backup = path.with_name(path.name + '.bak')
     if not backup.is_symlink() and backup.is_file() and backup.read_bytes() == data:
-        backup.unlink()  # the same bytes: written again, created anew
+        return backup  # the same bytes are kept already
     if not backup.is_symlink() and not backup.exists():
         try:
             with open(backup, 'xb') as out:
