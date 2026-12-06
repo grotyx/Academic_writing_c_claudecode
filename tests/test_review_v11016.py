@@ -552,7 +552,7 @@ def test_snapshot_covers_the_table_a_letter_compares_with(project):  # noqa: F81
         'expected_terms: 2\n[/CHANGE]\n')
     config = dict(json.loads(project.read_text(encoding='utf-8')), tables=['drafts/revision/REV2/table_1_REV2.md'],
                   response='review/response.md', comments='review/comments.md')
-    assert 'drafts/revision/REV1/table_1_REV1.md' in snapshot(project, config)
+    assert str(Path('drafts/revision/REV1/table_1_REV1.md')) in snapshot(project, config)  # OS separators
 
 
 def test_gate_refuses_a_response_hash_without_its_letter(tmp_path):
