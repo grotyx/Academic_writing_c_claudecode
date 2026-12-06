@@ -44,7 +44,10 @@ jobs:
           version=$(python3 -c "import re; print(re.search(r\"__version__ = '([^']+)'\", open('harness/__init__.py').read()).group(1))")
           echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "not a release version: $version"; exit 1; }
           tag="v$version"
-          if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
+          # exit 2 = no such tag; any other failure stops the job (rerunnable) instead of looking like "new"
+          found=0; git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null || found=$?
+          [ "$found" = 0 ] || [ "$found" = 2 ] || { echo "cannot read tags ($found)" >&2; exit 1; }
+          if [ "$found" = 0 ]; then
             # A rerun after a failed release step: finish that release, but only for the same commit.
             git fetch -q origin "+refs/tags/$tag:refs/tags/$tag"  # pushed after checkout too
             if [ "$(git rev-list -n 1 "$tag")" != "$SHA" ]; then

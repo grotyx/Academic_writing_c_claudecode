@@ -423,6 +423,9 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.action == 'note':
         if not args.text:
+            if not contained(notes_path(), library()):
+                print('the library notes file is a link; it is not read', file=sys.stderr)
+                return 1
             print(notes_path().read_text(encoding='utf-8') if notes_path().is_file()
                   else f'No notes yet ({notes_path()}). Add one: manuwright library note "..." --topic journal')
             return 0

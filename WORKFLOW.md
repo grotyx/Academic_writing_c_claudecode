@@ -1,6 +1,6 @@
-# Academic Paper Writing Project (v1.10.17)
+# Academic Paper Writing Project (v1.10.18)
 
-## Shared Engine (v1.10.17)
+## Shared Engine (v1.10.18)
 
 This file contains the runtime-independent workflow. Read `docs/harness_guide.md` for manifest-based draft/revision/submission checks, plan approval hashes, numerical bindings, review packets and gated builds. Its explicit profile rules supersede legacy command examples below. Legacy phase/model examples remain descriptive, not model requirements. Human approvals must reflect an actual decision; never generate an approval to bypass a gate. The public template is not a safe place for private manuscript work: use a separate private project.
 
@@ -163,7 +163,7 @@ These must match across **Abstract ↔ Methods ↔ Results ↔ Tables**:
 4. 통계 검정법 선택 및 근거
 5. 유의수준 및 다중비교 보정 계획
 6. 결측치 처리 (Missing data: 변수별 결측, 처리 방법과 근거, 민감도 분석)
-7. 문서 말미 승인 체크박스 `- [ ] 사용자 승인 완료` — 체크되어야 훅이 분석 스크립트 생성을 허용(체크박스 부재·미체크 = 미승인). 저자가 직접 `[x]`로 체크하거나, 채팅에서 이 계획을 명시적으로 승인("승인", "approve")하면 에이전트가 `manuwright approve <plan> --kind analysis|draft --approved-by "<저자>" --quote "<저자의 말 그대로>"`로 기록한다(체크 + 누가·언제·무슨 말로 승인했는지 + 해시 영수증). 에이전트가 스스로 판단해 승인하는 것은 금지.
+7. 문서 말미 승인 체크박스 `- [ ] 사용자 승인 완료` — 체크되어야 훅이 분석 스크립트 생성을 허용(체크박스 부재·미체크 = 미승인). 저자가 직접 `[x]`로 체크하거나, 채팅에서 이 계획을 명시적으로 승인("승인", "approve")하면 에이전트가 `manuwright approve <plan> --kind analysis|draft --approved-by "<저자>" --quote "<저자의 말 그대로>"`로 기록한다(체크 + 누가·언제 승인했는지 + 저자의 말 원문을 담은 해시 영수증). 에이전트가 스스로 판단해 승인하는 것은 금지.
 
 ### 8. Draft Plan Mandatory (원고 구성 계획 필수)
 

@@ -127,7 +127,9 @@ def _parse_article(elem):
     # a Bookshelf chapter lists editors too: only its authors are the citation's authors
     if book is not None:  # the chapter's own authors; the book's editors are never its authors
         author_elems = [au for al in book.findall("AuthorList") if al.get("Type", "authors") == "authors"
-                        for au in al.findall("Author")] or book.findall("Book/AuthorList[@Type='authors']/Author")
+                        for au in al.findall("Author")] or [
+            au for al in book.findall("Book/AuthorList") if al.get("Type", "authors") == "authors"
+            for au in al.findall("Author")]  # Type defaults to authors in the DTD
     else:
         author_elems = elem.findall(".//Author")
     for au in author_elems:

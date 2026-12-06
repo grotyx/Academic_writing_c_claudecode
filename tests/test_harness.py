@@ -358,7 +358,7 @@ def test_chat_approval_ticks_box_and_writes_receipt(tmp_path):
     plan=put(tmp_path/'data/analysis_plan.md',ANALYSIS_CONTENT+'\n- [ ] 사용자 승인 완료\n')
     data=approve_in_chat(plan,'analysis','Dr. Author','승인')
     text=plan.read_text(encoding='utf-8')
-    assert '- [x] 사용자 승인 완료 — Dr. Author' in text and '채팅 승인: "승인"' in text and '- [ ]' not in text
+    assert '- [x] 사용자 승인 완료 — Dr. Author' in text and '채팅 승인 (원문: analysis_plan.approval.json)' in text and '- [ ]' not in text
     assert checker('plan_validation').approval_problem(plan,required=True) is None
     assert data['decision_reference']=='chat approval: "승인"'
     put(plan,plan.read_text(encoding='utf-8')+'\nchanged after approval\n')

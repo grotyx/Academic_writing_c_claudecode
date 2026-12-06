@@ -72,39 +72,45 @@ def parser():
 APPROVAL_LINE=r'(?m)^[ \t]*-[ \t]*\[[ \t]*[xX]?[ \t]*\][ \t]*(?:\*\*)?사용자 승인 완료(?:\*\*)?'
 
 
+# A note this command wrote earlier (with the quote, as v1.10.16 did, or pointing at the receipt)
+APPROVAL_NOTE=r'(?:[ \t]*—[^\n]*?채팅 승인(?:: "[^\n]*"|[ \t]*\(원문: [^)\n]*\))?)?'
+
+
 def approve_in_chat(plan,kind,by,quote):
-    """The author approved in chat ("승인"): tick the box, note who/when/what, write the hashed receipt.
-    Only for an explicit approval of this plan by the author; an agent never approves on its own judgement."""
+    """The author approved in chat ("승인"): tick the box, note who/when, write the hashed receipt with the quote.
+    Only for an explicit approval of this plan by the author; an agent never approves on its own judgement.
+    The author's words go into the receipt, not the plan: the plan holds only what the plan checks can read."""
     import re
     m=checker('plan_validation');text=plan.read_text(encoding='utf-8')
-    missing=m.validate_plan_content(text,kind)
+    hidden=m.hidden_spans(text)  # never tick an example box inside a comment or code block
+    lines=[x for x in re.finditer(APPROVAL_LINE+APPROVAL_NOTE,text) if not any(a<=x.start()<b for a,b in hidden)]
+    clean=text
+    for x in reversed(lines):  # judge the plan without notes of earlier approvals
+        clean=clean[:x.start()]+re.sub(APPROVAL_NOTE+r'$','',x.group(0))+clean[x.end():]
+    missing=m.validate_plan_content(clean,kind)
     if missing:
         raise ValueError('plan incomplete; fill these sections before approval: '+m.describe_missing(missing))
-    placeholder=m.find_placeholder(text)
+    placeholder=m.find_placeholder(clean)
     if placeholder:
         raise ValueError(f'plan still has the template placeholder "{placeholder.group(0)[:60]}"; fill it before approval')
-    if not by.strip() or not quote.strip():
-        raise ValueError('approved-by and quote cannot be blank')
+    if not by.strip() or not quote.strip() or re.search(r'[\[\]\n"]',by):
+        raise ValueError('approved-by and quote cannot be blank; the name has no brackets, quotes or line breaks')
     when=datetime.now(timezone.utc)
-    note=f'- [x] 사용자 승인 완료 — {by}, {when.strftime("%Y-%m-%d %H:%M UTC")}, 채팅 승인: "{quote.strip()}"'
-    hidden=m.hidden_spans(text)  # never tick an example box inside a comment or code block
-    # The box, its label and an earlier approval note are replaced; a comment opened on the line stays.
-    lines=[x for x in re.finditer(APPROVAL_LINE+r'[^\n]*?(?=<!--|\n|\Z)',text)
-           if not any(a<=x.start()<b for a,b in hidden)]
-    if lines:  # the first approval line carries the note; any other one is ticked too, so none stays unticked
+    receipt=plan.with_suffix('.approval.json')
+    note=f'- [x] 사용자 승인 완료 — {by.strip()}, {when.strftime("%Y-%m-%d %H:%M UTC")}, 채팅 승인 (원문: {receipt.name})'
+    if lines:  # the first approval line carries the note; any other one is ticked too; the rest of a line stays
         for x in reversed(lines[1:]):
-            text=text[:x.start()]+re.sub(r'\[[ \t]*\]','[x]',x.group(0),count=1)+text[x.end():]
+            text=text[:x.start()]+re.sub(r'\[[ \t]*\]','[x]',re.sub(APPROVAL_NOTE+r'$','',x.group(0)),count=1)+text[x.end():]
         text=text[:lines[0].start()]+note+text[lines[0].end():]
     else:
         text=text.rstrip('\n')+'\n\n'+note+'\n'
-    plain=text.replace(note,'- [x] 사용자 승인 완료')  # the author's quote is theirs, not template text
-    if m.find_placeholder(plain) or m.validate_plan_content(plain,kind) or not m.has_checked_approval(plain):
+    if m.find_placeholder(text) or m.validate_plan_content(text,kind) or not m.has_checked_approval(text):
         raise ValueError('the approval line could not be ticked cleanly (check comments around it); tick it by hand')
     plan.write_text(text,encoding='utf-8')
-    data={'status':'approved','approved_by':by,'decision_reference':f'chat approval: "{quote.strip()}"',
-          'method':'chat (recorded by the agent at the author\'s request)','sha256':digest(plan),
+    data={'status':'approved','approved_by':by.strip(),'decision_reference':f'chat approval: "{quote.strip()}"',
+          'quote':quote.strip(),'method':'chat (recorded by the agent at the author\'s request)','sha256':digest(plan),
           'recorded_at':when.isoformat()}
-    write_json(plan.with_suffix('.approval.json'),data)
+    write_json(receipt,data)
     return data
 
 

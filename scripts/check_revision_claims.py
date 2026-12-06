@@ -28,23 +28,30 @@ def shown(text: str) -> str:
     return HIDDEN_RE.sub("", text)
 
 
-# no sentence ends after "et al.", "vs.", "Fig.", "e.g.", "i.e.", "Dr.", "No.", "approx."
-SENTENCE_END = (r"(?<=[.!?])(?<!\bal\.)(?<!\bvs\.)(?<!\bFig\.)(?<!\bfig\.)(?<!e\.g\.)(?<!i\.e\.)(?<!\bDr\.)"
-                r"(?<!\bNo\.)(?<!\bno\.)(?<!approx\.)\s+")
+# No sentence ends after "vs.", "Fig.", "e.g.", "i.e.", "Dr.", "No.", "approx." (any case); after "et al." only
+# when a capital letter follows ("... Smith et al. Multiple imputation ..." is two sentences).
+SENTENCE_END = (r"(?<=[.!?])(?<!\bvs\.)(?<!\bfig\.)(?<!e\.g\.)(?<!i\.e\.)(?<!\bdr\.)(?<!\bno\.)(?<!approx\.)"
+                r"(?:(?<!\bal\.)\s+|\s+(?=(?-i:[A-Z])))")
 
 
 def sentences(text: str) -> list[str]:
-    return [s for s in (normalize_for_compare(part) for part in re.split(SENTENCE_END + r"|\n\s*\n|\n(?=\s*[#|>-])", text))
-            if s]
+    return [s for s in (normalize_for_compare(part)
+                        for part in re.split(SENTENCE_END + r"|\n\s*\n|\n(?=\s*[#|>-])", text, flags=re.I)) if s]
+
+
+def strip_outer_quotes(value: str) -> str:
+    text = value.strip().replace("\u201c", '"').replace("\u201d", '"').replace("\u2018", "'").replace("\u2019", "'")
+    return text[1:-1].strip() if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"" else text
 
 
 def revision_folder(draft_root: Path, number: int) -> Path:
     """drafts/revision/REV<n>, found in any case (revision/rev1 on a case-sensitive file system)."""
-    base = draft_root / "revision"
-    if base.is_dir():
+    bases = [f for f in draft_root.iterdir() if f.name.lower() == "revision"] if draft_root.is_dir() else []
+    base = next((f for f in bases if f.is_dir() and not f.is_symlink()), draft_root / "revision")
+    if base.is_dir() and not base.is_symlink():
         for folder in base.iterdir():
-            if folder.is_dir() and folder.name.upper() == f"REV{number}":
-                return folder
+            if folder.is_dir() and not folder.is_symlink() and folder.name.upper() == f"REV{number}":
+                return folder  # never a linked folder: it could lead outside the paper
     return base / f"REV{number}"
 
 
@@ -62,13 +69,9 @@ def changed_sentences(original: str, revised: str, deletion: bool = False) -> li
     return region
 
 
-DELETION_RE = re.compile(r"\b(?:delet|remov|omit|drop|shorten|trim)\w*|삭제|제거|뺐|줄였", re.I)
-
-
 def is_deletion(claim: "ChangeClaim") -> bool:
-    """type: deletion, or a claim that says text was deleted or removed."""
-    return (claim.fields.get("type", "").strip().lower() in ("deletion", "delete", "deleted")
-            or bool(DELETION_RE.search(claim.claim)))
+    """A deletion is declared with `type: deletion` (words in the claim are not enough: "hardware removal")."""
+    return claim.fields.get("type", "").strip().lower() in ("deletion", "delete", "deleted")
 
 
 class ChangeClaim(NamedTuple):
@@ -197,6 +200,12 @@ def infer_revision_id(response_path: Path) -> str:
     return ""
 
 
+def in_revision_folder(path: Path) -> bool:
+    """path sits in a revision/REV<n>/ folder."""
+    parts = [part.lower() for part in path.resolve().parts]
+    return any(parts[i] == "revision" and REV_RE.fullmatch(parts[i + 1]) for i in range(len(parts) - 1))
+
+
 def infer_draft_root(response_path: Path, default: Path | None = None) -> Path:
     """The drafts folder above the response's revision/REV<n>/ folder (the innermost one, so a folder named
     revision above the paper is ignored). Without that layout: drafts/ of the current folder, never the
@@ -285,8 +294,8 @@ def resolve_original_section_path(claim: ChangeClaim, response_path: Path, draft
     # a letter outside revision/REVn/ (review/response.md): the revision, and the paper's drafts folder, are
     # those of the revised file (drafts/paper2/revision/REV2/04_methods_REV2.md, or drafts/04_methods_REV2.md)
     revision_id = infer_revision_id(response_path)
-    if not revision_id and revised_path is not None:
-        revision_id = infer_revision_id(revised_path)
+    if revised_path is not None and not in_revision_folder(response_path):
+        revision_id = revision_id or infer_revision_id(revised_path)  # review/response_letter_REV2.md names it
         draft_root = infer_draft_root(revised_path, default=draft_root)
     base_stem = normalize_section_stem(section, revision_id)
     # Reconstruct the preceding submission overlay: newest earlier revision
@@ -426,7 +435,7 @@ def check_claim(
             # revision just because another sentence of the section changed.
             changed = " ".join(changed_sentences(original_text, revised_text, is_deletion(claim)))
             # a quoted quote ("We added X. Results held.") loses its outer quotes before it is split
-            quote = sentences(normalize_for_compare(claim.revised_text)) if claim.revised_text else []
+            quote = sentences(strip_outer_quotes(claim.revised_text)) if claim.revised_text else []
             if quote and not any(x in changed or (changed and changed in x) for x in quote):
                 failures.append(
                     CheckFailure(

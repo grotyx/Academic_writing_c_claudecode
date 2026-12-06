@@ -69,7 +69,7 @@ FIELD = re.compile(r'^([a-z_]+):[ \t]*(.*)$', re.MULTILINE)
 
 def section_key(path: Path) -> str:
     """05_results_REV1.md and 05_results.md -> 05_results."""
-    return re.sub(r'_REV\d+$', '', path.stem, flags=re.IGNORECASE)
+    return re.sub(r'_REV\d+$', '', path.stem, flags=re.IGNORECASE).lower()  # Methods_REV2.MD pairs with methods.md
 
 
 def comment_ids(comments: Path) -> list[str]:
@@ -84,7 +84,7 @@ SECTION_GLOBS = ('[0-9]*_*.md', 'table_*.md', 'supp*.md', 'title*.md', 'abstract
 def manuscript_files(folder: Path) -> list[Path]:
     """Regular files of the folder named like a section, in any case (Manuscript_REV1.md); a link is never
     followed (it could copy a file from outside the paper)."""
-    if not folder.is_dir():
+    if not folder.is_dir() or folder.is_symlink():
         return []
     return sorted(p for p in folder.iterdir()
                   if any(fnmatch.fnmatch(p.name.lower(), pattern) for pattern in SECTION_GLOBS)
@@ -94,6 +94,8 @@ def manuscript_files(folder: Path) -> list[Path]:
 def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
     if Path(comments).is_symlink():
         raise ValueError(f'{comments} is a link; give the reviewer comments file itself')
+    if Path(out).is_symlink():  # rebuilding it would clear and write folders wherever the link points
+        raise ValueError(f'{out} is a link; give the packet folder itself')
     original, revised, out = Path(original).resolve(), Path(revised).resolve(), Path(out).resolve()  # "--revised ."
     comments = Path(comments).resolve()
     for source in (original, revised, comments):  # the packet folders are rebuilt: never inside an input
@@ -120,9 +122,10 @@ def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
     number = re.fullmatch(r'REV(\d+)', revised.name, flags=re.IGNORECASE)
     if number and revised.parent.name.lower() == 'revision':
         for earlier in range(1, int(number.group(1))):
-            folder = next((f for f in revised.parent.iterdir() if f.name.upper() == f'REV{earlier}'),
-                          revised.parent / f'REV{earlier}')
-            originals.update({section_key(p): p for p in manuscript_files(folder)})
+            folder = next((f for f in revised.parent.iterdir()
+                           if f.name.upper() == f'REV{earlier}' and f.is_dir() and not f.is_symlink()), None)
+            if folder is not None:  # a linked earlier folder is never read (it could lead outside the paper)
+                originals.update({section_key(p): p for p in manuscript_files(folder)})
     files = []
     for new in manuscript_files(revised):
         if is_letter(new):
@@ -177,7 +180,7 @@ def parse_record(text: str) -> dict:
     return record
 
 
-ANCHOR_RE = re.compile(r'\s*(?:revised/)?([^\s:"\']+\.md)\s*(?:\((?:line|lines|l\.)\s*[\d\s,-]+\))?\s*:\s*'
+ANCHOR_RE = re.compile(r'\s*(?:revised/)?([^\s:"\']+\.(?i:md))\s*(?:\((?:line|lines|l\.)\s*[\d\s,-]+\))?\s*:\s*'
                        r'(?:"(.+?)"|\u201c(.+?)\u201d|\'(.+?)\')\s*')
 
 

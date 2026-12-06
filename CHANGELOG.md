@@ -1,5 +1,16 @@
 # Changelog
 
+### v1.10.18 (261206)
+
+Fixes from a third review (Codex Sol 6.2, Gemini 4 Neon) of the v1.10.17 changes.
+
+- `manuwright approve`: the author's words go into the receipt (`quote`), not the plan, so an approved plan passes the hook and verify and can be approved again; the rest of the approval line stays.
+- `manuwright run`: the plans of both a link and the file it leads to apply; the checked file is the one that runs.
+- Plans: a placeholder right after Korean text is found; double-backtick inline code is read as code.
+- Numbers: `p for trend <0.05` in a cell is censored; values over 28 digits no longer slip through float rounding.
+- Revision claims: a letter named `..._REV2.md` outside `revision/REVn/` uses the paper's own folder; abbreviations keep sentences whole in any case ("et al." ends one only before a capital); deletions need `type: deletion`; linked or differently cased revision folders are handled; snapshot keys are resolved paths; `revision_scope` checks each paper's own folders.
+- Blind review refuses a linked packet folder, skips a linked earlier revision and pairs files in any case. `library note` never prints a linked notes file. Obsidian unquoted inline authors; Bookshelf book authors without a Type. The release workflow stops when it cannot read the tags.
+
 ### v1.10.17 (261206)
 
 Fixes from a re-review of the v1.10.16 follow-up (Codex Sol 6.2, Gemini 4 Neon).

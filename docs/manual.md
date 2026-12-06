@@ -25,7 +25,7 @@ Screenshots are renders of the terminals' text captured during that run (the ses
 
 ```sh
 uv tool install manuwright
-# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.10.17
+# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.10.18
 manuwright agents install                       # plugins/skills for your agents; offers Obsidian
 manuwright init my-paper && cd my-paper
 manuwright target                              # this paper: target journal + Word style (menus)
@@ -47,7 +47,7 @@ manuwright build --project project.json
 
 ```sh
 uv tool install manuwright
-# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.10.17
+# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.10.18
 manuwright doctor                  # python_supported, hooks.ok, warnings
 manuwright agents install --dry-run
 manuwright agents install          # Claude Code, Codex, Antigravity, opencode, Muse
@@ -130,7 +130,7 @@ manuwright evidence import-obsidian kirtley1985influence
 ## 4. Analysis plan, approval, analysis
 
 1. Write `data/analysis_plan.md`: research question, population, variables, statistical methods, significance and multiplicity, missing data.
-2. The author reads it and approves it, either by ticking `- [x] 사용자 승인 완료`, or by saying so in chat ("승인"). For a chat approval the agent runs `manuwright approve data/analysis_plan.md --kind analysis --approved-by "Author name" --quote "승인"`, which ticks the box, writes who/when/what next to it and records the hashed receipt. An agent never approves on its own.
+2. The author reads it and approves it, either by ticking `- [x] 사용자 승인 완료`, or by saying so in chat ("승인"). For a chat approval the agent runs `manuwright approve data/analysis_plan.md --kind analysis --approved-by "Author name" --quote "승인"`, which ticks the box, writes who/when next to it and records the hashed receipt with the quote. An agent never approves on its own.
 3. Build the paper's analysis environment once (needs `uv`): `manuwright env`. It creates a uv-managed Python 3.12 with `data/requirements.txt` (pandas, numpy, scipy, statsmodels, matplotlib, openpyxl by default) in `~/.manuwright/envs/<paper>`, outside cloud-synced folders, and writes exact versions to `data/environment.lock.txt` for the Methods section. Run scripts with `manuwright run data/py/01_descriptive.py`. A broken system, Homebrew or pyenv Python does not matter.
 4. For a box you ticked yourself, record the decision:
 

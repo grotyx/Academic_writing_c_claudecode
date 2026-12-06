@@ -46,7 +46,7 @@ PLACEHOLDER = re.compile(r'\[(?:TODO|TBD|작성|입력|정의|specify|None /)[^\
 # `manuwright approve` and harness verify. A citation tag ([EVID:vargas_2020]), a tick box and a markdown
 # link are content, never a placeholder ("var" in "vargas" used to block a finished plan).
 TEMPLATE_PLACEHOLDER = re.compile(
-    r"(?<![\w\])])\[(?!\s*EVID\s*:)(?!\^)(?![ \txX]*\])(?=[^\]\n]*(?:작성|기술|입력|기준|변수|검정법|선택 근거|목적|내용|키워드|필요|설명|"
+    r"(?<![A-Za-z0-9_\])])\[(?!\s*EVID\s*:)(?!\^)(?![ \txX]*\])(?=[^\]\n]*(?:작성|기술|입력|기준|변수|검정법|선택 근거|목적|내용|키워드|필요|설명|"
     r"요약|소개|비교|사항|연결|해석|가설|톤|정의|측정|문제점|한계|영향|filename|n rows|n columns|\bvar\b|fig_|Bar/Box|Additional Analysis|"
     r"Author Year|TODO|TBD|specify|None /|bracket / superscript))[^\]\n]*\](?![(\[:])", re.I)
 # "Expected Sample Size: [N]" and "et al. after [N]명"; "bracket [N]" names a citation style and is content
@@ -119,8 +119,10 @@ def validate_plan_content(text: str, kind: str) -> list[str]:
 APPROVED_LINE_RE = re.compile(r'^[ \t]*-[ \t]*\[[ \t]*[xX][ \t]*\][ \t]*(?:\*\*)?사용자 승인 완료', re.M)
 UNTICKED_LINE_RE = re.compile(r'^[ \t]*-[ \t]*\[[ \t]*\][ \t]*(?:\*\*)?사용자 승인 완료', re.M)
 # Text that is not the plan itself: HTML comments (also one never closed), ``` and ~~~ fences, inline code.
-HIDDEN_RE = re.compile(r'<!--.*?(?:-->|\Z)|```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)|`[^`\n]+`', re.S)
-SCAN_RE = re.compile(r'```.*?(?:```|\Z)|`[^`\n]+`|<!--.*?(?:-->|\Z)|~~~.*?(?:~~~|\Z)', re.S)
+# inline code with one or two backticks (`` `<!--` `` shows a literal backtick)
+INLINE_CODE = r'(?<!`)(?P<tick>`{1,2})(?!`)[^\n]*?(?<!`)(?P=tick)(?!`)'
+HIDDEN_RE = re.compile(r'```.*?(?:```|\Z)|' + INLINE_CODE + r'|<!--.*?(?:-->|\Z)|~~~.*?(?:~~~|\Z)', re.S)
+SCAN_RE = HIDDEN_RE  # comments and fences masked, inline code read
 BLOCK_HIDDEN_RE = re.compile(r'<!--.*?(?:-->|\Z)|```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)', re.S)
 
 

@@ -371,8 +371,11 @@ def simple_yaml(block):
             current = key.strip()
             value = value.strip()
             if current == 'author' and value:  # author: ["Smith, John"] or author: "Smith, John"
-                found = re.findall(r'"([^"]*)"|\'([^\']*)\'', value) if value.startswith('[') else []
-                authors += [a or b for a, b in found] or [value.strip('[]').strip().strip('"').strip("'")]
+                if value.startswith('[') and value.endswith(']'):  # every item, quoted or not, in order
+                    items = re.findall(r'\s*("([^"]*)"|\'([^\']*)\'|[^,]+)\s*(?:,|$)', value[1:-1])
+                    authors += [(b or c or a).strip() for a, b, c in items if (b or c or a).strip()]
+                else:
+                    authors.append(value.strip('"').strip("'"))
                 continue
             value = value.strip('"').strip("'")
             if value:

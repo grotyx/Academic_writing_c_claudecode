@@ -181,9 +181,11 @@ def snapshot(path, config):
                 found += list(base.glob('*.md'))
                 for prior in range(1, int(revision[3:]) if revision else 1):
                     found += rc.revision_folder(base, prior).rglob('*.md')
-        files.update(f for f in found if f.is_file() and f.resolve().is_relative_to(root.resolve()))
+        # resolved: "review/../drafts/x.md" and "/tmp/..." spellings of one file are one key
+        files.update(f.resolve() for f in found if f.is_file() and f.resolve().is_relative_to(root.resolve()))
     # Content and membership both matter; adding/deleting a dependency invalidates review.
-    result = {str(file.relative_to(root)): digest(file) for file in sorted(files)}
+    result = {str(file.resolve().relative_to(root.resolve())): digest(file) for file in sorted(set(
+        f.resolve() for f in files))}
     # A review is also bound to the checker implementation and terminology rules.
     for folder in ('harness', 'scripts'):
         for file in sorted((REPO / folder).rglob('*.py')):
@@ -290,7 +292,8 @@ def revision_scope(root, config, artifacts):
         number = int(revision[3:])
         for artifact in artifacts:
             stem = re.sub(r'_REV\d+$', '', artifact.stem, flags=re.I)
-            versions = [module.revision_folder(draft_root, n) / name
+            base = module.infer_draft_root(artifact, default=draft_root)  # drafts/paper2/ for its own files
+            versions = [module.revision_folder(base, n) / name
                         for n in range(number, 0, -1)
                         for name in (f'{stem}_REV{n}.md', f'{stem}.md')]
             latest = next((p.resolve() for p in versions if p.is_file()), None)

@@ -128,19 +128,25 @@ def plan_problem(root, script=None):
         from enforce_gates import plan_problem as check, analysis_plan_for, paper_folder
     finally:
         del sys.path[:2]
-    # One plan per script: a script in a paper folder under data/ uses that paper's plan (as the hook does),
-    # any other script the manifest's plan.
+    # A script in a paper folder under data/ uses that paper's plan (as the hook does), any other script the
+    # manifest's plan. A linked script is judged both where the link sits and where it leads; each plan applies.
+    plans = [plan]
     if script is not None:
-        written = Path(os.path.abspath(script))  # where it sits, links not followed
-        if not Path(script).resolve().is_relative_to(root.resolve()):
+        script = Path(script)
+        target = script.resolve()
+        if not target.is_relative_to(root.resolve()):
             return f'{script} leads outside the paper folder; run scripts that live in it'
-        data = Path(os.path.abspath(root / 'data'))
-        if written.is_relative_to(data) and paper_folder(data, written) != data:
-            own = analysis_plan_for(written)
-            if not own.resolve().is_relative_to(root.resolve()):
-                return f'analysis plan escapes the paper folder: {own}'
-            plan = own.resolve()
-    for item in [plan]:
+        data = (root / 'data').resolve()
+        plans = []
+        for place in dict.fromkeys([script.parent.resolve() / script.name, target]):
+            if place.is_relative_to(data) and paper_folder(data, place) != data:
+                own = analysis_plan_for(place).resolve()
+                if not own.is_relative_to(root.resolve()):
+                    return f'analysis plan escapes the paper folder: {own}'
+                plans.append(own)
+            else:
+                plans.append(plan)
+    for item in dict.fromkeys(plans):
         problem = check(item, 'analysis')
         label = item.relative_to(root.resolve()).as_posix() if item.is_relative_to(root.resolve()) else str(item)
         if problem == 'missing':
@@ -163,8 +169,8 @@ def run_script(args):
         root, paper_id = paper([])
         script = Path(args[0])
         script = script if script.is_absolute() or script.exists() else root / script
-        args = [os.path.abspath(script), *args[1:]]  # the script runs from the paper folder
-        problem = plan_problem(root, args[0])
+        problem = plan_problem(root, script)
+        args = [str(script.resolve()), *args[1:]]  # the file that was checked runs, from the paper folder
         if problem:
             print(f'manuwright run: BLOCKED (Rule 7): {problem}', file=sys.stderr)
             return 2

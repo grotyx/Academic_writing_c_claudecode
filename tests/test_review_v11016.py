@@ -618,3 +618,158 @@ def test_bookshelf_chapter_without_authors_has_no_editor_authors():
                       '<AuthorList Type="editors"><Author><LastName>Editor</LastName><Initials>E</Initials></Author>'
                       '</AuthorList></Book><ArticleTitle>Chapter</ArticleTitle></BookDocument></PubmedBookArticle>')
     assert sp._parse_article(x)['authors'] == []
+
+
+# --- fourth round: re-review of v1.10.17 (Codex Sol, AGY Neon) -------------------------------------
+
+def test_approval_keeps_the_quote_in_the_receipt_and_passes_its_own_checks(tmp_path):
+    from harness.__main__ import approve_in_chat
+    plan = put(tmp_path / 'drafts/draft_plan.md', DRAFT_CONTENT + '\n## Approval\n- [ ] 사용자 승인 완료 → **Phase 4 시작**\n')
+    data = approve_in_chat(plan, 'draft', 'Author', '[검토 사항] 승인합니다.')
+    text = plan.read_text(encoding='utf-8')
+    assert '[검토 사항]' not in text and data['quote'] == '[검토 사항] 승인합니다.'
+    assert '→ **Phase 4 시작**' in text and PLAN.find_placeholder(text) is None and PLAN.has_checked_approval(text)
+    approve_in_chat(plan, 'draft', 'Author', 'again')  # re-approval works and leaves one note
+    assert plan.read_text(encoding='utf-8').count('채팅 승인') == 1
+
+
+def test_v11016_style_note_is_replaced_on_reapproval(tmp_path):
+    from harness.__main__ import approve_in_chat
+    plan = put(tmp_path / 'drafts/draft_plan.md', DRAFT_CONTENT +
+               '\n- [x] 사용자 승인 완료 — Kim, 2026-12-06 06:45 UTC, 채팅 승인: "[검토 사항] ok"\n')
+    approve_in_chat(plan, 'draft', 'Kim', 'ok')
+    assert '[검토 사항]' not in plan.read_text(encoding='utf-8')
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symlinks need privileges on Windows')
+def test_run_checks_both_ends_of_a_link_and_runs_the_checked_file(tmp_path):
+    from manuwright import analysis_env
+    root = tmp_path.resolve() / 'paper'
+    put(root / 'project.json', {})
+    put(root / 'data/analysis_plan.md', ANALYSIS_CONTENT + '\n- [x] 사용자 승인 완료\n')
+    put(root / 'data/paper2/analysis_plan.md', '# Plan\n- [ ] 사용자 승인 완료\n')
+    target = put(root / 'data/paper2/py/model.py', 'print(1)\n')
+    (root / 'data/py').mkdir(parents=True)
+    (root / 'data/py/run_p2.py').symlink_to(target)
+    (tmp_path / 'alias').symlink_to(root)
+    assert 'paper2' in analysis_env.plan_problem(root, root / 'data/py/run_p2.py')
+    assert 'paper2' in analysis_env.plan_problem(root, tmp_path / 'alias/data/paper2/py/model.py')
+
+
+def test_placeholders_after_korean_text_and_double_backtick_code():
+    assert PLAN.find_placeholder('주 평가변수는[정의]에 따릅니다.')
+    assert PLAN.find_placeholder('Example: `` `<!--` ``.\nPrimary: [정의]')
+    assert PLAN.has_checked_approval('Example: `` `<!--` ``.\n- [x] 사용자 승인 완료')
+
+
+def test_censored_p_for_trend_and_long_values(tmp_path):
+    assert numbers(tmp_path, 'Dose response (*P* for trend < 0.05).', 'p_trend\np for trend <0.05\n').passed
+    assert not numbers(tmp_path, 'Dose response (*P* for trend = 0.05).', 'p_trend\np for trend <0.05\n').passed
+    assert not numbers(tmp_path, 'The total was 10000000000000000000000000000.',
+                       'v\n10000000000000000000000000000.6\n').passed
+
+
+def test_sentence_boundaries_after_abbreviations(tmp_path):
+    rc = checker('check_revision_claims')
+    assert len(rc.sentences('The result agrees with Smith et al. Multiple imputation was used.')) == 2
+    assert len(rc.sentences('Smith et al. reported 10% mortality.')) == 1
+    letter = revision_paper(tmp_path, '# Methods\nDr. Smith reviewed all scans. One case was excluded.\n',
+                            '# Methods\nDr. Smith reviewed all scans. Dr. Lee verified exclusions.\n',
+                            'expected_terms: Dr. Smith\n[/CHANGE]\nRevised text: "Dr. Smith reviewed all scans."\n[CHANGE]'
+                            '\ncomment_id: 1.2\nsection: 04_methods\nexpected_terms: Lee')
+    assert not rc.check_revision_claims(letter, strict=True).passed
+
+
+def test_deletion_needs_an_explicit_type(tmp_path):
+    rc = checker('check_revision_claims')
+    letter = revision_paper(tmp_path, '# Methods\nMultiple imputation was used. We checked all assumptions.\n',
+                            '# Methods\nMultiple imputation was used.\n',
+                            'claim: We added details about omitted records.\nexpected_terms: multiple imputation')
+    assert not rc.check_revision_claims(letter, strict=True).passed
+
+
+def test_letter_named_rev2_outside_revision_uses_the_papers_folder(tmp_path):
+    rc = checker('check_revision_claims')
+    put(tmp_path / 'drafts/04_methods.md', '# Methods\nSensitivity analysis was added.\n')
+    put(tmp_path / 'drafts/paper2/revision/REV1/04_methods_REV1.md', '# Methods\nThe model was specified in advance.\n')
+    put(tmp_path / 'drafts/paper2/revision/REV2/04_methods_REV2.md',
+        '# Methods\nThe model was specified in advance. Sensitivity analysis was added.\n')
+    letter = put(tmp_path / 'review/response_letter_REV2.md', '[CHANGE]\ncomment_id: 1.1\n'
+                 'section: drafts/paper2/revision/REV2/04_methods_REV2.md\nexpected_terms: sensitivity analysis\n[/CHANGE]\n')
+    assert rc.check_revision_claims(letter, draft_root=tmp_path / 'drafts', strict=True).passed
+
+
+def test_snapshot_keys_are_resolved(project):  # noqa: F811
+    from harness.project import snapshot
+    root = project.parent
+    put(root / 'drafts/revision/REV1/04_methods_REV1.md', '# M\nOld.\n')
+    put(root / 'drafts/revision/REV2/04_methods_REV2.md', '# M\nNew.\n')
+    put(root / 'review/response.md', '[CHANGE]\ncomment_id: 1.1\nsection: ../drafts/revision/REV2/04_methods_REV2.md\n'
+        'expected_terms: New\n[/CHANGE]\n')
+    config = dict(json.loads(project.read_text(encoding='utf-8')), response='review/response.md')
+    assert not [k for k in snapshot(project, config) if '..' in k]
+
+
+def test_revision_scope_checks_each_papers_own_folder(tmp_path):
+    from harness.project import revision_scope
+    root = tmp_path.resolve()
+    p1 = put(root / 'drafts/paper2/revision/REV1/04_methods_REV1.md', '# M\nRev1.\n')
+    put(root / 'drafts/paper2/revision/REV2/04_methods_REV2.md', '# M\nRev2.\n')
+    other = put(root / 'drafts/paper2/revision/REV2/05_results_REV2.md', '# R\nRev2.\n')
+    put(root / 'review/response.md', '[CHANGE]\ncomment_id: 1.1\nsection: drafts/paper2/revision/REV1/04_methods_REV1.md\n'
+        'expected_terms: Rev1\n[/CHANGE]\n')
+    assert 'stale' in str(revision_scope(root, {'response': 'review/response.md'}, [p1, other]))
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symlinks need privileges on Windows')
+def test_blind_packet_refuses_linked_out_and_skips_linked_earlier_revision(tmp_path):
+    blind = checker('blind_review')
+    comments = put(tmp_path / 'paper/review/c.md', 'Reviewer #1:\nComment 1) Fix.\n')
+    put(tmp_path / 'paper/drafts/revision/REV2/05_results_REV2.md', '# R\nUpdated.\n')
+    put(tmp_path / 'secret/05_results_REV1.md', 'OUTSIDE SECRET\n')
+    (tmp_path / 'paper/drafts/revision/REV1').symlink_to(tmp_path / 'secret')
+    out = tmp_path / 'paper/review/blind'
+    blind.packet(comments, tmp_path / 'paper/drafts', tmp_path / 'paper/drafts/revision/REV2', out)
+    assert not any('OUTSIDE' in p.read_text(encoding='utf-8') for p in out.rglob('*.md'))
+    (tmp_path / 'outside').mkdir()
+    (tmp_path / 'paper/review/link_out').symlink_to(tmp_path / 'outside')
+    with pytest.raises(ValueError, match='link'):
+        blind.packet(comments, tmp_path / 'paper/drafts', tmp_path / 'paper/drafts/revision/REV2',
+                     tmp_path / 'paper/review/link_out')
+    assert not list((tmp_path / 'outside').iterdir())
+
+
+def test_blind_anchor_accepts_an_upper_case_extension():
+    blind = checker('blind_review')
+    assert blind.ANCHOR_RE.fullmatch('Methods_REV2.MD: "Text."')
+    assert blind.section_key(Path('Methods_REV2.MD')) == blind.section_key(Path('methods.md'))
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symlinks need privileges on Windows')
+def test_library_note_listing_never_reads_a_link(tmp_path, monkeypatch, capsys):
+    sync = checker('library_sync')
+    put(tmp_path / 'secret.txt', 'TOP SECRET\n')
+    (tmp_path / 'home/library').mkdir(parents=True)
+    (tmp_path / 'home/library/notes.md').symlink_to(tmp_path / 'secret.txt')
+    monkeypatch.setenv('MANUWRIGHT_HOME', str(tmp_path / 'home'))
+    sync.main(['note'])
+    assert 'TOP SECRET' not in capsys.readouterr().out
+
+
+def test_obsidian_unquoted_inline_authors():
+    from manuwright import obsidian
+    assert obsidian.simple_yaml('author: [John Smith, Jane Doe]')['author'] == ['John Smith', 'Jane Doe']
+    assert obsidian.simple_yaml('author: [John Smith, "Doe, Jane"]')['author'] == ['John Smith', 'Doe, Jane']
+
+
+def test_bookshelf_book_authors_without_a_type():
+    import xml.etree.ElementTree as ET
+    sys.path.insert(0, str(ROOT / 'scripts'))
+    try:
+        import search_pubmed as sp
+    finally:
+        sys.path.pop(0)
+    x = ET.fromstring('<PubmedBookArticle><BookDocument><PMID>1</PMID><Book><BookTitle>Book</BookTitle><AuthorList>'
+                      '<Author><LastName>Smith</LastName><Initials>J</Initials></Author></AuthorList></Book>'
+                      '</BookDocument></PubmedBookArticle>')
+    assert sp._parse_article(x)['authors'] == ['Smith J']
