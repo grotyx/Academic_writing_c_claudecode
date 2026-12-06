@@ -137,8 +137,13 @@ def plan_problem(root, script=None):
         if not target.is_relative_to(root.resolve()):
             return f'{script} leads outside the paper folder; run scripts that live in it'
         data = (root / 'data').resolve()
+        # where the script was asked for, inside the paper and with no link inside the paper followed (only a
+        # link to the paper folder itself, /tmp -> /private/tmp, is folded); and where it really is
+        asked = Path(os.path.normpath(os.path.abspath(script)))
+        alias = next((parent for parent in [asked, *asked.parents] if parent.resolve() == root.resolve()), None)
+        asked = root.resolve() / asked.relative_to(alias) if alias is not None else asked
         plans = []
-        for place in dict.fromkeys([script.parent.resolve() / script.name, target]):
+        for place in dict.fromkeys([asked, target]):
             if place.is_relative_to(data) and paper_folder(data, place) != data:
                 own = analysis_plan_for(place).resolve()
                 if not own.is_relative_to(root.resolve()):

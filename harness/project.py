@@ -2,6 +2,7 @@
 from __future__ import annotations
 import importlib.util
 import json
+import os
 import re
 from pathlib import Path
 from .results import inside, digest, plain_name, validate_bindings
@@ -125,6 +126,17 @@ def load_project(path):
     return path, config
 
 
+def paper_path(root, file):
+    """file relative to the paper folder, written out without following links inside the paper ('..' folded;
+    a link to the paper folder itself, such as /tmp -> /private/tmp, is the paper). None outside it."""
+    file = Path(os.path.normpath(os.path.abspath(file)))
+    for base in (Path(os.path.normpath(os.path.abspath(root))), Path(root).resolve()):
+        if file.is_relative_to(base):
+            return file.relative_to(base)
+    return next((file.relative_to(parent) for parent in file.parents if parent.resolve() == Path(root).resolve()),
+                None)
+
+
 def snapshot(path, config):
     root = path.parent
     files = {path}
@@ -169,7 +181,7 @@ def snapshot(path, config):
         found = list(draft_root.glob('*.md'))
         own = rc.infer_revision_id(response)
         for prior in range(1, int(own[3:]) if own else 1):
-            found += rc.revision_folder(draft_root, prior).glob('*.md')
+            found += (rc.revision_folder(draft_root, prior) or draft_root / '.none').glob('*.md')
         if response.is_file():
             for claim in rc.parse_change_blocks(response.read_text(encoding='utf-8')):
                 revised = rc.resolve_revised_section_path(claim, response, draft_root)
@@ -180,12 +192,18 @@ def snapshot(path, config):
                 base = rc.infer_draft_root(revised, default=draft_root) if revised else draft_root
                 found += list(base.glob('*.md'))
                 for prior in range(1, int(revision[3:]) if revision else 1):
-                    found += rc.revision_folder(base, prior).rglob('*.md')
-        # resolved: "review/../drafts/x.md" and "/tmp/..." spellings of one file are one key
-        files.update(f.resolve() for f in found if f.is_file() and f.resolve().is_relative_to(root.resolve()))
-    # Content and membership both matter; adding/deleting a dependency invalidates review.
-    result = {str(file.resolve().relative_to(root.resolve())): digest(file) for file in sorted(set(
-        f.resolve() for f in files))}
+                    found += (rc.revision_folder(base, prior) or base / '.none').rglob('*.md')
+        files.update(f for f in found if f.is_file() and f.resolve().is_relative_to(root.resolve()))
+    # Content and membership both matter; adding/deleting a dependency invalidates review. Keyed by the path
+    # inside the paper ("review/../drafts/x.md" and "/tmp/..." spellings are one key); a linked file also
+    # records the file it leads to, so pointing the link elsewhere changes the snapshot.
+    result = {}
+    for file in files:
+        for place in (file, file.resolve()):
+            key = paper_path(root, place)
+            if key is not None:
+                result[str(key)] = digest(file)
+    result = dict(sorted(result.items()))
     # A review is also bound to the checker implementation and terminology rules.
     for folder in ('harness', 'scripts'):
         for file in sorted((REPO / folder).rglob('*.py')):
@@ -292,9 +310,11 @@ def revision_scope(root, config, artifacts):
         number = int(revision[3:])
         for artifact in artifacts:
             stem = re.sub(r'_REV\d+$', '', artifact.stem, flags=re.I)
-            base = module.infer_draft_root(artifact, default=draft_root)  # drafts/paper2/ for its own files
-            versions = [module.revision_folder(base, n) / name
-                        for n in range(number, 0, -1)
+            # drafts/paper2/ for its own files: above its revision folder, or the folder of a first draft
+            first_draft = artifact.parent if artifact.is_relative_to((root / 'drafts').resolve()) else draft_root
+            base = module.infer_draft_root(artifact, default=first_draft)
+            versions = [folder / name for n in range(number, 0, -1)
+                        for folder in [module.revision_folder(base, n)] if folder is not None
                         for name in (f'{stem}_REV{n}.md', f'{stem}.md')]
             latest = next((p.resolve() for p in versions if p.is_file()), None)
             if latest is not None and artifact != latest:

@@ -40,7 +40,7 @@ TABLE_HEAD = '| Preferred Term | Forbidden Terms | Context |\n|---|---|---|\n'
 SECTION = '## Synced Wording Rules'
 
 
-def library() -> Path:
+def library() -> Path:  # checked with contained(x, library().parent): a linked library folder counts too
     return academic_style.home() / 'library'
 
 
@@ -194,7 +194,7 @@ def remember_term(prefer: str, avoid: str, context: str, project: Path | None) -
     """One wording rule into the library and, inside a paper, into the paper. Returns report lines."""
     rule = {a.strip().lower(): (prefer.strip(), a.strip(), context) for a in re.split(r'[;,]', avoid) if a.strip()}
     report = []
-    targets = [('library', library_terminology())] if contained(library_terminology(), library()) else []
+    targets = [('library', library_terminology())] if contained(library_terminology(), library().parent) else []
     if not targets:
         report.append(f'library: {LIB_LINK}')
     root = paper_root(project)
@@ -223,7 +223,7 @@ def notes_path() -> Path:
 def add_note(text: str, topic: str) -> str:
     text = ' '.join(text.split())
     path = notes_path()
-    if not contained(path, library()):
+    if not contained(path, library().parent):
         return 'the library notes file is a link; nothing was kept'
     current = path.read_text(encoding='utf-8') if path.is_file() else '# Notes kept across papers\n'
     if re.search(r'^- \S+ ' + re.escape(text) + r'$', current, re.M):
@@ -247,7 +247,7 @@ def add_note(text: str, topic: str) -> str:
 def notes_block(limit: int = 40) -> str:
     """The notes for the session card (newest kept when there are many)."""
     path = notes_path()
-    if not path.is_file() or not contained(path, library()):
+    if not path.is_file() or not contained(path, library().parent):
         return ''
     lines = [l for l in path.read_text(encoding='utf-8').splitlines() if l.startswith(('## ', '- '))]
     bullets = [l for l in lines if l.startswith('- ')]
@@ -281,7 +281,7 @@ def contained(path: Path, base: Path) -> bool:
 def file_pairs(root: Path):
     """(label, paper file, library file) for the files that sync as whole files; never one behind a link."""
     for label, here, there in _file_pairs(root):
-        if contained(here, root) and contained(there, library()):
+        if contained(here, root) and contained(there, library().parent):
             yield label, here, there
 
 
@@ -301,7 +301,7 @@ def sync(root: Path, direction: str | None) -> dict:
     paper_terms, lib_terms = paper_terminology(root), library_terminology()
     if paper_terms is None:
         result['conflicts'].append(OUTSIDE)
-    if not contained(lib_terms, library()):
+    if not contained(lib_terms, library().parent):
         result['conflicts'].append(LIB_LINK)
         paper_terms = None  # nothing to compare with
     lib_rules = rules(lib_terms) if paper_terms is not None else {}
@@ -423,7 +423,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
     if args.action == 'note':
         if not args.text:
-            if not contained(notes_path(), library()):
+            if not contained(notes_path(), library().parent):
                 print('the library notes file is a link; it is not read', file=sys.stderr)
                 return 1
             print(notes_path().read_text(encoding='utf-8') if notes_path().is_file()

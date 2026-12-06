@@ -371,10 +371,16 @@ def simple_yaml(block):
             current = key.strip()
             value = value.strip()
             if current == 'author' and value:  # author: ["Smith, John"] or author: "Smith, John"
-                if value.startswith('[') and value.endswith(']'):  # every item, quoted or not, in order
-                    items = re.findall(r'\s*("([^"]*)"|\'([^\']*)\'|[^,]+)\s*(?:,|$)', value[1:-1])
-                    authors += [(b or c or a).strip() for a, b, c in items if (b or c or a).strip()]
+                # every item, quoted or not, in order; a "# comment" after the list or value is not part of it
+                listed = re.fullmatch(r'\[((?:"[^"]*"|\'[^\']*\'|[^\]"\'])*)\]\s*(?:#.*)?', value)
+                if listed:
+                    for item in re.findall(r'\s*("[^"]*"|\'[^\']*\'|[^,]+)\s*(?:,|$)', listed.group(1)):
+                        item = item.strip()
+                        item = item[1:-1] if len(item) >= 2 and item[0] == item[-1] and item[0] in '"\'' else item
+                        if item.strip():
+                            authors.append(item.strip())
                 else:
+                    value = re.sub(r'\s+#.*$', '', value) if not value.startswith(('"', "'")) else value
                     authors.append(value.strip('"').strip("'"))
                 continue
             value = value.strip('"').strip("'")

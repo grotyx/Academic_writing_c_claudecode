@@ -64,7 +64,9 @@ def find_placeholder(text: str):
     """The first unfilled template placeholder in the plan (a re.Match on the masked text), or None. Comments
     and fences are masked; inline code is read, since the analysis template writes its prompts as `[var]`."""
     # one scan: inline code is read (its "<!--" is literal), comments and fences are masked
-    text = SCAN_RE.sub(lambda m: m.group(0) if m.group(0).startswith('`') and not m.group(0).startswith(('```',))
+    # in inline code, indexing right after a name (`결과[변수]`, `df['var']`) is code, a lone `[var]` a prompt
+    text = SCAN_RE.sub(lambda m: re.sub(r'(?<=\w)\[[^\]\n]*\]', lambda x: '~' * len(x.group(0)), m.group(0))
+                       if m.group(0).startswith('`') and not m.group(0).startswith(('```',))
                        else re.sub(r'[^\n]', '~', m.group(0)), text)
     text = re.sub(r'(?m)^[ \t]*[-*][ \t]*\[[ \t]*\][^\n]*', lambda m: '~' * len(m.group(0)), text)
     return next((m for r in (TEMPLATE_PLACEHOLDER, SAMPLE_SIZE_PLACEHOLDER, PERCENT_PLACEHOLDER)

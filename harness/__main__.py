@@ -4,6 +4,7 @@ import argparse
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -72,16 +73,32 @@ def parser():
 APPROVAL_LINE=r'(?m)^[ \t]*-[ \t]*\[[ \t]*[xX]?[ \t]*\][ \t]*(?:\*\*)?사용자 승인 완료(?:\*\*)?'
 
 
-# A note this command wrote earlier (with the quote, as v1.10.16 did, or pointing at the receipt)
-APPROVAL_NOTE=r'(?:[ \t]*—[^\n]*?채팅 승인(?:: "[^\n]*"|[ \t]*\(원문: [^)\n]*\))?)?'
+# The note this command writes after the box; only its exact earlier forms are replaced, never other text
+CHAT_NOTE='채팅 승인 (원문은 승인 영수증에)'
+
+
+def approval_note(receipt):
+    """A note written earlier by this command: '— who, YYYY-MM-DD HH:MM UTC, ' then this note, the v1.10.18 one
+    pointing at the receipt file, or the v1.10.16/17 one quoting the author (that quote, taken from the receipt,
+    may hold brackets, quotes or line breaks)."""
+    quotes=[r'"[^"\n]*"']
+    try:
+        reference=json.loads(receipt.read_text(encoding='utf-8')).get('decision_reference','')
+        if reference.startswith('chat approval: "') and reference.endswith('"'):
+            quotes.insert(0,re.escape(reference[len('chat approval: '):]))
+    except (OSError,ValueError,AttributeError):
+        pass
+    return (r'(?:[ \t]*— [^\n]*?, \d{4}-\d\d-\d\d \d\d:\d\d UTC, (?:'+re.escape(CHAT_NOTE)
+            +r'|채팅 승인 \(원문: [^\n]*?\.approval\.json\)|채팅 승인: (?:'+'|'.join(quotes)+')))?')
 
 
 def approve_in_chat(plan,kind,by,quote):
     """The author approved in chat ("승인"): tick the box, note who/when, write the hashed receipt with the quote.
     Only for an explicit approval of this plan by the author; an agent never approves on its own judgement.
     The author's words go into the receipt, not the plan: the plan holds only what the plan checks can read."""
-    import re
     m=checker('plan_validation');text=plan.read_text(encoding='utf-8')
+    receipt=plan.with_suffix('.approval.json')
+    APPROVAL_NOTE=approval_note(receipt)
     hidden=m.hidden_spans(text)  # never tick an example box inside a comment or code block
     lines=[x for x in re.finditer(APPROVAL_LINE+APPROVAL_NOTE,text) if not any(a<=x.start()<b for a,b in hidden)]
     clean=text
@@ -93,11 +110,10 @@ def approve_in_chat(plan,kind,by,quote):
     placeholder=m.find_placeholder(clean)
     if placeholder:
         raise ValueError(f'plan still has the template placeholder "{placeholder.group(0)[:60]}"; fill it before approval')
-    if not by.strip() or not quote.strip() or re.search(r'[\[\]\n"]',by):
-        raise ValueError('approved-by and quote cannot be blank; the name has no brackets, quotes or line breaks')
+    if not by.strip() or not quote.strip() or re.search(r'[\[\]\n"]|<!--|-->',by):
+        raise ValueError('approved-by and quote cannot be blank; the name has no brackets, quotes, comments or line breaks')
     when=datetime.now(timezone.utc)
-    receipt=plan.with_suffix('.approval.json')
-    note=f'- [x] 사용자 승인 완료 — {by.strip()}, {when.strftime("%Y-%m-%d %H:%M UTC")}, 채팅 승인 (원문: {receipt.name})'
+    note=f'- [x] 사용자 승인 완료 — {by.strip()}, {when.strftime("%Y-%m-%d %H:%M UTC")}, {CHAT_NOTE}'
     if lines:  # the first approval line carries the note; any other one is ticked too; the rest of a line stays
         for x in reversed(lines[1:]):
             text=text[:x.start()]+re.sub(r'\[[ \t]*\]','[x]',re.sub(APPROVAL_NOTE+r'$','',x.group(0)),count=1)+text[x.end():]

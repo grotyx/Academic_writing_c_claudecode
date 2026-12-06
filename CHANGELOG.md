@@ -1,5 +1,16 @@
 # Changelog
 
+### v1.10.19 (261206)
+
+Fixes from a fourth review (Codex Sol 6.2, Gemini 4 Neon) of the v1.10.18 changes.
+
+- `manuwright run`: a script reached through a linked folder is judged by the plan of the path it was asked for as well as the file it leads to.
+- Revision claims: a linked `revision`/`REV<n>` folder is never used; a revised section named without an extension is found in a differently cased folder; a folder named revision/REVn above the paper no longer counts; quoted text with `**emphasis**` is compared without the marks. `revision_scope` judges a sub-paper's first draft against its own revision folders. The snapshot keys files by their path in the paper and also records where a link leads.
+- Numbers: censored cells use the same p label grammar as the text (`**P** for trend <0.05`).
+- Blind review refuses a link anywhere on the way to its inputs or packet folder; an upper-case `.MD` letter is checked for leaks.
+- `manuwright approve` replaces only notes it wrote itself and keeps other text on the line; an old multi-line quote is found through its receipt.
+- Plans: indexing in inline code (`결과[변수]`) is not a placeholder. Obsidian inline author lists with a comment or an empty item. A linked library folder is not read. Docs: a gate passes with `--verify-hash response=` in place of a `response:` line.
+
 ### v1.10.18 (261206)
 
 Fixes from a third review (Codex Sol 6.2, Gemini 4 Neon) of the v1.10.17 changes.

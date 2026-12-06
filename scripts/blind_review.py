@@ -33,6 +33,7 @@ import difflib
 import fnmatch
 import hashlib
 import json
+import os
 import re
 import shutil
 import sys
@@ -92,10 +93,13 @@ def manuscript_files(folder: Path) -> list[Path]:
 
 
 def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
-    if Path(comments).is_symlink():
-        raise ValueError(f'{comments} is a link; give the reviewer comments file itself')
-    if Path(out).is_symlink():  # rebuilding it would clear and write folders wherever the link points
-        raise ValueError(f'{out} is a link; give the packet folder itself')
+    # No link on the way to any input or to the packet folder below the folder they share (the paper): a linked
+    # folder would copy files from outside the paper, or clear and write folders wherever the link points.
+    paths = [Path(os.path.abspath(x)) for x in (comments, original, revised, out)]
+    shared = Path(os.path.commonpath(paths))
+    for path in paths:
+        if any(p.is_symlink() for p in [path, *path.parents] if p.is_relative_to(shared) and p != shared):
+            raise ValueError(f'{path} is or passes through a link; give the folder itself')
     original, revised, out = Path(original).resolve(), Path(revised).resolve(), Path(out).resolve()  # "--revised ."
     comments = Path(comments).resolve()
     for source in (original, revised, comments):  # the packet folders are rebuilt: never inside an input
@@ -220,7 +224,7 @@ def check(verdicts: Path) -> list[str]:
     problems += [f'{name} was added to the packet after it was built; the blind phase must see only the packet'
                  for name in now if name not in recorded]
     problems += [f'packet contains {name}: it reads like the response letter' for name in now
-                 if name.endswith('.md') and name != 'reviewer_comments.md' and name.startswith('revised/')
+                 if name.lower().endswith('.md') and name != 'reviewer_comments.md' and name.startswith('revised/')
                  and is_letter(folder / name)]
     record = parse_record(verdicts.read_text(encoding='utf-8'))
     if not manifest.get('comments'):

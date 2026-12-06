@@ -773,3 +773,150 @@ def test_bookshelf_book_authors_without_a_type():
                       '<Author><LastName>Smith</LastName><Initials>J</Initials></Author></AuthorList></Book>'
                       '</BookDocument></PubmedBookArticle>')
     assert sp._parse_article(x)['authors'] == ['Smith J']
+
+
+# --- fifth round: re-review of v1.10.18 (Codex Sol, AGY Neon) ----------------------------------------
+
+LINKS = pytest.mark.skipif(os.name == 'nt', reason='symlinks need privileges on Windows')
+
+
+@LINKS
+def test_run_checks_the_plan_of_a_linked_directory_path(tmp_path):
+    from manuwright import analysis_env
+    root = tmp_path.resolve() / 'paper'
+    put(root / 'project.json', {})
+    put(root / 'data/analysis_plan.md', ANALYSIS_CONTENT + '\n- [x] 사용자 승인 완료\n')
+    put(root / 'data/paper2/analysis_plan.md', '# Plan\n- [ ] 사용자 승인 완료\n')
+    put(root / 'data/py/model.py', 'print(1)\n')
+    (root / 'data/paper2/py').symlink_to(root / 'data/py')
+    assert 'paper2' in analysis_env.plan_problem(root, root / 'data/paper2/py/model.py')
+
+
+def test_approval_replaces_only_its_own_notes(tmp_path):
+    from harness.__main__ import approve_in_chat
+    plan = put(tmp_path / 'drafts/draft_plan (v2).md',
+               DRAFT_CONTENT + '\n- [ ] 사용자 승인 완료 — 기관 서식의 채팅 승인 설명\n')
+    approve_in_chat(plan, 'draft', 'Kim', 'ok')
+    approve_in_chat(plan, 'draft', 'Kim', 'ok2')
+    line = next(x for x in plan.read_text(encoding='utf-8').splitlines() if '사용자 승인 완료' in x)
+    assert line.count('채팅 승인') == 2 and line.endswith('설명') and '.approval.json' not in line
+
+
+def test_old_multiline_quoted_note_is_replaced_by_its_receipt(tmp_path):
+    from harness.__main__ import approve_in_chat
+    quote = 'Approved.\n[검토 사항] included.'
+    plan = put(tmp_path / 'drafts/draft_plan.md', DRAFT_CONTENT +
+               f'\n- [x] 사용자 승인 완료 — Kim, 2026-12-06 06:45 UTC, 채팅 승인: "{quote}" → **Phase 4 시작**\n')
+    put(tmp_path / 'drafts/draft_plan.approval.json', {'decision_reference': f'chat approval: "{quote}"'})
+    approve_in_chat(plan, 'draft', 'Kim', 'ok')
+    text = plan.read_text(encoding='utf-8')
+    assert '[검토 사항]' not in text and '→ **Phase 4 시작**' in text
+
+
+def test_korean_indexing_in_inline_code_is_not_a_placeholder():
+    assert PLAN.find_placeholder('매핑은 `결과[변수]`를 사용한다.') is None
+    assert PLAN.find_placeholder('`[var]`')
+
+
+@pytest.mark.parametrize('cell', ['**P** for trend <0.05', '*P value* for trend <0.05', '**p** < 0.05'])
+def test_emphasized_p_labels_in_cells_are_censored(tmp_path, cell):
+    assert not numbers(tmp_path, 'Dose response (*P* for trend = 0.05).', f'p_trend\n"{cell}"\n').passed
+
+
+def test_quoted_revision_with_emphasis(tmp_path):
+    rc = checker('check_revision_claims')
+    letter = revision_paper(tmp_path, '# M\nAll scans were reviewed. One case was excluded. The model used A.\n',
+                            '# M\nAll scans were reviewed. Two cases were excluded. The model used B.\n',
+                            'expected_terms: Two cases\n[/CHANGE]\nRevised text: "**All scans were reviewed.** Two cases '
+                            'were excluded."\n[CHANGE]\ncomment_id: 1.2\nsection: 04_methods\nexpected_terms: model used B')
+    assert rc.check_revision_claims(letter, strict=True).passed
+
+
+def test_revised_stem_found_in_a_differently_cased_folder(tmp_path):
+    rc = checker('check_revision_claims')
+    put(tmp_path / 'drafts/methods.md', '# M\nOld.\n')
+    put(tmp_path / 'drafts/Revision/rev2/methods_REV2.md', '# M\nNew.\n')
+    letter = put(tmp_path / 'review/response_REV2.md', '[CHANGE]\ncomment_id: 1.1\nsection: methods\n'
+                 'expected_terms: New\n[/CHANGE]\n')
+    found = rc.resolve_revised_section_path(rc.parse_change_blocks(letter.read_text(encoding='utf-8'))[0],
+                                            letter, tmp_path / 'drafts')
+    assert found is not None and found.parent.name == 'rev2'
+
+
+def test_revision_folder_above_the_paper_does_not_count(tmp_path):
+    rc = checker('check_revision_claims')
+    paper = tmp_path / 'revision/REV1/my_paper'
+    assert not rc.in_revision_folder(put(paper / 'review/response_letter_REV2.md', ''))
+    assert rc.in_revision_folder(put(paper / 'drafts/revision/REV2/response_letter_REV2.md', ''))
+
+
+@LINKS
+def test_linked_revision_folder_is_never_used(tmp_path):
+    rc = checker('check_revision_claims')
+    put(tmp_path / 'other/REV1/04_methods_REV1.md', '# M\nx\n')
+    (tmp_path / 'drafts').mkdir()
+    (tmp_path / 'drafts/revision').symlink_to(tmp_path / 'other')
+    assert rc.revision_folder(tmp_path / 'drafts', 1) is None
+
+
+def test_first_draft_of_a_sub_paper_is_stale_beside_its_revision(tmp_path):
+    from harness.project import revision_scope
+    root = tmp_path.resolve()
+    first = put(root / 'drafts/paper2/04_methods.md', '# M\nOld.\n')
+    put(root / 'drafts/paper2/revision/REV2/04_methods_REV2.md', '# M\nNew.\n')
+    put(root / 'review/response_REV2.md', '')
+    assert 'stale' in str(revision_scope(root, {'response': 'review/response_REV2.md'}, [first]))
+    # an unrevised sub-paper section is not judged by the main paper's revision
+    put(root / 'drafts/revision/REV2/05_results_REV2.md', '# R\nNew.\n')
+    keep = put(root / 'drafts/paper2/05_results.md', '# R\nSame.\n')
+    assert revision_scope(root, {'response': 'review/response_REV2.md'}, [keep]) is True
+
+
+@LINKS
+def test_snapshot_follows_a_linked_baseline(project):  # noqa: F811
+    from harness.project import snapshot
+    root = project.parent
+    a = put(root / 'drafts/baseline_a.md', '# A\n')
+    put(root / 'drafts/baseline_b.md', '# B\n')
+    put(root / 'drafts/revision/REV1/methods_REV1.md', '# M\nNew.\n')
+    (root / 'drafts/methods.md').symlink_to(a)
+    put(root / 'drafts/revision/REV1/response_REV1.md', '[CHANGE]\ncomment_id: 1.1\nsection: methods\n'
+        'expected_terms: New\n[/CHANGE]\n')
+    config = dict(json.loads(project.read_text(encoding='utf-8')), response='drafts/revision/REV1/response_REV1.md')
+    before = snapshot(project, config)
+    (root / 'drafts/methods.md').unlink()
+    (root / 'drafts/methods.md').symlink_to(root / 'drafts/baseline_b.md')
+    assert snapshot(project, config) != before
+
+
+@LINKS
+def test_blind_packet_refuses_links_on_the_way(tmp_path):
+    blind = checker('blind_review')
+    comments = put(tmp_path / 'paper/review/c.md', 'Reviewer #1:\nComment 1) Fix.\n')
+    put(tmp_path / 'paper/drafts/revision/REV1/05_results_REV1.md', '# R\nNew.\n')
+    (tmp_path / 'outside').mkdir()
+    (tmp_path / 'paper/review/alias').symlink_to(tmp_path / 'outside')
+    with pytest.raises(ValueError, match='link'):
+        blind.packet(comments, tmp_path / 'paper/drafts', tmp_path / 'paper/drafts/revision/REV1',
+                     tmp_path / 'paper/review/alias/blind')
+    (tmp_path / 'paper/rev_link').symlink_to(tmp_path / 'paper/drafts/revision/REV1')
+    with pytest.raises(ValueError, match='link'):
+        blind.packet(comments, tmp_path / 'paper/drafts', tmp_path / 'paper/rev_link', tmp_path / 'paper/review/b')
+    assert not list((tmp_path / 'outside').iterdir())
+
+
+def test_obsidian_list_with_comment_and_empty_item():
+    from manuwright import obsidian
+    assert obsidian.simple_yaml('author: ["Smith, John", "Doe, Jane"] # Zotero')['author'] == ['Smith, John', 'Doe, Jane']
+    assert obsidian.simple_yaml('author: ["", "Jane Doe"]')['author'] == ['Jane Doe']
+
+
+@LINKS
+def test_linked_library_folder_notes_are_not_printed(tmp_path, monkeypatch, capsys):
+    sync = checker('library_sync')
+    put(tmp_path / 'outside/notes.md', 'TOP SECRET\n')
+    (tmp_path / 'home').mkdir()
+    (tmp_path / 'home/library').symlink_to(tmp_path / 'outside')
+    monkeypatch.setenv('MANUWRIGHT_HOME', str(tmp_path / 'home'))
+    sync.main(['note'])
+    assert 'TOP SECRET' not in capsys.readouterr().out

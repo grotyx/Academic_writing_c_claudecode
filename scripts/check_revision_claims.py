@@ -44,15 +44,22 @@ def strip_outer_quotes(value: str) -> str:
     return text[1:-1].strip() if len(text) >= 2 and text[0] == text[-1] and text[0] in "'\"" else text
 
 
-def revision_folder(draft_root: Path, number: int) -> Path:
-    """drafts/revision/REV<n>, found in any case (revision/rev1 on a case-sensitive file system)."""
-    bases = [f for f in draft_root.iterdir() if f.name.lower() == "revision"] if draft_root.is_dir() else []
-    base = next((f for f in bases if f.is_dir() and not f.is_symlink()), draft_root / "revision")
-    if base.is_dir() and not base.is_symlink():
-        for folder in base.iterdir():
-            if folder.is_dir() and not folder.is_symlink() and folder.name.upper() == f"REV{number}":
-                return folder  # never a linked folder: it could lead outside the paper
-    return base / f"REV{number}"
+def revision_folder(draft_root: Path, number: int) -> Path | None:
+    """drafts/revision/REV<n>, found in any case (revision/rev1 on a case-sensitive file system); None when
+    there is none. A linked revision or REV<n> folder is never used: it could lead outside the paper."""
+    if not draft_root.is_dir():
+        return None
+    for base in draft_root.iterdir():
+        if base.name.lower() == "revision" and base.is_dir() and not base.is_symlink():
+            for folder in base.iterdir():
+                if folder.name.upper() == f"REV{number}" and folder.is_dir() and not folder.is_symlink():
+                    return folder
+    return None
+
+
+def markdown_plain(text: str) -> str:
+    """Quoted revised text without quotes or emphasis marks (**All scans were reviewed.**), case kept."""
+    return re.sub(r"\*+|`+|(?<!\w)_+|_+(?!\w)", "", strip_outer_quotes(text))
 
 
 def changed_sentences(original: str, revised: str, deletion: bool = False) -> list[str]:
@@ -201,9 +208,9 @@ def infer_revision_id(response_path: Path) -> str:
 
 
 def in_revision_folder(path: Path) -> bool:
-    """path sits in a revision/REV<n>/ folder."""
-    parts = [part.lower() for part in path.resolve().parts]
-    return any(parts[i] == "revision" and REV_RE.fullmatch(parts[i + 1]) for i in range(len(parts) - 1))
+    """path sits directly in a revision/REV<n>/ folder (folders above the paper do not count)."""
+    folder = path.resolve().parent
+    return bool(REV_RE.fullmatch(folder.name)) and folder.parent.name.lower() == "revision"
 
 
 def infer_draft_root(response_path: Path, default: Path | None = None) -> Path:
@@ -263,20 +270,15 @@ def resolve_revised_section_path(claim: ChangeClaim, response_path: Path, draft_
         )
     else:
         stem = section_path.as_posix()
+        folder = revision_folder(draft_root, int(revision_id[3:])) if revision_id else None  # any case
         if revision_id:
-            candidates.extend(
-                [
-                    response_path.parent / f"{stem}_{revision_id}.md",
-                    draft_root / "revision" / revision_id / f"{stem}_{revision_id}.md",
-                ]
-            )
-        candidates.extend(
-            [
-                response_path.parent / f"{stem}.md",
-                draft_root / "revision" / revision_id / f"{stem}.md" if revision_id else draft_root / f"{stem}.md",
-                draft_root / f"{stem}.md",
-            ]
-        )
+            candidates.append(response_path.parent / f"{stem}_{revision_id}.md")
+            if folder is not None:
+                candidates.append(folder / f"{stem}_{revision_id}.md")
+        candidates.append(response_path.parent / f"{stem}.md")
+        if folder is not None:
+            candidates.append(folder / f"{stem}.md")
+        candidates.append(draft_root / f"{stem}.md")
 
     paper = paper_root(draft_root)
     for candidate in dedupe_paths(candidates):
@@ -306,7 +308,7 @@ def resolve_original_section_path(claim: ChangeClaim, response_path: Path, draft
         number = int(revision_id[3:])
         for previous in range(number - 1, 0, -1):
             folder = revision_folder(draft_root, previous)
-            for name in (f"{base_stem}_REV{previous}.md", f"{base_stem}.md"):
+            for name in () if folder is None else (f"{base_stem}_REV{previous}.md", f"{base_stem}.md"):
                 candidate = folder / name
                 if candidate.is_file() and candidate.resolve().is_relative_to(paper):  # never outside the paper
                     return candidate
@@ -435,7 +437,7 @@ def check_claim(
             # revision just because another sentence of the section changed.
             changed = " ".join(changed_sentences(original_text, revised_text, is_deletion(claim)))
             # a quoted quote ("We added X. Results held.") loses its outer quotes before it is split
-            quote = sentences(strip_outer_quotes(claim.revised_text)) if claim.revised_text else []
+            quote = sentences(markdown_plain(claim.revised_text)) if claim.revised_text else []
             if quote and not any(x in changed or (changed and changed in x) for x in quote):
                 failures.append(
                     CheckFailure(

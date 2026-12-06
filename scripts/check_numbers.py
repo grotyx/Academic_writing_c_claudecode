@@ -34,9 +34,12 @@ UNARY_DASH_RE = re.compile(r"(?<![\w.%)])\u2013(?=\.?\d)")
 # "−2.5" lost its sign and "p ≤ 0.05" its comparator.
 TYPOGRAPHIC = str.maketrans({"\u2212": "-", "\u2264": "<=", "\u2265": ">=", "\u2a7d": "<=", "\u2a7e": ">="})
 INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
+# One p label grammar for numbers in text, p-value text and censored cells: p, *p*, **P**, p value, *p value*,
+# p-value, "p for trend|interaction|heterogeneity"
+P_LABEL = r"\*{0,2}[pP]\*{0,2}(?:[\s-]*values?\*{0,2})?(?:\s+for\s+(?:trend|interaction|heterogeneity))?"
 NUMBER_RE = re.compile(
     r"(?<![A-Za-z0-9_])"
-    r"(?:(?P<p>\*{0,2}[pP]\*{0,2}(?:[\s-]*values?\*{0,2})?(?:\s+for\s+(?:trend|interaction|heterogeneity))?)"
+    r"(?:(?P<p>" + P_LABEL + r")"
     r"\s*(?P<comp><=|>=|<|>|=)\s*)?"
     r"(?P<num>[-+]?(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?)"
     r"(?P<pct>%)?"
@@ -44,12 +47,9 @@ NUMBER_RE = re.compile(
 P_VALUE_COLUMNS = frozenset(
     {"p", "p value", "p_value", "p-value", "pval", "pvalue", "p val"}
 )
-P_VALUE_TEXT_RE = re.compile(r"\b\*?p\*?(?:[\s-]*values?)?(?:\s+for\s+(?:trend|interaction|heterogeneity))?\s*(?:<=|>=|<|>|=)",
-                             flags=re.IGNORECASE)
-# A CSV cell that is itself a bound, e.g. "<0.001" or "p < 0.001".
-# the same p label grammar as NUMBER_RE ("p for trend <0.05" is a censored p value)
-RESULT_BOUND_RE = re.compile(r"^\s*(?:\*?p\*?(?:[\s-]*values?)?(?:\s+for\s+(?:trend|interaction|heterogeneity))?\s*)?"
-                             r"(?P<comp><=|>=|<|>)\s*", flags=re.IGNORECASE)
+P_VALUE_TEXT_RE = re.compile(r"(?<![A-Za-z0-9_])" + P_LABEL + r"\s*(?:<=|>=|<|>|=)", flags=re.IGNORECASE)
+# A CSV cell that is itself a bound, e.g. "<0.001", "p < 0.001" or "**P** for trend <0.05".
+RESULT_BOUND_RE = re.compile(r"^\s*(?:" + P_LABEL + r"\s*)?(?P<comp><=|>=|<|>)\s*", flags=re.IGNORECASE)
 REFERENCE_LIST_RE = re.compile(
     r"\b(?:Tables|Figures|Figs\.?)\s+(\d+[A-Za-z]?(?:\s*(?:[-\u2013,]|and|&|to)\s*\d+[A-Za-z]?)*)", re.IGNORECASE)
 STRUCTURAL_LABEL_RE = re.compile(
