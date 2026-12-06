@@ -130,6 +130,16 @@ def approve_in_chat(plan,kind,by,quote):
     return data
 
 
+def own_plan(plan):
+    """The plan to approve as written; one that is or passes through a link (another paper's plan), or whose receipt is
+    a link, is refused: the approval would be written there."""
+    plan=paths.lexical(plan);root=paths.paper_root(plan.parent)
+    if paths.is_link(plan) or (root is not None and paths.linked(root,plan)) \
+            or paths.is_link(plan.with_suffix('.approval.json')):
+        raise ValueError(f'{plan} is or passes through a link, or its approval receipt is a link; approve the plan file itself')
+    return paths.real(plan,strict=True)
+
+
 def main():
     args=parser().parse_args()
     try:
@@ -146,9 +156,9 @@ def main():
                 (data['dependencies']['pytest'] or not (Path(__file__).resolve().parents[1]/'.git').exists(),'pytest missing: pip install -r requirements-dev.txt'),
                 (data['hooks']['ok'],'Claude hooks cannot run: '+data['hooks']['detail']+' (plan-first gates are OFF).')] if not ok]
         elif args.command=='approve':
-            data=approve_in_chat(args.plan.resolve(),args.kind,args.approved_by,args.quote)
+            data=approve_in_chat(own_plan(args.plan),args.kind,args.approved_by,args.quote)
         elif args.command=='record-approval':
-            m=checker('plan_validation');plan=args.plan.resolve()
+            m=checker('plan_validation');plan=own_plan(args.plan)
             text=plan.read_text(encoding='utf-8')
             missing=m.validate_plan_content(text,args.kind)
             import re

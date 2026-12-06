@@ -135,7 +135,7 @@ def plan_problem(root, script=None):
     config = json.loads((root / 'project.json').read_text(encoding='utf-8'))
     if not isinstance(config, dict):
         return 'project.json must hold a JSON object'
-    plan = root / paths.key(config.get('analysis_plan') or 'data/analysis_plan.md')
+    plan = paths.absolute(config.get('analysis_plan') or 'data/analysis_plan.md', root)  # '..' after a link: refused
     plans = [plan]
     if script is not None:
         places = paths.places(Path(script))
@@ -169,8 +169,10 @@ def run_script(args):
         root, paper_id = paper([])
         script = Path(args[0])
         script = script if script.is_absolute() or script.exists() else root / script
-        problem = plan_problem(root, script)
-        args = [str(script.resolve()), *args[1:]]  # the file that was checked runs, from the paper folder
+        problem = plan_problem(root, script)  # puts the engine on sys.path
+        from harness import paths
+        # the file that was checked runs, from the paper folder; a link loop: ValueError
+        args = [str(paths.real(script, strict=True)), *args[1:]]
         if problem:
             print(f'manuwright run: BLOCKED (Rule 7): {problem}', file=sys.stderr)
             return 2

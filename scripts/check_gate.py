@@ -145,7 +145,8 @@ def run_live_check(
     if label == "revision_claims":
         module = _load_sibling("check_revision_claims")
         return module.check_revision_claims(
-            art, strict=True, draft_root=module.infer_draft_root(art.resolve(), default=base / "drafts")).passed
+            art, strict=True, draft_root=module.infer_draft_root(
+                paths.absolute(art), default=paths.child(base, "drafts") or base / "drafts")).passed  # Drafts/ too
     raise ValueError(f"unknown cross-check label: {label}")
 
 
@@ -399,7 +400,15 @@ def check_gate(
     # Dependencies use other provenance labels, never an alternate artifact.
     def resolved_path(value):
         path = normalize_path_obj(Path(value))
-        return (path if path.is_absolute() else (base_dir or ROOT) / path).resolve()
+        return paths.real(path if path.is_absolute() else (base_dir or ROOT) / path)  # a link loop: the path
+
+    # 'drafts/link/../05_results.md' reads as drafts/05_results.md but opens another file: never one key for both
+    for value in [entry.fields.get("artifact", ""), entry.fields.get("response", ""),
+                  *(str(path) for _, path in list(verify_hashes or []) + list(cross_checks or []))]:
+        if value and paths.climbs_link(paths.absolute(value.strip(), base_dir or ROOT)):
+            failures.append(GateIssue(gate_path, "artifact", f"'..' after a link in {value} opens another file",
+                                      "Write the path plainly, without '..' after a link."))
+            return GateCheckResult(False, failures, entry)
 
     declared = entry.fields.get("artifact", "")
     # revision_claims reads the response letter, not the section: it is bound to the letter the gate recorded

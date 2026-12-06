@@ -14,6 +14,7 @@ Standard library only: the hooks and standalone scripts import it too.
 """
 from __future__ import annotations
 
+import errno
 import ntpath
 import os
 import posixpath
@@ -44,7 +45,8 @@ def absolute(path, cwd=None) -> Path:
     link, '..' goes up from the link's target, not from the link)."""
     path = Path(str(path).replace('\\', '/'))
     if not path.is_absolute():
-        path = Path(os.path.abspath(str(cwd).replace('\\', '/') if cwd else os.getcwd())) / path
+        base = Path(str(cwd).replace('\\', '/')) if cwd else Path(os.getcwd())
+        path = (base if base.is_absolute() else Path(os.getcwd()) / base) / path  # '..' in cwd kept too
     return path
 
 
@@ -52,11 +54,46 @@ def real(path, strict: bool = False) -> Path:
     """The path with every link followed, as the operating system opens it. A link loop: the path itself, or
     ValueError when strict."""
     try:
-        return Path(path).resolve()
+        found = Path(path).resolve()
+        if strict:  # Python 3.13+ returns a loop as a path instead of raising
+            try:
+                os.stat(found)
+            except OSError as exc:
+                if exc.errno == errno.ELOOP or found.is_symlink():
+                    raise RuntimeError(exc) from exc
+        return found
     except (OSError, RuntimeError) as exc:  # a link loop
         if strict:
             raise ValueError(f'{path} is a link loop') from exc
         return Path(path)
+
+
+def is_link(path) -> bool:
+    """A symbolic link, or a Windows directory junction (which is_symlink() does not report)."""
+    path = Path(path)
+    if path.is_symlink():
+        return True
+    if os.name != 'nt' or not path.exists():
+        return False
+    junction = getattr(os.path, 'isjunction', None)  # Python 3.12+
+    if junction is not None:
+        return junction(path)
+    return str(real(path)).casefold() != str(real(path.parent) / path.name).casefold()
+
+
+def climbs_link(path) -> bool:
+    """A '..' that goes up from a link, a file or a missing folder ('a/link/../x.md'): the operating system does not
+    open what the path reads as, so it is refused wherever a link is."""
+    path = Path(path)
+    current = Path(path.anchor)
+    for part in path.parts[1:]:
+        if part == '..':
+            if is_link(current) or not current.is_dir():
+                return True
+            current = current.parent
+        else:
+            current = current / part
+    return False
 
 
 def places(path, cwd=None) -> list[Path]:
@@ -72,9 +109,10 @@ def relative(root, path) -> Path | None:
     for base in (lexical(root), root_real):
         if path.is_relative_to(base):
             return path.relative_to(base)
+    same = lambda p: real(p) == root_real or (p.exists() and root_real.exists() and os.path.samefile(p, root_real))
     # the outermost folder that is the paper (an alias such as /tmp/paper), so a link to the paper further down
     # (paper/sub/loop -> paper) stays a link on the way
-    return next((path.relative_to(p) for p in reversed((path, *path.parents)) if real(p) == root_real), None)
+    return next((path.relative_to(p) for p in reversed((path, *path.parents)) if same(p)), None)
 
 
 def parts(root, path) -> tuple[str, ...] | None:
@@ -92,12 +130,12 @@ def paper_root(path) -> Path | None:
 def linked(root, path) -> bool:
     """A link on the way from root (exclusive) down to path (inclusive), or path outside root."""
     rel = relative(root, path)
-    if rel is None or real(absolute(path)) != real(lexical(path)):  # '..' after a link leads elsewhere
+    if rel is None or climbs_link(absolute(path)):  # '..' after a link leads elsewhere
         return True
     current = Path(root)
     for part in rel.parts:
         current = current / part
-        if current.is_symlink():
+        if is_link(current):
             return True
     return False
 
@@ -105,7 +143,7 @@ def linked(root, path) -> bool:
 def confined(root, path, links: bool = False) -> Path:
     """The real path of path, which must lie in root; links=False: no link on the way either. ValueError else."""
     target = real(absolute(path), strict=True)
-    if not target.is_relative_to(real(root)):
+    if not target.is_relative_to(real(root)) and relative(root, target) is None:  # MyPaper vs mypaper: one folder
         raise ValueError(f'{path} leads outside {root}')
     if not links and linked(root, path):
         raise ValueError(f'{path} is or passes through a link; use the file itself')
@@ -117,7 +155,7 @@ def child(folder, name: str) -> Path | None:
     link (a linked revision folder could lead anywhere: it is an error, never silently skipped) or if two
     entries differ only in case."""
     folder = Path(folder)
-    if folder.is_symlink():
+    if is_link(folder):
         raise ValueError(f'{folder} is a link; revision and section folders must be the folders themselves')
     if not folder.is_dir():
         return None
@@ -127,7 +165,7 @@ def child(folder, name: str) -> Path | None:
     if len(found) > 1:
         raise ValueError(f'{folder} has {len(found)} entries named {name} in different cases; keep one')
     pick = found[0]
-    if pick.is_symlink():
+    if is_link(pick):
         raise ValueError(f'{pick} is a link; revision and section files must be the files themselves')
     return pick
 
@@ -152,11 +190,11 @@ def section_file(folder, stem: str, number: int | None = None) -> Path | None:
 def files(directory, suffix: str, recursive: bool = True) -> list[Path]:
     """Regular files ending in suffix (any case: .CSV, .MD) in directory, sorted; links are skipped."""
     directory = Path(directory)
-    if not directory.is_dir() or directory.is_symlink():
+    if not directory.is_dir() or is_link(directory):
         return []
     found, here = [], real(directory)
     for entry in sorted(directory.iterdir()):
-        if entry.is_symlink() or real(entry) != here / entry.name:  # a link, or a Windows junction
+        if is_link(entry) or real(entry) != here / entry.name:  # a link, or a Windows junction
             continue
         if entry.is_dir():
             found += files(entry, suffix, recursive) if recursive else []

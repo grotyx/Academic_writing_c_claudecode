@@ -229,6 +229,8 @@ def infer_draft_root(path: Path, default: Path | None = None) -> Path:
     for index in range(len(whole) - 2, start - 1, -1):
         if lowered[index] == "revision" and REV_RE.fullmatch(whole[index + 1]):
             return Path(*whole[:index])
+    if start < len(whole) - 1 and lowered[start] == "drafts" and "revision" in lowered[start + 1:-1]:
+        return Path(*whole[:lowered.index("revision", start + 1)])  # drafts/paper2/revision/response_REV1.md
     between = set(lowered[start + 1:-1])  # drafts/x.md or drafts/paper2/x.md, not drafts/revision/ or ~/drafts/p/review/
     if (start < len(whole) - 1 and lowered[start] == "drafts" and lowered[-1].endswith(".md")
             and not between & NOT_DRAFT_FOLDERS):
@@ -239,17 +241,26 @@ def infer_draft_root(path: Path, default: Path | None = None) -> Path:
 NOT_DRAFT_FOLDERS = {"revision", "review", "knowledge", "data", "output", "results", "style", "profile", "docs"}
 
 
-def find_in(base: Path | None, written: str) -> Path | None:
+def find_in(base: Path | None, written: str, paper: Path | None = None) -> Path | None:
     """The file `written` (drafts\\revision\\REV1\\x.md, Drafts/x.MD) below base: '/' and '\\' alike, each name in
-    any case; a link on the way is an error (ValueError), as for every other revision file."""
+    any case; a link on the way is an error (ValueError), as for every other revision file. Never above paper."""
     if base is None:
         return None
     current = Path(base)
-    for part in Path(paths.key(written)).parts:
+    for part in written.replace("\\", "/").split("/"):
+        if part in ("", "."):
+            continue
         current = current.parent if part == ".." else paths.child(current, part)
-        if current is None:
+        if current is None or (paper is not None and paths.relative(paper, current) is None):
             return None
     return current if current.is_file() else None
+
+
+def revision_numbers(draft_root: Path) -> list[int]:
+    """The n of every revision/REV<n>/ folder in draft_root, in any case, ascending."""
+    folder = paths.child(draft_root, "revision")
+    return sorted(int(m.group(1)) for f in (folder.iterdir() if folder is not None and folder.is_dir() else ())
+                  for m in [re.fullmatch(r"rev(\d+)", f.name, re.IGNORECASE)] if m)
 
 
 def paper_root(draft_root: Path) -> Path:
@@ -291,20 +302,20 @@ def resolve_revised_section_path(claim: ChangeClaim, response_path: Path, draft_
 
     if section_path.is_absolute():
         candidates.append(paths.confined(paper, section_path))  # a link or a file outside the paper: an error
-    elif section_path.suffix:
-        candidates += [find_in(base, section) for base in (response_path.parent, draft_root, paper)]
     else:
-        stem = section_path.as_posix()
-        number = int(revision_id[3:]) if revision_id else None
+        # the letter's revision; a letter without a number (review/response.md): the newest on disk, as the
+        # submission scope check expects
+        number = int(revision_id[3:]) if revision_id else max(revision_numbers(draft_root), default=None)
         folder = revision_folder(draft_root, number) if number else None  # any case
-        # the numbered copy wherever it is first (REV1/04_methods_REV1.md before an old 04_methods.md next to the
-        # letter), then the plain name
-        for name in ([f"{stem}_REV{number}.md"] if number else []) + [f"{stem}.md"]:
-            for place in (response_path.parent, folder, draft_root):
-                found = paths.child(place, name) if place is not None and "/" not in stem else None
-                if found is not None and found.is_file():
-                    candidates.append(found)
-        candidates.append(draft_root / f"{stem}.md")
+        places = (folder, response_path.parent, draft_root, paper)  # the submitted copy before one next to the letter
+        if section_path.suffix:
+            names = [section]
+        else:
+            stem = section_path.as_posix()
+            names = ([f"{stem}_REV{number}.md"] if number else []) + [f"{stem}.md"]
+        # the numbered copy wherever it is first, then the plain name; the first place that has it
+        candidates.append(next((found for name in names for place in places
+                                for found in [find_in(place, name, paper)] if found is not None), None))
     candidates = [c for c in candidates if c is not None]
 
     for candidate in dedupe_paths(candidates):
@@ -487,8 +498,8 @@ def check_revision_claims(
     strict: bool = False,
     allow_no_changes: bool = False,
 ) -> CheckResult:
-    response_path = response_path.resolve()
-    root = draft_root.resolve() if draft_root else infer_draft_root(response_path)
+    response_path = paths.absolute(response_path)  # links on the way stay visible to the folder checks
+    root = paths.absolute(draft_root) if draft_root else infer_draft_root(response_path)
     response_text = response_path.read_text(encoding="utf-8")
     claims = parse_change_blocks(response_text)
     failures: list[CheckFailure] = []

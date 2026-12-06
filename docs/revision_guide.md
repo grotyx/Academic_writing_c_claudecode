@@ -1,4 +1,4 @@
-# Revision & Reviewer Response Guide (v0.6.6)
+# Revision & Reviewer Response Guide (v0.6.7)
 
 > v1.7.0 update: REVn now compares each section with its latest earlier revision, falling back to the initial draft only if unchanged in all previous revisions. Keep previous submissions immutable. The shared manifest explicitly lists the effective revised manuscript in publication order; see `docs/harness_guide.md`.
 
@@ -91,7 +91,7 @@ expected_terms: eligibility criteria; excluded; prior surgery
 [/CHANGE]
 ```
 
-검증 게이트는 `scripts/check_revision_claims.py`로 실행한다. 이 스크립트는 (a) 해당 revised 섹션 파일 존재, (b) `expected_terms`가 revised 섹션에 포함되는지, (c) 응답서의 `Revised text:` 문구가 revised 섹션에 실제로 있는지, (d) 원본 섹션 파일이 있으면 revised 섹션이 원본과 동일하지 않은지 확인한다. (e) v1.10.16부터 주장한 변경이 실제로 바뀐 자리에 있어야 한다: `Revised text:` 문장이 추가되거나 바뀐 문장 중에 있거나, `Revised text:`가 없으면 `expected_terms` **모두**가 바뀐 문장 안에 있어야 한다. 문장을 지우기만 한 개정은 `[CHANGE]`에 `type: deletion`을 적고 지운 자리 바로 앞뒤 문장을 가리키면 된다(v1.10.18: `type: deletion`이 없으면 앞뒤 문장은 변경으로 보지 않는다. claim의 단어로는 판단하지 않는다). 응답서가 `revision/REVn/` 밖에 있으면 개정 파일의 REVn으로 직전 제출본을 찾는다. v1.11.0부터 `Revision/rev2/`, `04_methods_rev2.MD`처럼 대소문자가 달라도 찾고, 링크된 revision 폴더나 섹션 파일은 오류(BLOCKED)로 보고한다. `drafts/paper2/`처럼 하위 논문 폴더의 파일은 그 논문 폴더와 비교한다. v1.11.1부터 `section:`에 `drafts\revision\REV1\04_methods_REV1.md`처럼 `\`를 써도 되고, 확장자를 적은 경로도 대소문자와 관계없이 찾으며 링크면 오류다. 회차가 붙은 파일(`REV1/04_methods_REV1.md`)을 답변서 옆의 같은 이름 사본보다 먼저 쓴다. HTML 주석 안의 변경은 개정으로 보지 않는다. 불일치 시 `GATE FAIL`을 출력하므로 원고를 고치거나 응답 문구를 수정한다 (최대 2회).
+검증 게이트는 `scripts/check_revision_claims.py`로 실행한다. 이 스크립트는 (a) 해당 revised 섹션 파일 존재, (b) `expected_terms`가 revised 섹션에 포함되는지, (c) 응답서의 `Revised text:` 문구가 revised 섹션에 실제로 있는지, (d) 원본 섹션 파일이 있으면 revised 섹션이 원본과 동일하지 않은지 확인한다. (e) v1.10.16부터 주장한 변경이 실제로 바뀐 자리에 있어야 한다: `Revised text:` 문장이 추가되거나 바뀐 문장 중에 있거나, `Revised text:`가 없으면 `expected_terms` **모두**가 바뀐 문장 안에 있어야 한다. 문장을 지우기만 한 개정은 `[CHANGE]`에 `type: deletion`을 적고 지운 자리 바로 앞뒤 문장을 가리키면 된다(v1.10.18: `type: deletion`이 없으면 앞뒤 문장은 변경으로 보지 않는다. claim의 단어로는 판단하지 않는다). 응답서가 `revision/REVn/` 밖에 있으면 개정 파일의 REVn으로 직전 제출본을 찾는다. v1.11.0부터 `Revision/rev2/`, `04_methods_rev2.MD`처럼 대소문자가 달라도 찾고, 링크된 revision 폴더나 섹션 파일은 오류(BLOCKED)로 보고한다. `drafts/paper2/`처럼 하위 논문 폴더의 파일은 그 논문 폴더와 비교한다. v1.11.1부터 `section:`에 `drafts\revision\REV1\04_methods_REV1.md`처럼 `\`를 써도 되고, 확장자를 적은 경로도 대소문자와 관계없이 찾으며 링크면 오류다. 회차가 붙은 파일(`REV1/04_methods_REV1.md`)을 답변서 옆의 같은 이름 사본보다 먼저 쓴다. v1.11.2부터 회차 없는 답변서(`review/response.md`)는 디스크의 최신 회차 파일을 보고, `section:`에 적은 파일명도 회차 폴더에서 먼저 찾는다. `drafts/paper2/revision/` 바로 아래 둔 답변서는 `drafts/paper2/`를 기준으로 본다. 상대 경로는 논문 폴더 밖을 찾지 않는다. HTML 주석 안의 변경은 개정으로 보지 않는다. 불일치 시 `GATE FAIL`을 출력하므로 원고를 고치거나 응답 문구를 수정한다 (최대 2회).
 
 ```powershell
 python scripts/check_revision_claims.py drafts/revision/REV1/response_letter_REV1.md --strict

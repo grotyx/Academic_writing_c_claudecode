@@ -230,8 +230,17 @@ def analysis_plans(root: Path | None, target: Path) -> list[Path]:
         declared = None
     if not declared:
         return [own]
-    plan = Path(root) / paths.key(declared)
+    plan = paths.absolute(declared, root)  # '..' kept: linked_plan refuses one after a link
     return [plan] + ([own] if own.exists() and own.parent != data and own != plan else [])
+
+
+def is_analysis_script(root: Path | None, target: Path, spath: str) -> bool:
+    """A script in the paper's data/ (the folder directly below the paper; a nested sub/data/ is not it, as in
+    analysis_plans and `manuwright run`); without a known paper folder, one in any folder named data."""
+    rel = paths.relative(root, target) if root is not None else None
+    if rel is None:
+        return bool(ANALYSIS_SCRIPT_RE.search(spath))
+    return len(rel.parts) > 1 and rel.parts[0].casefold() == "data" and bool(ANALYSIS_SCRIPT_RE.search("/" + rel.as_posix()))
 
 
 def linked_plan(root: Path | None, plan: Path) -> str | None:
@@ -302,7 +311,7 @@ def decide_target(target: Path, cwd: str | None = None) -> str | None:
             )
 
     # Rule 7 — generating an analysis script requires an approved analysis plan.
-    if ANALYSIS_SCRIPT_RE.search(spath):
+    if is_analysis_script(root, target, spath):
         problem = plan = None
         for plan in analysis_plans(root, target):
             problem = linked_plan(root, plan) or plan_problem(plan, "analysis")

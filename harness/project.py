@@ -53,8 +53,9 @@ def load_project(path):
                    for item in config.get(key) or [] if isinstance(item, str) and item}
         # inputs that may not exist yet but are read once they do (cached reference metadata, figure provenance)
         inputs |= {inside(path.parent, config['evidence']).with_name('reference_metadata.json')}
-        inputs |= {inside(path.parent, item).with_name(Path(item).name + '.provenance.json')
-                   for item in config.get('figures') or [] if isinstance(item, str) and item}
+        inputs |= {figure.with_name(figure.name + '.provenance.json')  # as written and as make_figure reads it
+                   for item in config.get('figures') or [] if isinstance(item, str) and item
+                   for figure in (path.parent / paths.key(item), inside(path.parent, item))}
         if (not state.is_relative_to((path.parent / 'review').resolve()) or state.suffix.lower() != '.json'
                 or state.name.lower().endswith('.approval.json') or state in inputs):
             raise ValueError('state must be a .json file under review/ that is not also a project input')
@@ -176,25 +177,23 @@ def snapshot(path, config):
         # the earlier versions check_revision_claims compares against, found by the same functions it uses
         found = []
         try:  # a linked revision folder is an error the revision check reports (BLOCKED)
-            response = inside(root, config['response'])
+            response = response_of(root, config)
             rc = checker('check_revision_claims')
             draft_root = rc.infer_draft_root(response, default=drafts_of(root))
-            found += paths.files(draft_root, '.md', recursive=False)
-            own = rc.infer_revision_id(response)
-            # earlier revisions; a letter without a number is checked against the newest on disk: all of them
-            for prior in (range(1, int(own[3:])) if own else revision_numbers(draft_root)):
-                found += paths.files(rc.revision_folder(draft_root, prior) or draft_root / '.none', '.md', False)
+            # every drafts folder the revision checks look in (the letter's, each artifact's own: drafts/paper2/)
+            # and all its revision folders: a newer revised section anywhere changes what revision_scope accepts
+            bases = {draft_root} | {rc.infer_draft_root(inside(root, item), default=draft_root)
+                                    for key in ('artifacts', 'tables', 'supplements') for item in config.get(key) or []}
             if response.is_file():
                 for claim in rc.parse_change_blocks(response.read_text(encoding='utf-8')):
                     revised = rc.resolve_revised_section_path(claim, response, draft_root)
                     original = rc.resolve_original_section_path(claim, response, draft_root, revised)
                     found += [f for f in (revised, original) if f is not None]
-                    # a later earlier-version file would change what is compared: its folders are watched too
-                    revision = rc.infer_revision_id(response) or (rc.infer_revision_id(revised) if revised else '')
-                    base = rc.infer_draft_root(revised, default=draft_root) if revised else draft_root
-                    found += paths.files(base, '.md', recursive=False)
-                    for prior in (range(1, int(revision[3:])) if revision else revision_numbers(base)):
-                        found += paths.files(rc.revision_folder(base, prior) or base / '.none', '.md')
+                    bases.add(rc.infer_draft_root(revised, default=draft_root) if revised else draft_root)
+            for base in bases:
+                found += paths.files(base, '.md', recursive=False)
+                for number in revision_numbers(base):
+                    found += paths.files(rc.revision_folder(base, number) or base / '.none', '.md')
         except ValueError:
             pass
         files.update(f for f in found if f.is_file() and f.resolve().is_relative_to(root.resolve()))
@@ -297,6 +296,12 @@ def receipt_problem(path, dependencies, *, human=False):
     return None
 
 
+def response_of(root, config):
+    """The response letter where it is declared; a link on the way is an error (the revision folders it names would
+    be another paper's)."""
+    return paths.confined(root, paths.absolute(config['response'], root))
+
+
 def drafts_of(root):
     """The paper's drafts folder in any case (Drafts/); drafts/ when there is none yet."""
     return paths.child(root, 'drafts') or root / 'drafts'
@@ -317,7 +322,7 @@ def in_revision(root, file):
 
 def revision_scope(root, config, artifacts):
     module = checker('check_revision_claims')
-    response = inside(root, config['response'])
+    response = response_of(root, config)
     draft_root = module.infer_draft_root(response, default=drafts_of(root))
     included = set(artifacts)
     for claim in module.parse_change_blocks(response.read_text(encoding='utf-8')):
@@ -529,8 +534,8 @@ def verify(path, profile='draft'):
         run('response_citations', lambda: explain(cc.check_citations([inside(root, config['response'])],
             evidence_path=inside(root, config['evidence']))))
         rc = checker('check_revision_claims')
-        run('revision_claims', lambda: explain(rc.check_revision_claims(inside(root, config['response']), strict=True,
-            draft_root=rc.infer_draft_root(inside(root, config['response']), default=drafts_of(root)))))
+        run('revision_claims', lambda: explain(rc.check_revision_claims(response_of(root, config), strict=True,
+            draft_root=rc.infer_draft_root(response_of(root, config), default=drafts_of(root)))))
         run('response_coverage', lambda: explain(checker('check_response_coverage').check_response_coverage(
             inside(root, config['response']), comments_path=inside(root, config['comments']), strict=True)))
     if profile != 'draft':

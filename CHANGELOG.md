@@ -1,5 +1,17 @@
 # Changelog
 
+### v1.11.2 (261206)
+
+Fixes from the Codex Sol 6.2 and Gemini 4 Neon re-review of v1.11.1.
+
+- Paths: `..` after any link, a file or a missing folder (`a/link/../x.md`) counts as a link everywhere (paths, manifests, gate ledgers, declared plans, `section:`); a link loop is an error on Python 3.13+ too; a `..` in the working folder is kept; a differently cased paper folder on macOS is the paper; Windows junctions are links in every check, not only in file listings.
+- Revisions: a letter without a number checks the newest revision; a file name in `section:` is found in the letter's revision folder first; a letter in `drafts/paper2/revision/` uses `drafts/paper2/`; a relative `section:` never looks above the paper; a section path through a link is refused; the revision check, `revision_scope` and the snapshot no longer resolve a linked drafts or revision folder before checking it; the gate's `revision_claims` cross-check finds `Drafts/`.
+- Snapshot: every revision folder of every drafts folder the revision checks read (the current one, sub-papers) is hashed, so a new revised section makes earlier reviews stale.
+- Manifests: a figure written with `\` or through a link keeps its provenance file from the state file.
+- Plans: `approve` and `record-approval` refuse a plan that is or passes through a link; the plan-first hook gates only scripts in the paper's own `data/` (as `manuwright run`); `manuwright run` and gate checks report a link loop instead of crashing.
+- Blind review: a failed rebuild (a file that is not UTF-8) leaves the earlier packet whole; `check` refuses a linked packet folder.
+- The edit lint reads a linked section as the section and paper it is written as; `journal fit` reads `\` artifact paths and never counts tables through a linked `drafts/`.
+
 ### v1.11.1 (261206)
 
 Fixes from the Codex Sol 6.2 and Gemini 4 Neon reviews of v1.11.0.

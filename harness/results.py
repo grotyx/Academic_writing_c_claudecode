@@ -17,9 +17,9 @@ def inside(root: Path, value: str) -> Path:
         raise ValueError('expected a nonempty project-relative path')
     from . import paths
     path = paths.real(root / value.replace('\\', '/'), strict=True)  # as the operating system opens it
-    if not path.is_relative_to(root.resolve()):
+    if not path.is_relative_to(root.resolve()) and paths.relative(root, path) is None:
         raise ValueError(f'path escapes project: {value}')
-    if paths.real(root / paths.key(value)) != path:  # 'sub/link/../x.md' opens another file than it reads as
+    if paths.climbs_link(paths.absolute(value, root)):  # 'sub/link/../x.md' opens another file than it reads as
         raise ValueError(f"'..' after a link leads elsewhere than written: {value}; write the path plainly")
     return path
 

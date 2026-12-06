@@ -219,13 +219,19 @@ def words(text: str) -> int:
     return len(WORD_RE.findall(plain(EVID_RE.sub(' ', text))))
 
 
+def _paths():
+    if str(HERE.parent) not in sys.path:
+        sys.path.insert(0, str(HERE.parent))
+    from harness import paths
+    return paths
+
+
 def _inside(root: Path, item: str) -> Path:
     """A paper file by its project path; one that leaves the paper folder or passes a link becomes a path that does
     not exist, so its file is never read into the measurement or the packet sent to external reviewers."""
-    sys.path.insert(0, str(HERE.parent))
-    from harness import paths
+    paths = _paths()
     try:
-        return paths.confined(root, root / paths.key(item))
+        return paths.confined(root, paths.absolute(item, root))  # '..' after a link: refused
     except ValueError:
         return root / '.outside-the-paper-folder'
 
@@ -243,7 +249,7 @@ def declared(root: Path) -> dict:
         found['02_abstract'] = _inside(root, data['abstract'])  # the abstract by its role, whatever the file is called
     for item in list(data.get('artifacts') or []):
         if isinstance(item, str) and item:
-            stem = re.sub(r'_REV\d+$', '', Path(item).stem, flags=re.I)
+            stem = re.sub(r'_REV\d+$', '', Path(_paths().key(item)).stem, flags=re.I)
             found.setdefault(stem, _inside(root, item))
     found['tables'] = [_inside(root, t) for t in data.get('tables') or [] if isinstance(t, str)]
     return found
@@ -282,7 +288,7 @@ def measure(root: Path) -> dict:
     figures = len(set(re.findall(r'(?i)\bfig(?:ure)?\.?\s*(\d+)', read(root, '09_figure_legends.md'))))
     declared_tables = declared(root)['tables']
     tables = (len([t for t in declared_tables if t.is_file()]) if declared_tables
-              else len([t for t in (root / 'drafts').glob('table_*.md') if re.fullmatch(r'table_\d+', t.stem)
+              else len([t for t in _paths().files(root / 'drafts', '.md', recursive=False) if re.fullmatch(r'table_\d+', t.stem)
                         and not t.is_symlink()]))
     return {'abstract_words': words(read(root, '02_abstract.md')),
             'main_text_words': sum(words(read(root, n)) for n in BODY),

@@ -68,14 +68,16 @@ def _load_academic():
     return module
 
 
-def _academic_lines(target: Path) -> list[str]:
-    """Academic-prose findings (writing mode academic/strict), plus a pointer to the section card."""
+def _academic_lines(target: Path, named: Path | None = None) -> list[str]:
+    """Academic-prose findings (writing mode academic/strict), plus a pointer to the section card. named: the
+    manuscript file as written (a link drafts/05_results.md -> notes/x.txt is the results section of its paper)."""
+    named = named or target
     try:
         acad = _load_academic()
-        section = acad.section_of(target)
+        section = acad.section_of(named)
         if acad.mode() == "off" or section is None:
             return []  # manuscript sections only: not references, letters, notes or plans
-        project = next((p for p in target.resolve().parents if (p / "project.json").is_file()), None)
+        project = next((p for p in Path(named).parents if (p / "project.json").is_file()), None)
         issues = acad.prose_issues(
             target.read_text(encoding="utf-8", errors="replace"), section,
             acad.long_limit_for(section, project),
@@ -127,7 +129,7 @@ def project_terminology(target: Path) -> Path | None:
     Mirrors `python -m harness verify`, so the edit-time hook and the manifest profile apply the
     same terms (e.g. an abbreviation the approved draft plan chose deliberately).
     """
-    for folder in target.resolve().parents:
+    for folder in Path(target).parents:  # the paper the file is written in (not where a link leads)
         manifest = folder / "project.json"
         if manifest.is_file():
             try:
@@ -135,7 +137,7 @@ def project_terminology(target: Path) -> Path | None:
             except (OSError, ValueError):
                 return None
             registry = (folder / name).resolve() if name else None
-            return registry if registry and registry.is_file() and folder in registry.parents else None
+            return registry if registry and registry.is_file() and registry.is_relative_to(folder.resolve()) else None
     return None
 
 
@@ -168,16 +170,17 @@ def evaluate_path(event: dict, raw_path: str) -> tuple[int, str]:
     places = _gates().paths.places(raw_path.replace("\\", "/"), cwd=cwd)
     if not any(_is_manuscript_md(str(p), cwd) for p in places) or not places[-1].is_file():
         return 0, ""
-    target = places[-1]
+    target = places[-1]  # the file read
+    named = next(p for p in places if _is_manuscript_md(str(p), cwd))  # the section and paper it is written as
 
     lint = _load_lint()
-    forbidden = lint.load_forbidden_terms(project_terminology(target) or lint.TERMINOLOGY_FILE)
+    forbidden = lint.load_forbidden_terms(project_terminology(named) or lint.TERMINOLOGY_FILE)
     issues = lint.lint_file(target, forbidden)
 
     term_lines = [
         f"[{code}] line {line}: {message}" for code, _p, line, message in issues[:MAX_LINES]
     ]
-    style_lines = _style_metric_lines(target) + _overclaim_lines(target) + _academic_lines(target)
+    style_lines = _style_metric_lines(target) + _overclaim_lines(target) + _academic_lines(target, named)
     if not term_lines and not style_lines:
         return 0, ""
 

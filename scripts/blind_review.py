@@ -66,7 +66,7 @@ def is_letter(path: Path) -> bool:
 def digests(out: Path) -> dict:
     """Hash of every packet file. A link anywhere in the packet is an error: it could show the blind phase files
     from outside the packet (the response letter) that no check below would see."""
-    linked = [p for p in out.rglob('*') if p.is_symlink()]
+    linked = [p for p in out.rglob('*') if pathrules.is_link(p)]
     if linked:
         raise ValueError(f'the packet holds a link ({linked[0].relative_to(out).as_posix()}); rebuild the packet')
     return {str(p.relative_to(out)).replace('\\', '/'): hashlib.sha256(p.read_bytes()).hexdigest()
@@ -139,6 +139,17 @@ def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
             folder = pathrules.child(revised.parent, f'REV{earlier}')  # a linked one is an error, not skipped
             if folder is not None:
                 originals.update({section_key(p): p for p in manuscript_files(folder) if not is_letter(p)})
+    # what the packet will hold, read and diffed now (a file that is not UTF-8 fails here, before any clearing)
+    shown = comments.read_bytes()
+    planned = []
+    for new in manuscript_files(revised):
+        if is_letter(new):
+            continue
+        old = originals.get(section_key(new))
+        diff = None if old is None else '\n'.join(difflib.unified_diff(
+            old.read_text(encoding='utf-8').splitlines(), new.read_text(encoding='utf-8').splitlines(),
+            fromfile=old.name, tofile=new.name, lineterm='')) + '\n'
+        planned.append((new.name, new.read_bytes(), old and old.name, old and old.read_bytes(), section_key(new), diff))
     previous = out / 'packet.json'
     old_digests = json.loads(previous.read_text(encoding='utf-8')).get('sha256', {}) if previous.is_file() else None
     built = {k.replace('\\', '/') for k in old_digests or {}}
@@ -150,24 +161,17 @@ def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
             raise ValueError(f'{out} holds {shown}, which no packet built; move it or write the packet to a new folder')
     for folder in ('revised', 'original', 'diffs'):  # a section left out this time must not linger from last time
         shutil.rmtree(out / folder, ignore_errors=True)
-    shutil.copyfile(comments, out / 'reviewer_comments.md')
+    (out / 'reviewer_comments.md').write_bytes(shown)
     files = []
-    for new in manuscript_files(revised):
-        if is_letter(new):
-            continue
-        key = section_key(new)
-        old = originals.get(key)
+    for name, data, old_name, old_data, key, diff in planned:
         (out / 'revised').mkdir(exist_ok=True)
-        shutil.copyfile(new, out / 'revised' / new.name)
-        if old:
+        (out / 'revised' / name).write_bytes(data)
+        if old_name:
             (out / 'original').mkdir(exist_ok=True)
-            shutil.copyfile(old, out / 'original' / old.name)
-            diff = difflib.unified_diff(old.read_text(encoding='utf-8').splitlines(),
-                                        new.read_text(encoding='utf-8').splitlines(),
-                                        fromfile=old.name, tofile=new.name, lineterm='')
+            (out / 'original' / old_name).write_bytes(old_data)
             (out / 'diffs').mkdir(exist_ok=True)
-            (out / 'diffs' / f'{key}.diff').write_text('\n'.join(diff) + '\n', encoding='utf-8')
-        files.append(new.name)
+            (out / 'diffs' / f'{key}.diff').write_text(diff, encoding='utf-8')
+        files.append(name)
     blocks = [f'## {cid}\nexpectation: \nblind_verdict: \nanchor: \nfinal_verdict: \nfinal_anchor: \nbasis: \nnew_issue: none\n'
               for cid in ids]
     template = ('# Letter-blind re-review record\n\n'
@@ -228,11 +232,15 @@ def quote_problem(folder: Path, anchor: str, required: bool = False) -> str | No
 
 
 def check(verdicts: Path) -> list[str]:
+    verdicts = pathrules.absolute(verdicts)
     folder = verdicts.parent
     problems = []
     manifest_path = folder / 'packet.json'
-    if manifest_path.is_symlink() or verdicts.is_symlink():
-        return [f'{folder}: packet.json and verdicts.md must be the files themselves, not links; rebuild the packet']
+    root = pathrules.paper_root(folder)
+    if (manifest_path.is_symlink() or verdicts.is_symlink() or pathrules.is_link(folder)
+            or (root is not None and pathrules.linked(root, verdicts))):
+        return [f'{folder}: the packet folder, packet.json and verdicts.md must be the files themselves, not links '
+                '(or reached through one); rebuild the packet']
     if not manifest_path.is_file():
         return [f'{manifest_path} missing: build the packet with `manuwright blind-review packet` first']
     manifest = json.loads(manifest_path.read_text(encoding='utf-8'))
