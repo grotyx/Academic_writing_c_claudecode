@@ -88,15 +88,17 @@ def approve_in_chat(plan,kind,by,quote):
     when=datetime.now(timezone.utc)
     note=f'- [x] 사용자 승인 완료 — {by}, {when.strftime("%Y-%m-%d %H:%M UTC")}, 채팅 승인: "{quote.strip()}"'
     hidden=m.hidden_spans(text)  # never tick an example box inside a comment or code block
-    # Only the box and its label change; whatever follows on the line (an opening comment) stays.
-    lines=[x for x in re.finditer(APPROVAL_LINE,text) if not any(a<=x.start()<b for a,b in hidden)]
+    # The box, its label and an earlier approval note are replaced; a comment opened on the line stays.
+    lines=[x for x in re.finditer(APPROVAL_LINE+r'[^\n]*?(?=<!--|\n|\Z)',text)
+           if not any(a<=x.start()<b for a,b in hidden)]
     if lines:  # the first approval line carries the note; any other one is ticked too, so none stays unticked
         for x in reversed(lines[1:]):
             text=text[:x.start()]+re.sub(r'\[[ \t]*\]','[x]',x.group(0),count=1)+text[x.end():]
         text=text[:lines[0].start()]+note+text[lines[0].end():]
     else:
         text=text.rstrip('\n')+'\n\n'+note+'\n'
-    if m.find_placeholder(text) or m.validate_plan_content(text,kind) or not m.has_checked_approval(text):
+    plain=text.replace(note,'- [x] 사용자 승인 완료')  # the author's quote is theirs, not template text
+    if m.find_placeholder(plain) or m.validate_plan_content(plain,kind) or not m.has_checked_approval(plain):
         raise ValueError('the approval line could not be ticked cleanly (check comments around it); tick it by hand')
     plan.write_text(text,encoding='utf-8')
     data={'status':'approved','approved_by':by,'decision_reference':f'chat approval: "{quote.strip()}"',

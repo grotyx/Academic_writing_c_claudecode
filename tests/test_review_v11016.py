@@ -349,7 +349,7 @@ def test_quoted_two_sentence_revision_and_pure_deletion_pass(tmp_path):
     assert rc.check_revision_claims(letter, strict=True).passed
     letter = revision_paper(tmp_path, '# Discussion\nWe found an association. This proves causality. Trials are needed.\n',
                             '# Discussion\nWe found an association. Trials are needed.\n',
-                            'expected_terms: association')
+                            'type: deletion\nexpected_terms: association')
     assert rc.check_revision_claims(letter, strict=True).passed
 
 
@@ -457,3 +457,164 @@ def test_rejected_learned_rule_is_marked_once(tmp_path):
     for _ in range(2):
         style.apply_pending(pending, tmp_path / 't.md')
     assert pending.read_text(encoding='utf-8').count('not applied') == 1
+
+
+# --- third round: re-review of the follow-up (Codex Sol, AGY Neon) ---------------------------------
+
+@pytest.mark.parametrize('text,csv,ok', [
+    ('Count was 9007199254740992.', 'a\n9007199254740993.0\n', False),
+    ('Mortality was 0% in the cohort.', 'p_value\n0.023\n', False),
+    ('Value was <5.', 'v\n<1e-99999999999999999999\n', False),        # no crash
+    ('The upper bound was 5.', 'r\n<5 to 5\n', True),                   # by position
+    ('Significant (*P* < 0.05).', 'p\n0.0499999999999999999\n', True),
+    ('Significant (*P* <= 0.05).', 'p\n0.050000000000000001\n', False),
+])
+def test_third_round_numbers(tmp_path, text, csv, ok):
+    assert numbers(tmp_path, text, csv).passed is ok
+
+
+def test_run_keeps_the_manifest_plan_for_single_paper_scripts(tmp_path):
+    from manuwright import analysis_env
+    put(tmp_path / 'project.json', {'analysis_plan': 'review/analysis_plan.md'})
+    put(tmp_path / 'review/analysis_plan.md', '# Plan\n- [ ] 사용자 승인 완료\n')
+    put(tmp_path / 'data/py/analysis_plan.md', ANALYSIS_CONTENT + '\n- [x] 사용자 승인 완료\n')
+    assert analysis_env.plan_problem(tmp_path, tmp_path / 'data/py/model.py')
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symlinks need privileges on Windows')
+def test_run_judges_a_linked_script_by_where_it_sits(tmp_path):
+    from manuwright import analysis_env
+    put(tmp_path / 'project.json', {})
+    put(tmp_path / 'data/analysis_plan.md', ANALYSIS_CONTENT + '\n- [x] 사용자 승인 완료\n')
+    put(tmp_path / 'data/paper2/analysis_plan.md', '# Plan\n- [ ] 사용자 승인 완료\n')
+    put(tmp_path / 'helper.py', 'print(1)\n')
+    (tmp_path / 'data/paper2/py').mkdir(parents=True)
+    (tmp_path / 'data/paper2/py/run.py').symlink_to(tmp_path / 'helper.py')
+    assert 'paper2' in analysis_env.plan_problem(tmp_path, tmp_path / 'data/paper2/py/run.py')
+
+
+def test_placeholder_scan_reads_code_and_skips_indexing_and_footnotes():
+    assert PLAN.find_placeholder('Example literal `<!--`.\nPrimary: [정의]')
+    assert PLAN.find_placeholder("We extract `df['var']`.") is None
+    assert PLAN.find_placeholder('See footnote[^한계].\n\n[^한계]: details') is None
+    assert PLAN.find_placeholder('- **인용 형식:** bracket, et al. after [N]명')
+    assert PLAN.find_placeholder('Citation style: bracket [N], 6 authors then et al.') is None
+
+
+def test_reapproval_replaces_the_old_note_and_takes_any_quote(tmp_path):
+    from harness.__main__ import approve_in_chat
+    plan = put(tmp_path / 'drafts/draft_plan.md', DRAFT_CONTENT + '\n- [ ] 사용자 승인 완료\n')
+    approve_in_chat(plan, 'draft', 'Author', 'Approved v1')
+    approve_in_chat(plan, 'draft', 'Author', '[검토 사항] 승인합니다.')
+    text = plan.read_text(encoding='utf-8')
+    assert 'Approved v1' not in text and text.count('사용자 승인 완료') == 1
+
+
+def test_a_kept_sentence_beside_a_deletion_is_not_an_addition(tmp_path):
+    rc = checker('check_revision_claims')
+    letter = revision_paper(tmp_path, '# Methods\nWe used multiple imputation. Baseline is shown in Table 1.\n',
+                            '# Methods\nWe used multiple imputation.\n',
+                            'claim: We added the imputation method.\nexpected_terms: multiple imputation')
+    assert not rc.check_revision_claims(letter, strict=True).passed
+
+
+def test_abbreviations_do_not_split_the_changed_sentence(tmp_path):
+    rc = checker('check_revision_claims')
+    letter = revision_paper(tmp_path, '# Methods\nSmith et al. reported 10% mortality.\n',
+                            '# Methods\nSmith et al. reported 12% mortality.\n',
+                            'expected_terms: Smith et al.; 12%')
+    assert rc.check_revision_claims(letter, strict=True).passed
+
+
+def test_letter_outside_revision_uses_the_papers_own_folders(tmp_path):
+    rc = checker('check_revision_claims')
+    put(tmp_path / 'drafts/paper2/revision/REV1/04_methods_REV1.md', '# Methods\nThe model was specified in advance.\n')
+    put(tmp_path / 'drafts/paper2/revision/REV2/04_methods_REV2.md',
+        '# Methods\nThe model was specified in advance. We added a sensitivity analysis.\n')
+    letter = put(tmp_path / 'review/response.md', '[CHANGE]\ncomment_id: 1.1\n'
+                 'section: drafts/paper2/revision/REV2/04_methods_REV2.md\nexpected_terms: sensitivity analysis\n[/CHANGE]\n')
+    assert rc.check_revision_claims(letter, draft_root=tmp_path / 'drafts', strict=True).passed
+    put(tmp_path / 'drafts/04_methods.md', '# Methods\nOld.\n')
+    put(tmp_path / 'drafts/revision/rev1/04_methods_REV1.md', '# Methods\nChanged in REV1.\n')
+    put(tmp_path / 'drafts/04_methods_REV2.md', '# Methods\nChanged in REV1.\n')
+    letter.write_text('[CHANGE]\ncomment_id: 1.1\nsection: drafts/04_methods_REV2.md\nexpected_terms: REV1\n[/CHANGE]\n',
+                      encoding='utf-8')
+    assert not rc.check_revision_claims(letter, draft_root=tmp_path / 'drafts', strict=True).passed
+
+
+def test_snapshot_covers_the_table_a_letter_compares_with(project):  # noqa: F811
+    from harness.project import snapshot
+    root = project.parent
+    put(root / 'drafts/revision/REV1/table_1_REV1.md', '| A |\n|---|\n| 1 |\n')
+    put(root / 'drafts/revision/REV2/table_1_REV2.md', '| A |\n|---|\n| 2 |\n')
+    put(root / 'review/comments.md', 'Reviewer #1:\nComment 1) Fix.\n')
+    put(root / 'review/response.md', '[CHANGE]\ncomment_id: 1.1\nsection: drafts/revision/REV2/table_1_REV2.md\n'
+        'expected_terms: 2\n[/CHANGE]\n')
+    config = dict(json.loads(project.read_text(encoding='utf-8')), tables=['drafts/revision/REV2/table_1_REV2.md'],
+                  response='review/response.md', comments='review/comments.md')
+    assert 'drafts/revision/REV1/table_1_REV1.md' in snapshot(project, config)
+
+
+def test_gate_refuses_a_response_hash_without_its_letter(tmp_path):
+    gate = checker('check_gate')
+    sec = put(tmp_path / 'sec.md', '# R\n')
+    ledger = put(tmp_path / 'g.GATE.md', f'artifact: sec.md\nstatus: PASS\nprovenance:\n  artifact: {digest(sec)}\n'
+                 f'  response: {"0" * 64}\n')
+    assert not gate.check_gate(ledger, max_round=2, base_dir=tmp_path).passed
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symlinks need privileges on Windows')
+def test_links_are_not_followed_for_backups_notes_and_packet_files(tmp_path, monkeypatch):
+    sync = checker('library_sync')
+    term = put(tmp_path / 'paper/Style/terminology.md', '| Preferred Term | Forbidden Terms | Context |\n|---|---|---|\n')
+    (tmp_path / 'paper/Style/terminology.md.bak').symlink_to(tmp_path / 'outside.txt')
+    sync.keep_backup(term)
+    assert not (tmp_path / 'outside.txt').exists()
+    home = tmp_path / 'home'
+    (home / 'library').mkdir(parents=True)
+    (home / 'library/notes.md').symlink_to(tmp_path / 'outside_notes.md')
+    monkeypatch.setenv('MANUWRIGHT_HOME', str(home))
+    sync.add_note('keep this', 'general')
+    assert not (tmp_path / 'outside_notes.md').exists()
+    blind = checker('blind_review')
+    comments = put(tmp_path / 'c.md', 'Reviewer #1:\nComment 1) Fix.\n')
+    put(tmp_path / 'rev/Manuscript_REV1.md', '# M\nText.\n')
+    (tmp_path / 'pkt').mkdir()
+    (tmp_path / 'pkt/verdicts.md').symlink_to(tmp_path / 'victim.md')
+    with pytest.raises(ValueError, match='link'):
+        blind.packet(comments, tmp_path / 'rev', tmp_path / 'rev', tmp_path / 'pkt')
+    assert not (tmp_path / 'victim.md').exists()
+    assert [p.name for p in blind.manuscript_files(tmp_path / 'rev')] == ['Manuscript_REV1.md']
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symlinks need privileges on Windows')
+def test_new_paper_copy_skips_a_linked_profile_folder(tmp_path, monkeypatch):
+    from manuwright import library
+    home = tmp_path / 'home'
+    put(tmp_path / 'secret/authors.md', 'PRIVATE\n')
+    (home / 'library').mkdir(parents=True)
+    (home / 'library/profile').symlink_to(tmp_path / 'secret')
+    monkeypatch.setenv('MANUWRIGHT_HOME', str(home))
+    paper = tmp_path / 'paper'
+    paper.mkdir()
+    library.copy_into_paper(paper)
+    assert not (paper / 'profile/authors.md').exists()
+
+
+def test_obsidian_inline_and_scalar_authors_and_empty_literal():
+    from manuwright import obsidian
+    assert obsidian.simple_yaml('author: ["Smith, John"]\ntitle: T')['author'] == ['Smith, John']
+    assert obsidian.author_list({'author': 'Smith, John'}) == [{'family': 'Smith', 'given': 'John'}]
+
+
+def test_bookshelf_chapter_without_authors_has_no_editor_authors():
+    import xml.etree.ElementTree as ET
+    sys.path.insert(0, str(ROOT / 'scripts'))
+    try:
+        import search_pubmed as sp
+    finally:
+        sys.path.pop(0)
+    x = ET.fromstring('<PubmedBookArticle><BookDocument><PMID>1</PMID><Book><BookTitle>B</BookTitle>'
+                      '<AuthorList Type="editors"><Author><LastName>Editor</LastName><Initials>E</Initials></Author>'
+                      '</AuthorList></Book><ArticleTitle>Chapter</ArticleTitle></BookDocument></PubmedBookArticle>')
+    assert sp._parse_article(x)['authors'] == []

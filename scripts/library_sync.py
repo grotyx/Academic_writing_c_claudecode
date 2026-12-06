@@ -67,7 +67,8 @@ def paper_root(folder: Path | None) -> Path | None:
 def is_template(root: Path) -> bool:
     """The engine's own checkout: its Style/ is the public template, never synced."""
     try:
-        return '@WORKFLOW.md' in (root / 'CLAUDE.md').read_text(encoding='utf-8', errors='replace') or \
+        return (not (root / 'CLAUDE.md').is_symlink()
+                and '@WORKFLOW.md' in (root / 'CLAUDE.md').read_text(encoding='utf-8', errors='replace')) or \
             (root / 'scripts' / 'hooks').is_dir()
     except OSError:
         return (root / 'scripts' / 'hooks').is_dir()
@@ -91,7 +92,7 @@ LIB_LINK = 'the library terminology file is a link; it is neither read nor writt
 def keep_backup(path: Path) -> None:
     """Copy to name.bak; an earlier, different .bak is kept under a dated name (never overwritten)."""
     backup = path.with_name(path.name + '.bak')
-    if backup.exists() and backup.read_bytes() != path.read_bytes():
+    if backup.is_symlink() or backup.exists() and backup.read_bytes() != path.read_bytes():  # never through a link
         stamp, n = datetime.now().strftime('%Y%m%d-%H%M%S'), 0
         while True:  # never overwrite: a second backup in the same second gets -1, -2, ...
             backup = path.with_name(f"{path.name}.{stamp}{'-' + str(n) if n else ''}.bak")
@@ -101,7 +102,10 @@ def keep_backup(path: Path) -> None:
                 return
             except FileExistsError:
                 n += 1
-    shutil.copyfile(path, backup)
+    if backup.exists():
+        backup.unlink()  # the same bytes: rewrite it, created anew
+    with open(backup, 'xb') as out:
+        out.write(path.read_bytes())
 
 
 # --- wording rules -------------------------------------------------------------------
@@ -219,6 +223,8 @@ def notes_path() -> Path:
 def add_note(text: str, topic: str) -> str:
     text = ' '.join(text.split())
     path = notes_path()
+    if not contained(path, library()):
+        return 'the library notes file is a link; nothing was kept'
     current = path.read_text(encoding='utf-8') if path.is_file() else '# Notes kept across papers\n'
     if re.search(r'^- \S+ ' + re.escape(text) + r'$', current, re.M):
         return f'already kept: {text}'
@@ -241,7 +247,7 @@ def add_note(text: str, topic: str) -> str:
 def notes_block(limit: int = 40) -> str:
     """The notes for the session card (newest kept when there are many)."""
     path = notes_path()
-    if not path.is_file():
+    if not path.is_file() or not contained(path, library()):
         return ''
     lines = [l for l in path.read_text(encoding='utf-8').splitlines() if l.startswith(('## ', '- '))]
     bullets = [l for l in lines if l.startswith('- ')]

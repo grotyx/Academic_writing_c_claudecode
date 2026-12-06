@@ -30,6 +30,7 @@ from __future__ import annotations
 
 import argparse
 import difflib
+import fnmatch
 import hashlib
 import json
 import re
@@ -81,9 +82,13 @@ SECTION_GLOBS = ('[0-9]*_*.md', 'table_*.md', 'supp*.md', 'title*.md', 'abstract
 
 
 def manuscript_files(folder: Path) -> list[Path]:
-    """Regular files of the folder; a link is never followed (it could copy a file from outside the paper)."""
-    return sorted({p for pattern in SECTION_GLOBS for p in folder.glob(pattern)
-                   if p.is_file() and not p.is_symlink() and p.resolve().parent == folder.resolve()})
+    """Regular files of the folder named like a section, in any case (Manuscript_REV1.md); a link is never
+    followed (it could copy a file from outside the paper)."""
+    if not folder.is_dir():
+        return []
+    return sorted(p for p in folder.iterdir()
+                  if any(fnmatch.fnmatch(p.name.lower(), pattern) for pattern in SECTION_GLOBS)
+                  and p.is_file() and not p.is_symlink())
 
 
 def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
@@ -102,6 +107,9 @@ def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
         raise ValueError(f'no revised sections found in {revised} (expected files such as 05_results_REV1.md, '
                          'results_REV1.md, table_2_REV1.md); nothing to review')
     out.mkdir(parents=True, exist_ok=True)
+    for name in ('verdicts.md', 'packet.json', 'reviewer_comments.md', 'revised', 'original', 'diffs'):
+        if (out / name).is_symlink():  # writing it would write wherever the link points
+            raise ValueError(f'{out / name} is a link; remove it and build the packet again')
     previous = out / 'packet.json'
     old_digests = json.loads(previous.read_text(encoding='utf-8')).get('sha256', {}) if previous.is_file() else None
     for folder in ('revised', 'original', 'diffs'):  # a section left out this time must not linger from last time
@@ -112,7 +120,9 @@ def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
     number = re.fullmatch(r'REV(\d+)', revised.name, flags=re.IGNORECASE)
     if number and revised.parent.name.lower() == 'revision':
         for earlier in range(1, int(number.group(1))):
-            originals.update({section_key(p): p for p in manuscript_files(revised.parent / f'REV{earlier}')})
+            folder = next((f for f in revised.parent.iterdir() if f.name.upper() == f'REV{earlier}'),
+                          revised.parent / f'REV{earlier}')
+            originals.update({section_key(p): p for p in manuscript_files(folder)})
     files = []
     for new in manuscript_files(revised):
         if is_letter(new):

@@ -275,7 +275,9 @@ def copy_into_paper(paper):
             if current.is_symlink():
                 return False
         return True
-    if profile_path().is_file() and not profile_path().is_symlink() and not (paper / 'profile' / 'authors.md').exists() \
+    def linked(source):  # a link anywhere from the library folder down to the source file
+        return any(q.is_symlink() for q in [source, *source.parents] if q.is_relative_to(root()))
+    if profile_path().is_file() and not linked(profile_path()) and not (paper / 'profile' / 'authors.md').exists() \
             and safe(paper / 'profile' / 'authors.md'):
         (paper / 'profile').mkdir(exist_ok=True)
         shutil.copyfile(profile_path(), paper / 'profile' / 'authors.md')
@@ -286,7 +288,7 @@ def copy_into_paper(paper):
             if relative.parts[0] in ('PDF', 'profile'):
                 continue  # sources and the learned profile (it quotes them) stay in the library
             target = paper / 'Style' / relative
-            if not target.exists() and not path.is_symlink() and safe(target):
+            if not target.exists() and not linked(path) and safe(target):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(path, target)
                 copied.append(f'Style/{relative}')

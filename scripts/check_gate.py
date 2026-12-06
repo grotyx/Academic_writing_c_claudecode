@@ -444,9 +444,12 @@ def check_gate(
             failures.append(GateIssue(gate_path, "artifact", "provenance records an artifact hash but no artifact:",
                                       "Record artifact: <path> for the file the PASS was earned on."))
     # the same for a recorded response hash: an edited letter must not keep its PASS
-    if ("response" in entry.provenance and entry.fields.get("response")
-            and not any(normalize_key(label) == "response" for label, _ in verify_hashes)):
-        verify_hashes.append(("response", Path(entry.fields["response"])))
+    if "response" in entry.provenance and not any(normalize_key(label) == "response" for label, _ in verify_hashes):
+        if entry.fields.get("response"):
+            verify_hashes.append(("response", Path(entry.fields["response"])))
+        else:
+            failures.append(GateIssue(gate_path, "response", "provenance records a response hash but no response:",
+                                      "Record response: <path> for the letter the PASS was earned on."))
     for label, file_path in verify_hashes:
         prov_key = normalize_key(label)
         recorded = entry.provenance.get(prov_key)

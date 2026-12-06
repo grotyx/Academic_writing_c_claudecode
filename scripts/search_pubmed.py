@@ -125,8 +125,11 @@ def _parse_article(elem):
     parts = []  # [last, initials, fore name] per author, for journal-specific name formats
     book = elem.find(".//BookDocument")
     # a Bookshelf chapter lists editors too: only its authors are the citation's authors
-    author_elems = (elem.findall(".//AuthorList[@Type='authors']/Author") if book is not None else []) \
-        or elem.findall(".//Author")
+    if book is not None:  # the chapter's own authors; the book's editors are never its authors
+        author_elems = [au for al in book.findall("AuthorList") if al.get("Type", "authors") == "authors"
+                        for au in al.findall("Author")] or book.findall("Book/AuthorList[@Type='authors']/Author")
+    else:
+        author_elems = elem.findall(".//Author")
     for au in author_elems:
         ln = au.findtext("LastName", "")
         ini = au.findtext("Initials", "")

@@ -63,6 +63,7 @@ class ResultNumber(NamedTuple):
     row: int
     column: str
     text: str = ""  # the number as written in the cell (kept exact: a float loses digits past 2**53)
+    offset: int = -1  # where it starts in the cell; only the first number after "<" is censored
 
 
 class NumberToken(NamedTuple):
@@ -165,6 +166,7 @@ def load_result_numbers(results_dir: Path) -> list[ResultNumber]:
                                 row=row_index,
                                 column=column or "<unnamed>",
                                 text=found.group("num").replace(",", ""),
+                                offset=found.start("num"),
                             )
                         )
     return numbers
@@ -404,7 +406,7 @@ def result_is_p_value(result_number: ResultNumber) -> bool:
 def result_bound_comparator(result_number: ResultNumber) -> str:
     match = RESULT_BOUND_RE.match(result_number.raw)
     first = NUMBER_RE.match(result_number.raw, match.end()) if match else None
-    if not match or (result_number.text and not (first and first.group("num").replace(",", "") == result_number.text)):
+    if not match or not first or (result_number.offset >= 0 and first.start("num") != result_number.offset):
         return ""  # only the number right after the sign is censored ("<5 to 12": 12 is a plain value)
     return match.group("comp")
 
@@ -418,15 +420,26 @@ def rounded_candidates(value: float, decimals: int, text: str = "") -> tuple[Dec
         quantum = Decimal(1).scaleb(-decimals)
         printed = tuple(exact.quantize(quantum, rounding=mode) for mode in (ROUND_HALF_UP, ROUND_HALF_EVEN))
     binary = round(value, decimals)  # what round() on the stored float gives (2.675 -> 2.67): software prints this too
-    rounds = -exact.as_tuple().exponent > decimals  # only when the text really drops digits
+    # only when the text really drops digits and the float holds the written value (no loss past 2**53)
+    rounds = -exact.as_tuple().exponent > decimals and len(exact.normalize().as_tuple().digits) <= 15
     return printed + ((Decimal(repr(binary)),) if rounds and math.isfinite(binary) else ())
 
 
 def matches_number(token: NumberToken, result_number: ResultNumber) -> bool:
+    try:
+        return _matches_number(token, result_number)
+    except (InvalidOperation, ValueError, OverflowError):
+        return False
+
+
+def _matches_number(token: NumberToken, result_number: ResultNumber) -> bool:
     if not math.isfinite(result_number.value) or not math.isfinite(token.value):
         return False
+    # both sides as written: exact decimals, never the binary floats
+    written_value = Decimal(token.number.replace(",", ""))
+    cell_value = Decimal(result_number.text or repr(result_number.value))
     if token.is_p_value:
-        if not 0 < token.value <= 1 or not result_is_p_value(result_number):
+        if not 0 < written_value <= 1 or not result_is_p_value(result_number):
             return False
         bound = result_bound_comparator(result_number)
         comp = token.comparator or "="
@@ -434,38 +447,31 @@ def matches_number(token: NumberToken, result_number: ResultNumber) -> bool:
             if comp == "=" or bound[0] != comp[0]:
                 return False
             if bound[0] == "<":
-                return (result_number.value < token.value or
-                        (result_number.value == token.value and
-                         (bound == "<" or comp == "<=")))
-            return (result_number.value > token.value or
-                    (result_number.value == token.value and
-                     (bound == ">" or comp == ">=")))
-        if not 0 <= result_number.value <= 1:
+                return (cell_value < written_value or
+                        (cell_value == written_value and (bound == "<" or comp == "<=")))
+            return (cell_value > written_value or
+                    (cell_value == written_value and (bound == ">" or comp == ">=")))
+        if not 0 <= cell_value <= 1:
             return False
         if comp == "<":
-            return result_number.value < token.value
+            return cell_value < written_value
         if comp == "<=":
-            return result_number.value <= token.value
+            return cell_value <= written_value
         if comp == ">":
-            return result_number.value > token.value
+            return cell_value > written_value
         if comp == ">=":
-            return result_number.value >= token.value
+            return cell_value >= written_value
 
     bound = result_bound_comparator(result_number)
     if bound:  # a censored cell ("<0.1", "<5") supports only the same bound in the text, never an exact value
         written = re.search(r"(<=|>=|<|>)\s*$", token.before)
-        return (bool(written) and written.group(1) == bound
-                and Decimal(token.number.replace(",", "")) == Decimal(result_number.text or repr(result_number.value)))
-    try:
-        printed = Decimal(token.number.replace(",", ""))
-        if printed == Decimal(result_number.text or repr(result_number.value)):
-            return True
-        if token.decimals == 0 and not token.percent and abs(result_number.value) < 1:
-            return False  # a count ("0 deaths", "1 reoperation") is not a rounded 0.023 or 0.72
-        return any(printed == rounded
-                   for rounded in rounded_candidates(result_number.value, token.decimals, result_number.text))
-    except (InvalidOperation, ValueError, OverflowError):
-        return False
+        return bool(written) and written.group(1) == bound and written_value == cell_value
+    if written_value == cell_value:
+        return True
+    if token.decimals == 0 and abs(cell_value) < 1 and (not token.percent or written_value == 0):
+        return False  # a count ("0 deaths", "1 reoperation") or a bare 0% is not a rounded 0.023 or 0.72
+    return any(written_value == rounded
+               for rounded in rounded_candidates(result_number.value, token.decimals, result_number.text))
 
 
 def closest_result_number(token: NumberToken, result_numbers: list[ResultNumber]) -> str:

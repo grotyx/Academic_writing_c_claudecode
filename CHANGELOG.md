@@ -1,5 +1,16 @@
 # Changelog
 
+### v1.10.17 (261206)
+
+Fixes from a re-review of the v1.10.16 follow-up (Codex Sol 6.2, Gemini 4 Neon).
+
+- `manuwright run`: a single-paper script always uses the manifest's plan (`data/py/analysis_plan.md` no longer replaces it); a linked script is judged by where it sits and refused if it leads outside the paper.
+- Numbers: p values and censored bounds compare written decimals; no float rounding past 15 digits; `0%` never matches a nonzero result; `<5 to 5` censors only the first 5; malformed cells do not crash verify.
+- Plans: inline code is read in one scan (a literal `` `<!--` `` hides nothing); `df['var']` and footnotes are not placeholders; "after [N]명" is; re-approval replaces the old note and accepts any quote.
+- Revision claims: sentences beside a deletion count only for a deletion claim (`type: deletion`); "et al." and similar abbreviations do not split a sentence; a letter outside `revision/REVn/` uses the revised file's revision and paper folder; earlier revision folders are found in any case; the snapshot hashes the files each claim is compared with.
+- Gate: a response hash without `response:` fails. No writes through links for backups, library notes, the library profile folder and blind-review output; blind review finds section files in any case. Obsidian inline and single-string authors; Bookshelf chapters never list editors as authors.
+- Release workflow: a failed lookup of main stops the job instead of skipping the release; a moved tag is refreshed.
+
 ### v1.10.16 (261206)
 
 Fixes from independent reviews of v1.10.15 (Codex Astra 6.2, Gemini 4 Carbon).

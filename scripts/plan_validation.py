@@ -46,10 +46,11 @@ PLACEHOLDER = re.compile(r'\[(?:TODO|TBD|작성|입력|정의|specify|None /)[^\
 # `manuwright approve` and harness verify. A citation tag ([EVID:vargas_2020]), a tick box and a markdown
 # link are content, never a placeholder ("var" in "vargas" used to block a finished plan).
 TEMPLATE_PLACEHOLDER = re.compile(
-    r"\[(?!\s*EVID\s*:)(?![ \txX]*\])(?=[^\]\n]*(?:작성|기술|입력|기준|변수|검정법|선택 근거|목적|내용|키워드|필요|설명|"
+    r"(?<![\w\])])\[(?!\s*EVID\s*:)(?!\^)(?![ \txX]*\])(?=[^\]\n]*(?:작성|기술|입력|기준|변수|검정법|선택 근거|목적|내용|키워드|필요|설명|"
     r"요약|소개|비교|사항|연결|해석|가설|톤|정의|측정|문제점|한계|영향|filename|n rows|n columns|\bvar\b|fig_|Bar/Box|Additional Analysis|"
     r"Author Year|TODO|TBD|specify|None /|bracket / superscript))[^\]\n]*\](?![(\[:])", re.I)
-SAMPLE_SIZE_PLACEHOLDER = re.compile(r"(?im)^\s*(?:\*\*Expected Sample Size:\*\*\s*)?\[N\]\s*$")
+# "Expected Sample Size: [N]" and "et al. after [N]명"; "bracket [N]" names a citation style and is content
+SAMPLE_SIZE_PLACEHOLDER = re.compile(r"(?im)^\s*(?:\*\*Expected Sample Size:\*\*\s*)?\[N\]\s*$|\[N\]\s*명")
 PERCENT_PLACEHOLDER = re.compile(r"\[%\]")
 
 
@@ -62,7 +63,9 @@ def visible(text: str) -> str:
 def find_placeholder(text: str):
     """The first unfilled template placeholder in the plan (a re.Match on the masked text), or None. Comments
     and fences are masked; inline code is read, since the analysis template writes its prompts as `[var]`."""
-    text = BLOCK_HIDDEN_RE.sub(lambda m: re.sub(r'[^\n]', '~', m.group(0)), text)
+    # one scan: inline code is read (its "<!--" is literal), comments and fences are masked
+    text = SCAN_RE.sub(lambda m: m.group(0) if m.group(0).startswith('`') and not m.group(0).startswith(('```',))
+                       else re.sub(r'[^\n]', '~', m.group(0)), text)
     text = re.sub(r'(?m)^[ \t]*[-*][ \t]*\[[ \t]*\][^\n]*', lambda m: '~' * len(m.group(0)), text)
     return next((m for r in (TEMPLATE_PLACEHOLDER, SAMPLE_SIZE_PLACEHOLDER, PERCENT_PLACEHOLDER)
                  for m in [r.search(text)] if m), None)
@@ -117,6 +120,7 @@ APPROVED_LINE_RE = re.compile(r'^[ \t]*-[ \t]*\[[ \t]*[xX][ \t]*\][ \t]*(?:\*\*)
 UNTICKED_LINE_RE = re.compile(r'^[ \t]*-[ \t]*\[[ \t]*\][ \t]*(?:\*\*)?사용자 승인 완료', re.M)
 # Text that is not the plan itself: HTML comments (also one never closed), ``` and ~~~ fences, inline code.
 HIDDEN_RE = re.compile(r'<!--.*?(?:-->|\Z)|```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)|`[^`\n]+`', re.S)
+SCAN_RE = re.compile(r'```.*?(?:```|\Z)|`[^`\n]+`|<!--.*?(?:-->|\Z)|~~~.*?(?:~~~|\Z)', re.S)
 BLOCK_HIDDEN_RE = re.compile(r'<!--.*?(?:-->|\Z)|```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)', re.S)
 
 

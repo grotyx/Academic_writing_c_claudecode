@@ -162,20 +162,26 @@ def snapshot(path, config):
         bindings = json.loads(inside(root, config['result_bindings']).read_text(encoding='utf-8'))
         files.update(inside(root, item['source']['file']) for item in bindings['results'])
     if config.get('response'):
-        # the earlier versions check_revision_claims compares against, found the same way it finds them
+        # the earlier versions check_revision_claims compares against, found by the same functions it uses
         response = inside(root, config['response'])
         rc = checker('check_revision_claims')
         draft_root = rc.infer_draft_root(response, default=root / 'drafts')
-        revision = rc.infer_revision_id(response)
-        if not revision:
-            numbers = [int(m.group(1)) for a in config.get("artifacts", [])
-                       for m in [re.search(r'/revision/REV(\d+)/', inside(root, a).as_posix(), re.I)] if m]
-            revision = f'REV{max(numbers)}' if numbers else ''
-        if revision:
-            found = list(draft_root.glob('*.md'))
-            for prior in range(1, int(revision[3:])):
-                found += (draft_root / 'revision' / f'REV{prior}').glob('*.md')
-            files.update(f for f in found if f.is_file() and f.resolve().is_relative_to(root.resolve()))
+        found = list(draft_root.glob('*.md'))
+        own = rc.infer_revision_id(response)
+        for prior in range(1, int(own[3:]) if own else 1):
+            found += rc.revision_folder(draft_root, prior).glob('*.md')
+        if response.is_file():
+            for claim in rc.parse_change_blocks(response.read_text(encoding='utf-8')):
+                revised = rc.resolve_revised_section_path(claim, response, draft_root)
+                original = rc.resolve_original_section_path(claim, response, draft_root, revised)
+                found += [f for f in (revised, original) if f is not None]
+                # a later earlier-version file would change what is compared: its folders are watched too
+                revision = rc.infer_revision_id(response) or (rc.infer_revision_id(revised) if revised else '')
+                base = rc.infer_draft_root(revised, default=draft_root) if revised else draft_root
+                found += list(base.glob('*.md'))
+                for prior in range(1, int(revision[3:]) if revision else 1):
+                    found += rc.revision_folder(base, prior).rglob('*.md')
+        files.update(f for f in found if f.is_file() and f.resolve().is_relative_to(root.resolve()))
     # Content and membership both matter; adding/deleting a dependency invalidates review.
     result = {str(file.relative_to(root)): digest(file) for file in sorted(files)}
     # A review is also bound to the checker implementation and terminology rules.
@@ -284,7 +290,7 @@ def revision_scope(root, config, artifacts):
         number = int(revision[3:])
         for artifact in artifacts:
             stem = re.sub(r'_REV\d+$', '', artifact.stem, flags=re.I)
-            versions = [draft_root / 'revision' / f'REV{n}' / name
+            versions = [module.revision_folder(draft_root, n) / name
                         for n in range(number, 0, -1)
                         for name in (f'{stem}_REV{n}.md', f'{stem}.md')]
             latest = next((p.resolve() for p in versions if p.is_file()), None)

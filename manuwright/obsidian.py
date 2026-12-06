@@ -369,7 +369,12 @@ def simple_yaml(block):
         if re.match(r'^[A-Za-z][\w-]*:', line):
             key, _, value = line.partition(':')
             current = key.strip()
-            value = value.strip().strip('"').strip("'")
+            value = value.strip()
+            if current == 'author' and value:  # author: ["Smith, John"] or author: "Smith, John"
+                found = re.findall(r'"([^"]*)"|\'([^\']*)\'', value) if value.startswith('[') else []
+                authors += [a or b for a, b in found] or [value.strip('[]').strip().strip('"').strip("'")]
+                continue
+            value = value.strip('"').strip("'")
             if value:
                 data[current] = value
         elif current == 'author':
@@ -394,7 +399,8 @@ def simple_yaml(block):
 def author_list(fm):
     """CSL authors as dicts; a plain string ("Smith, John" or "John Smith") becomes family/given."""
     out = []
-    for a in fm.get('author') or [] if isinstance(fm.get('author'), list) else []:
+    raw = fm.get('author')
+    for a in raw if isinstance(raw, list) else [raw] if isinstance(raw, str) else []:
         if isinstance(a, dict):
             out.append(a)
         elif isinstance(a, str) and a.strip():
@@ -448,8 +454,9 @@ def evidence_entry(citekey, note):
     citation, year = csl_citation(fm)
     authors = author_list(fm)  # author: ["Smith, John"] (a plain string list) is valid frontmatter too
     first = authors[0] if authors else {}
-    if 'literal' in first and 'family' not in first:
-        first = {'family': first['literal'].split()[-1]}
+    if 'family' not in first:
+        words = str(first.get('literal') or '').split()
+        first = {'family': words[-1]} if words else {}
     background, methods, results, conclusions = summary_sections(body)
     design = fm.get('design') or 'not recorded in the Obsidian note'
     return f"""### {first.get('family', citekey)} et al., {year}

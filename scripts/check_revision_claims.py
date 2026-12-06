@@ -28,23 +28,47 @@ def shown(text: str) -> str:
     return HIDDEN_RE.sub("", text)
 
 
+# no sentence ends after "et al.", "vs.", "Fig.", "e.g.", "i.e.", "Dr.", "No.", "approx."
+SENTENCE_END = (r"(?<=[.!?])(?<!\bal\.)(?<!\bvs\.)(?<!\bFig\.)(?<!\bfig\.)(?<!e\.g\.)(?<!i\.e\.)(?<!\bDr\.)"
+                r"(?<!\bNo\.)(?<!\bno\.)(?<!approx\.)\s+")
+
+
 def sentences(text: str) -> list[str]:
-    return [s for s in (normalize_for_compare(part) for part in re.split(r"(?<=[.!?])\s+|\n\s*\n|\n(?=\s*[#|>-])", text))
+    return [s for s in (normalize_for_compare(part) for part in re.split(SENTENCE_END + r"|\n\s*\n|\n(?=\s*[#|>-])", text))
             if s]
 
 
-def changed_sentences(original: str, revised: str) -> list[str]:
+def revision_folder(draft_root: Path, number: int) -> Path:
+    """drafts/revision/REV<n>, found in any case (revision/rev1 on a case-sensitive file system)."""
+    base = draft_root / "revision"
+    if base.is_dir():
+        for folder in base.iterdir():
+            if folder.is_dir() and folder.name.upper() == f"REV{number}":
+                return folder
+    return base / f"REV{number}"
+
+
+def changed_sentences(original: str, revised: str, deletion: bool = False) -> list[str]:
     """Sentences of the revision in an added or replaced run, by position (a sentence copied from elsewhere in
-    the section still counts where it is new). Where text was only deleted, the sentences on either side of
-    the cut are the changed place, so a pure deletion can be pointed at."""
+    the section still counts where it is new). For a claim that text was deleted, the sentences on either side
+    of the cut mark the place; they never count as added text for any other claim."""
     a, b = sentences(original), sentences(revised)
     region: list[str] = []
     for tag, _i1, _i2, j1, j2 in difflib.SequenceMatcher(None, a, b, autojunk=False).get_opcodes():
         if tag in ("replace", "insert"):
             region += b[j1:j2]
-        elif tag == "delete":
+        elif tag == "delete" and deletion:
             region += b[max(0, j1 - 1):j1 + 1]
     return region
+
+
+DELETION_RE = re.compile(r"\b(?:delet|remov|omit|drop|shorten|trim)\w*|삭제|제거|뺐|줄였", re.I)
+
+
+def is_deletion(claim: "ChangeClaim") -> bool:
+    """type: deletion, or a claim that says text was deleted or removed."""
+    return (claim.fields.get("type", "").strip().lower() in ("deletion", "delete", "deleted")
+            or bool(DELETION_RE.search(claim.claim)))
 
 
 class ChangeClaim(NamedTuple):
@@ -258,9 +282,12 @@ def resolve_original_section_path(claim: ChangeClaim, response_path: Path, draft
     if not section:
         return None
 
-    # a letter outside revision/REVn/ (review/response.md): the revision is the one of the revised file
-    revision_id = infer_revision_id(response_path) or (
-        infer_revision_id(revised_path) if revised_path is not None and REV_RE.fullmatch(revised_path.parent.name) else "")
+    # a letter outside revision/REVn/ (review/response.md): the revision, and the paper's drafts folder, are
+    # those of the revised file (drafts/paper2/revision/REV2/04_methods_REV2.md, or drafts/04_methods_REV2.md)
+    revision_id = infer_revision_id(response_path)
+    if not revision_id and revised_path is not None:
+        revision_id = infer_revision_id(revised_path)
+        draft_root = infer_draft_root(revised_path, default=draft_root)
     base_stem = normalize_section_stem(section, revision_id)
     # Reconstruct the preceding submission overlay: newest earlier revision
     # containing this section, then the initial draft. Never compare REV2 to
@@ -269,7 +296,7 @@ def resolve_original_section_path(claim: ChangeClaim, response_path: Path, draft
     if revision_id:
         number = int(revision_id[3:])
         for previous in range(number - 1, 0, -1):
-            folder = draft_root / "revision" / f"REV{previous}"
+            folder = revision_folder(draft_root, previous)
             for name in (f"{base_stem}_REV{previous}.md", f"{base_stem}.md"):
                 candidate = folder / name
                 if candidate.is_file() and candidate.resolve().is_relative_to(paper):  # never outside the paper
@@ -397,7 +424,7 @@ def check_claim(
         else:
             # The claimed change must be in what changed: a sentence that was already there does not prove a
             # revision just because another sentence of the section changed.
-            changed = " ".join(changed_sentences(original_text, revised_text))
+            changed = " ".join(changed_sentences(original_text, revised_text, is_deletion(claim)))
             # a quoted quote ("We added X. Results held.") loses its outer quotes before it is split
             quote = sentences(normalize_for_compare(claim.revised_text)) if claim.revised_text else []
             if quote and not any(x in changed or (changed and changed in x) for x in quote):

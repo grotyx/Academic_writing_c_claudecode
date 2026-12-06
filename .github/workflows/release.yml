@@ -46,7 +46,7 @@ jobs:
           tag="v$version"
           if git ls-remote --exit-code --tags origin "refs/tags/$tag" >/dev/null; then
             # A rerun after a failed release step: finish that release, but only for the same commit.
-            git fetch -q origin "refs/tags/$tag:refs/tags/$tag"  # pushed after checkout too
+            git fetch -q origin "+refs/tags/$tag:refs/tags/$tag"  # pushed after checkout too
             if [ "$(git rev-list -n 1 "$tag")" != "$SHA" ]; then
               echo "$tag already exists on another commit; nothing to do."
               exit 0
@@ -65,8 +65,10 @@ jobs:
           fi
           # Only tag the commit main points at: a later push (a fix with the same version, or a newer version)
           # has its own tests run, and that run tags it. Tagging this older commit would release without the fix.
-          main_sha() { git ls-remote origin refs/heads/main | cut -f1; }
-          if [ "$(main_sha)" != "$SHA" ]; then
+          # a failed lookup stops the job (rerun it); only a real move of main skips the tag
+          main_sha() { ref=$(git ls-remote --exit-code origin refs/heads/main) || { echo "cannot read main" >&2; exit 1; }; echo "${ref%%[[:space:]]*}"; }
+          head_sha=$(main_sha)
+          if [ "$head_sha" != "$SHA" ]; then
             echo "main has moved on; its own run tags it. Skipping $tag."
             exit 0
           fi
@@ -76,7 +78,8 @@ jobs:
           git tag -a "$tag" -m "$tag" "$SHA"
           # checked again just before the push; a push landing in the remaining seconds is reported by the next
           # run ("already exists on another commit") and needs a version bump (best effort, not atomic)
-          [ "$(main_sha)" = "$SHA" ] || { echo "main moved while tagging; skipping $tag."; exit 0; }
+          head_sha=$(main_sha)
+          [ "$head_sha" = "$SHA" ] || { echo "main moved while tagging; skipping $tag."; exit 0; }
           git push origin "$tag"
           gh release create "$tag" --title "$tag" --notes-file notes.md --verify-tag
           echo "created=true" >> "$GITHUB_OUTPUT"
