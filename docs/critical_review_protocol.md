@@ -1,4 +1,4 @@
-# Critical-Review Protocol (외부 멀티모델 적대적 검토) (v1.2.1)
+# Critical-Review Protocol (외부 멀티모델 적대적 검토) (v1.2.2)
 
 > 완성된 원고/response를 여러 리뷰어가 적대적으로 공격해 허점을 발굴하는 절차의 단일 기준. `/critical-review` command와 `qc_guide.md`는 이 문서를 참조한다. QC Round 6 Critical Review의 외부 멀티모델 강화판.
 > 공개 운영 기준은 이 문서가 원본입니다. 내부 설계 노트 경로는 런타임 의존성으로 두지 않습니다.
@@ -34,7 +34,7 @@
 - `response.txt` — reviewer rebuttal 검토 (만족 여부·재반박 지점).
 - `editor.txt` — **editor desk-screen** (§5).
 
-(스크립트: `--role manuscript|response|editor`로 해당 파일 선택. Claude/Codex 호출 시에도 같은 `.txt` 본문을 프롬프트로 사용.)
+(스크립트: `--role manuscript|response|editor|journal`로 해당 파일 선택. Claude/Codex 호출 시에도 같은 `.txt` 본문을 프롬프트로 사용.)
 
 ## 3. 종합 — 합의도 × 심각도
 

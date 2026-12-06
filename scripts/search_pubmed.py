@@ -63,7 +63,8 @@ def fetch_articles(pmids):
     url = f"{BASE_URL}/efetch.fcgi?{params}"
     xml_data = _fetch_bytes(url)
     root = ET.fromstring(xml_data)
-    return [_parse_article(elem) for elem in root.findall(".//PubmedArticle")]
+    # StatPearls and other NCBI Bookshelf records come back as PubmedBookArticle, in request order with the rest
+    return [_parse_article(elem) for elem in root if elem.tag in ("PubmedArticle", "PubmedBookArticle")]
 
 
 def find_related(pmid, max_results=10):
@@ -114,6 +115,8 @@ def _parse_article(elem):
 
     # Title
     title_elem = elem.find(".//ArticleTitle")
+    if title_elem is None:
+        title_elem = elem.find(".//BookTitle")  # a whole book (no chapter title)
     a["title"] = _itertext(title_elem)
 
     # Authors

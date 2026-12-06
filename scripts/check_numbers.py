@@ -14,7 +14,7 @@ import csv
 import json
 import math
 import re
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from pathlib import Path
 from typing import NamedTuple
 
@@ -36,14 +36,16 @@ TYPOGRAPHIC = str.maketrans({"\u2212": "-", "\u2264": "<=", "\u2265": ">=", "\u2
 INLINE_CODE_RE = re.compile(r"`[^`\n]+`")
 NUMBER_RE = re.compile(
     r"(?<![A-Za-z0-9_])"
-    r"(?:(?P<p>\*{0,2}[pP]\*{0,2}(?:[\s-]*values?\*{0,2})?)\s*(?P<comp><=|>=|<|>|=)\s*)?"
+    r"(?:(?P<p>\*{0,2}[pP]\*{0,2}(?:[\s-]*values?\*{0,2})?(?:\s+for\s+(?:trend|interaction|heterogeneity))?)"
+    r"\s*(?P<comp><=|>=|<|>|=)\s*)?"
     r"(?P<num>[-+]?(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)(?:[eE][-+]?\d+)?)"
     r"(?P<pct>%)?"
 )
 P_VALUE_COLUMNS = frozenset(
     {"p", "p value", "p_value", "p-value", "pval", "pvalue", "p val"}
 )
-P_VALUE_TEXT_RE = re.compile(r"\b\*?p\*?(?:[\s-]*values?)?\s*(?:<=|>=|<|>|=)", flags=re.IGNORECASE)
+P_VALUE_TEXT_RE = re.compile(r"\b\*?p\*?(?:[\s-]*values?)?(?:\s+for\s+(?:trend|interaction|heterogeneity))?\s*(?:<=|>=|<|>|=)",
+                             flags=re.IGNORECASE)
 # A CSV cell that is itself a bound, e.g. "<0.001" or "p < 0.001".
 RESULT_BOUND_RE = re.compile(r"^\s*(?:\*?p\*?(?:[\s-]*values?)?\s*)?(?P<comp><=|>=|<|>)\s*", flags=re.IGNORECASE)
 REFERENCE_LIST_RE = re.compile(
@@ -70,6 +72,7 @@ class NumberToken(NamedTuple):
     is_p_value: bool
     decimals: int
     context: str
+    before: str = ""  # the text just before the number ("<" of "<5 events")
 
 
 class NumberIssue(NamedTuple):
@@ -94,7 +97,8 @@ def column_key(name: str) -> str:
     return name.replace("*", "").replace("_", " ").strip().casefold()
 
 
-P_COLUMN_RE = re.compile(r"^(?:[a-z-]+\s+)*p(?:[\s-]*val(?:ue)?s?)?(?:\s+for\s+[a-z-]+)?$")
+P_COLUMN_RE = re.compile(r"^(?:[a-z-]+\s+)*p(?:[\s-]*val(?:ue)?s?)?"
+                         r"(?:\s+for\s+[a-z-]+|\s+(?:trend|interaction|heterogeneity))?$")  # p_trend, p interaction
 
 
 def is_p_column(name: str) -> bool:
@@ -276,8 +280,13 @@ def _spans_from(folder: Path, entries, artifact: Path) -> list[str]:
         target = entry.get("artifact")
         if target and (folder / target).resolve() != artifact:
             continue
-        spans.append(entry["text"].strip().translate(TYPOGRAPHIC).casefold())
+        spans.append(span_text(entry["text"]))
     return spans
+
+
+def span_text(text: str) -> str:
+    """A numeric_allow text normalized like the manuscript ("\u201320 \u00b0C" is "-20 \u00b0C" in both)."""
+    return UNARY_DASH_RE.sub("-", text.strip().translate(TYPOGRAPHIC)).casefold()
 
 
 def allowed_spans(artifact: Path) -> list[str]:
@@ -309,7 +318,7 @@ def allow_report(root: Path, entries: list, artifacts: list[Path]) -> tuple[int,
     exempted, unmatched = 0, []
     for entry in entries:
         targets = [Path(root, entry["artifact"]).resolve()] if entry.get("artifact") else artifacts
-        span = entry["text"].strip().translate(TYPOGRAPHIC).casefold()
+        span = span_text(entry["text"])
         hits = 0
         for artifact in targets:
             for line in strip_ignored_text(Path(artifact).read_text(encoding="utf-8")).splitlines():
@@ -343,7 +352,7 @@ def iter_artifact_numbers(artifact: Path) -> list[NumberToken]:
         if not line.strip().startswith('|'):
             p_columns = set()
         elif line_number < len(lines) and re.fullmatch(
-                r'\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*', lines[line_number]):
+                r'\s*\|?(?:\s*:?-+:?\s*\|)+\s*(?::?-+:?\s*)?', lines[line_number]):
             # A pipe header is identified by its separator row, not by whether
             # the header contains group sizes or follow-up time points.
             p_columns = {i for i, cell in enumerate(line.split('|')) if is_p_column(cell)}
@@ -367,6 +376,7 @@ def iter_artifact_numbers(artifact: Path) -> list[NumberToken]:
                     is_p_value=is_p_value,
                     decimals=decimal_places(raw_number),
                     context=line.strip(),
+                    before=line[max(0, match.start() - 4):match.start()],
                 )
             )
     return tokens
@@ -386,15 +396,21 @@ def result_bound_comparator(result_number: ResultNumber) -> str:
     return match.group("comp") if match else ""
 
 
-def rounded_candidates(value: float, decimals: int) -> tuple[float, float]:
-    # round() is banker's rounding on the binary float (2.675 -> 2.67) while
-    # manuscripts round half up on the printed value (2.675 -> 2.68). Accept
-    # either so a correctly rounded number is never rejected.
-    half_up = Decimal(str(value)).quantize(Decimal(1).scaleb(-decimals), rounding=ROUND_HALF_UP)
-    return round(value, decimals), float(half_up)
+def rounded_candidates(value: float, decimals: int) -> tuple[Decimal, ...]:
+    """The CSV value printed at the manuscript's precision: half up (manuscripts, most packages) and half even
+    (R/IEEE), on the printed value (2.675 -> 2.68), never the binary float."""
+    exact = Decimal(repr(value))
+    with localcontext() as ctx:
+        ctx.prec = max(28, len(exact.as_tuple().digits) + decimals + abs(exact.adjusted()) + 2)
+        quantum = Decimal(1).scaleb(-decimals)
+        printed = tuple(exact.quantize(quantum, rounding=mode) for mode in (ROUND_HALF_UP, ROUND_HALF_EVEN))
+    binary = round(value, decimals)  # what round() on the stored float gives (2.675 -> 2.67): software prints this too
+    return printed + ((Decimal(repr(binary)),) if math.isfinite(binary) else ())
 
 
 def matches_number(token: NumberToken, result_number: ResultNumber) -> bool:
+    if not math.isfinite(result_number.value) or not math.isfinite(token.value):
+        return False
     if token.is_p_value:
         if not 0 < token.value <= 1 or not result_is_p_value(result_number):
             return False
@@ -421,13 +437,21 @@ def matches_number(token: NumberToken, result_number: ResultNumber) -> bool:
         if comp == ">=":
             return result_number.value >= token.value
 
-    if math.isclose(token.value, result_number.value, rel_tol=0, abs_tol=1e-12):
-        return True
-
-    return any(
-        math.isclose(token.value, rounded, rel_tol=0, abs_tol=1e-12)
-        for rounded in rounded_candidates(result_number.value, token.decimals)
-    )
+    bound = result_bound_comparator(result_number)
+    if bound:  # a censored cell ("<0.1", "<5") supports only the same bound in the text, never an exact value
+        written = re.search(r"(<=|>=|<|>)\s*$", token.before)
+        return bool(written) and written.group(1)[0] == bound[0] and token.value == result_number.value
+    try:
+        printed = Decimal(token.number.replace(",", ""))
+        if printed == Decimal(repr(result_number.value)):
+            return True
+        if result_number.value != 0 and printed == 0:
+            return False  # rounding a nonzero result to 0 hides it ("0 deaths" from a p of 0.023)
+        if token.decimals == 0 and abs(result_number.value) < 1:
+            return False  # a count of 1 is not a rounded 0.72
+        return any(printed == rounded for rounded in rounded_candidates(result_number.value, token.decimals))
+    except (InvalidOperation, ValueError, OverflowError):
+        return False
 
 
 def closest_result_number(token: NumberToken, result_numbers: list[ResultNumber]) -> str:

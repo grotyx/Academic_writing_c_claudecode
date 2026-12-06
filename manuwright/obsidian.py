@@ -157,7 +157,14 @@ def connect(args):
         print(f'No vault with the {PLUGIN_ID} plugin selected. Install the plugin in Obsidian first '
               '(Community plugins) and enable Settings > External AI (MCP).', file=sys.stderr)
         return 1
+    if '--only' in args and args.index('--only') + 1 >= len(args):
+        print('manuwright obsidian connect: --only needs a value (claude,codex,...)', file=sys.stderr)
+        return 2
     chosen = args[args.index('--only') + 1].split(',') if '--only' in args else list(AGENTS)
+    unknown = sorted(set(chosen) - set(AGENTS))
+    if unknown:
+        print(f'unknown agent(s): {", ".join(unknown)} (choose from {", ".join(AGENTS)})', file=sys.stderr)
+        return 2
     dry = '--dry-run' in args
     print(f'Vault: {vault}')
     if not dry and '--yes' not in args and sys.stdin.isatty():
@@ -423,7 +430,11 @@ def evidence_entry(citekey, note):
     fm, body = frontmatter(note.read_text(encoding='utf-8'))
     fm = fm or {}
     citation, year = csl_citation(fm)
-    first = (fm.get('author') or [{}])[0]
+    authors = fm.get('author') if isinstance(fm.get('author'), list) else []
+    first = next((a for a in authors if isinstance(a, dict)), None)
+    if first is None:  # author: ["Smith, John"] (a plain string list) is valid frontmatter too
+        name = next((str(a) for a in authors if isinstance(a, str) and a.strip()), '')
+        first = {'family': name.split(',')[0].strip()} if name else {}
     background, methods, results, conclusions = summary_sections(body)
     design = fm.get('design') or 'not recorded in the Obsidian note'
     return f"""### {first.get('family', citekey)} et al., {year}

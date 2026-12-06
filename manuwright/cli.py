@@ -243,6 +243,9 @@ def main(argv=None):
     if command in OWN_HELP and HELP_FLAGS & set(rest[:1] if command == 'run' else rest):  # run: later args are the script's
         print(command_help(command))
         return 0
+    if command != 'run':  # "--project=paper/project.json" is "--project paper/project.json" (argparse accepts both)
+        rest = [part for arg in rest for part in (arg.split('=', 1) if arg.split('=', 1)[0] in VALUE_FLAGS
+                                                  and '=' in arg else [arg])]
     bare = next((flag for i, flag in enumerate(rest) if flag in VALUE_FLAGS
                  and (i + 1 == len(rest) or rest[i + 1].startswith('--'))), None)
     if command in OWN_HELP and command != 'run' and bare:  # "update --to --no-agents" must not install "--no-agents"

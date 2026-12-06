@@ -42,10 +42,52 @@ def describe_missing(patterns: list[str]) -> str:
 
 
 PLACEHOLDER = re.compile(r'\[(?:TODO|TBD|작성|입력|정의|specify|None /)[^\]]*\]', re.I)
+# Template placeholders of docs/draft_plan_template.md and data/analysis_plan.md, one rule for the hook,
+# `manuwright approve` and harness verify. A citation tag ([EVID:vargas_2020]), a tick box and a markdown
+# link are content, never a placeholder ("var" in "vargas" used to block a finished plan).
+TEMPLATE_PLACEHOLDER = re.compile(
+    r"\[(?!\s*EVID\s*:)(?![ \txX]*\])(?=[^\]\n]*(?:작성|기술|입력|기준|변수|검정법|선택 근거|목적|내용|키워드|필요|설명|"
+    r"요약|소개|비교|사항|연결|해석|가설|톤|filename|n rows|n columns|\bvar\b|fig_|Bar/Box|Additional Analysis|"
+    r"Author Year|TODO|TBD|specify|None /|bracket / superscript))[^\]\n]*\](?!\()", re.I)
+SAMPLE_SIZE_PLACEHOLDER = re.compile(r"(?im)^\s*(?:\*\*Expected Sample Size:\*\*\s*)?\[N\]\s*$")
+PERCENT_PLACEHOLDER = re.compile(r"\[%\]")
+
+
+def visible(text: str) -> str:
+    """The plan as a reader sees it: comments, code fences and inline code masked character for character,
+    so line numbers and line starts stay where they were ("<!-- x --> - [x] ..." is not a line-start tick)."""
+    return HIDDEN_RE.sub(lambda m: re.sub(r'[^\n]', '~', m.group(0)), text)
+
+
+def find_placeholder(text: str):
+    """The first unfilled template placeholder in the visible plan (a re.Match on the masked text), or None."""
+    text = re.sub(r'(?m)^[ \t]*[-*][ \t]*\[[ \t]*\][^\n]*', lambda m: '~' * len(m.group(0)), visible(text))
+    return next((m for r in (TEMPLATE_PLACEHOLDER, SAMPLE_SIZE_PLACEHOLDER, PERCENT_PLACEHOLDER)
+                 for m in [r.search(text)] if m), None)
+
+
+def _content_lines(chunk: str) -> list[str]:
+    """Lines that carry a section's content: not quotes, headings, unticked options, table header rows or
+    separator rows (a template table with only its header and numbered empty rows has no content)."""
+    lines, previous_table = [], False
+    for line in chunk.splitlines():
+        stripped = line.strip()
+        is_table = stripped.startswith('|')
+        if not stripped or stripped.startswith(('>', '#')) or re.match(r'\s*[-*]\s*\[[ \t]*\]', line):
+            previous_table = is_table
+            continue
+        if is_table and (not previous_table or re.fullmatch(r'[|:\-\s]+', stripped)):
+            previous_table = True  # header row or |---| separator
+            continue
+        if is_table:
+            stripped = re.sub(r'^\|?\s*\d+\s*(?=\|)', '', stripped)  # the row number of "| 1 | | |"
+        previous_table = is_table
+        lines.append(stripped)
+    return lines
 
 
 def validate_plan_content(text: str, kind: str) -> list[str]:
-    text = re.sub(r'<!--.*?-->|```.*?```', '', text, flags=re.S)
+    text = visible(text)
     headings = list(re.finditer(r'^#{2,3}\s+(.+)$', text, re.M))
     sections = []
     for i, match in enumerate(headings):
@@ -56,25 +98,21 @@ def validate_plan_content(text: str, kind: str) -> list[str]:
             later_level = len(later.group(0)) - len(later.group(0).lstrip('#'))
             if later_level <= level:
                 end = later.start(); break
-        lines = [line for line in text[match.end():end].splitlines()
-                 # an unticked template option ("- [ ] ...") is not content; a ticked one or "- [EVID:..]" is
-                 if line.strip() and not line.lstrip().startswith(('>', '#', '<!--'))
-                 and not re.match(r'\s*[-*]\s*\[\s\]', line)]
-        body = '\n'.join(lines)
+        body = '\n'.join(_content_lines(text[match.end():end].replace('~', '')))
         sections.append((match.group(1), body))
     required = ANALYSIS_SECTIONS if kind == 'analysis' else DRAFT_SECTIONS
     missing = []
     for pattern in required:
         matches = [body for heading, body in sections if re.search(pattern, heading, re.I)]
         if not any((len(re.sub(r'[\W_]+', '', body)) >= 8 or (pattern in NONE_ALLOWED and NONE_ANSWER.match(body)))
-                   and not PLACEHOLDER.search(body) for body in matches):
+                   and not PLACEHOLDER.search(body) and not TEMPLATE_PLACEHOLDER.search(body) for body in matches):
             missing.append(pattern)
     return missing
 
 
 # An approval line starts its own line: "- [x] 사용자 승인 완료" ("[ x ]" too), the same rule everywhere.
-APPROVED_LINE_RE = re.compile(r'^\s*-\s*\[\s*[xX]\s*\]\s*(?:\*\*)?사용자 승인 완료', re.M)
-UNTICKED_LINE_RE = re.compile(r'^\s*-\s*\[\s\]\s*(?:\*\*)?사용자 승인 완료', re.M)
+APPROVED_LINE_RE = re.compile(r'^[ \t]*-[ \t]*\[[ \t]*[xX][ \t]*\][ \t]*(?:\*\*)?사용자 승인 완료', re.M)
+UNTICKED_LINE_RE = re.compile(r'^[ \t]*-[ \t]*\[[ \t]*\][ \t]*(?:\*\*)?사용자 승인 완료', re.M)
 # Text that is not the plan itself: HTML comments (also one never closed), ``` and ~~~ fences, inline code.
 HIDDEN_RE = re.compile(r'<!--.*?(?:-->|\Z)|```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)|`[^`\n]+`', re.S)
 
@@ -86,8 +124,8 @@ def hidden_spans(text: str) -> list[tuple[int, int]]:
 def has_checked_approval(text: str) -> bool:
     """A ticked approval line in the visible plan, and no unticked one beside it; a line inside an HTML comment,
     a code fence or inline code does not count."""
-    visible = HIDDEN_RE.sub('', text)
-    return bool(APPROVED_LINE_RE.search(visible)) and not UNTICKED_LINE_RE.search(visible)
+    shown = visible(text)
+    return bool(APPROVED_LINE_RE.search(shown)) and not UNTICKED_LINE_RE.search(shown)
 
 
 def nonblank(value) -> bool:

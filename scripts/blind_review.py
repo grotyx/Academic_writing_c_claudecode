@@ -75,16 +75,24 @@ def comment_ids(comments: Path) -> list[str]:
     return [f'R{r}-C{c}' for r, c in sorted(parse_original_comments(comments.read_text(encoding='utf-8')))]
 
 
-SECTION_GLOBS = ('0[1-9]_*.md', 'table_*.md', 'supp*.md')  # sections, revised tables and supplements
+# sections (numbered, 10_appendix too, or by name), revised tables and supplements
+SECTION_GLOBS = ('[0-9]*_*.md', 'table_*.md', 'supp*.md', 'title*.md', 'abstract*.md', 'introduction*.md',
+                 'methods*.md', 'results*.md', 'discussion*.md', 'conclusion*.md')
 
 
 def manuscript_files(folder: Path) -> list[Path]:
-    return sorted({p for pattern in SECTION_GLOBS for p in folder.glob(pattern)})
+    """Regular files of the folder; a link is never followed (it could copy a file from outside the paper)."""
+    return sorted({p for pattern in SECTION_GLOBS for p in folder.glob(pattern)
+                   if p.is_file() and not p.is_symlink() and p.resolve().parent == folder.resolve()})
 
 
 def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
     original, revised, out = Path(original).resolve(), Path(revised).resolve(), Path(out).resolve()  # "--revised ."
     out.mkdir(parents=True, exist_ok=True)
+    previous = out / 'packet.json'
+    old_digests = json.loads(previous.read_text(encoding='utf-8')).get('sha256', {}) if previous.is_file() else None
+    for folder in ('revised', 'original', 'diffs'):  # a section left out this time must not linger from last time
+        shutil.rmtree(out / folder, ignore_errors=True)
     shutil.copyfile(comments, out / 'reviewer_comments.md')
     originals = {section_key(p): p for p in manuscript_files(original)}
     # REV2 is reviewed against the submitted REV1 text: overlay the earlier revision folders on the original
@@ -109,6 +117,9 @@ def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
             (out / 'diffs').mkdir(exist_ok=True)
             (out / 'diffs' / f'{key}.diff').write_text('\n'.join(diff) + '\n', encoding='utf-8')
         files.append(new.name)
+    if not files:
+        raise ValueError(f'no revised sections found in {revised} (expected files such as 05_results_REV1.md, '
+                         'results_REV1.md, table_2_REV1.md); nothing to review')
     ids = comment_ids(comments)
     if not ids:
         raise ValueError(f'no reviewer comments found in {comments}. Write them as "Reviewer #1:" followed by '
@@ -124,9 +135,15 @@ def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
                 '(where in the revised text the change is).\n'
                 '`new_issue`: none, or "regression: ..." / "previously_missed: ...".\n\n' + '\n'.join(blocks))
     verdicts = out / 'verdicts.md'
+    now = digests(out)
+    if verdicts.exists() and old_digests is not None and old_digests != now:
+        # the verdicts judged another packet: keep them beside it, never as the record of this one
+        from datetime import datetime
+        stamp = datetime.now().strftime('%Y%m%d-%H%M%S')
+        verdicts.rename(out.parent / f'{out.name}.verdicts.superseded-{stamp}.md')
     if not verdicts.exists():
         verdicts.write_text(template, encoding='utf-8')
-    manifest = {'comments': ids, 'revised_sections': files, 'sha256': digests(out)}
+    manifest = {'comments': ids, 'revised_sections': files, 'sha256': now}
     (out / 'packet.json').write_text(json.dumps(manifest, indent=1), encoding='utf-8')
     return manifest
 
@@ -149,8 +166,8 @@ def quote_problem(folder: Path, anchor: str, required: bool = False) -> str | No
     that revised file of the packet. required: the anchor must have that checkable form (an upgraded verdict)."""
     match = ANCHOR_RE.fullmatch(anchor or '')
     if not match:
-        return ('must name a revised file and quote it (05_results_REV1.md: "quoted text"), because the verdict was '
-                'raised after reading the letter') if required and (anchor or '').strip() else None
+        return ('must name a revised file and quote it (05_results_REV1.md: "quoted text")'
+                if required and (anchor or '').strip() else None)
     revised = (folder / 'revised').resolve()
     target = (revised / match.group(1)).resolve()
     if target.parent != revised or not target.is_file():
@@ -199,7 +216,10 @@ def check(verdicts: Path) -> list[str]:
             problems.append(f'{cid}: blind verdict {blind} needs an anchor in the revised manuscript')
         raised = blind in VERDICTS and final in VERDICTS and VERDICTS.index(final) < VERDICTS.index(blind)
         for field in ('anchor', 'final_anchor'):
-            missing = quote_problem(folder, entry.get(field, ''), required=field == 'final_anchor' and raised)
+            # a blind verdict that judged the text quotes it; an upgraded final verdict quotes the change
+            # (NOT_ADDRESSED and CANNOT_VERIFY found nothing to quote)
+            required = raised if field == 'final_anchor' else blind in ('FULLY', 'PARTIALLY', 'MADE_WORSE')
+            missing = quote_problem(folder, entry.get(field, ''), required=required)
             if missing:
                 problems.append(f'{cid}: {field} {missing}')
         if final not in VERDICTS:

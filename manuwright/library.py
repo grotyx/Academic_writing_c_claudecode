@@ -268,7 +268,15 @@ def writing_command(args):
 def copy_into_paper(paper):
     """Copy profile and writing style into a new paper (never overwrite). Returns project.json updates."""
     updates, copied = {}, []
-    if profile_path().is_file() and not (paper / 'profile' / 'authors.md').exists():
+    def safe(target):  # nothing between the paper and the target is a link (a link could lead outside the paper)
+        current = paper
+        for part in target.relative_to(paper).parts:
+            current = current / part
+            if current.is_symlink():
+                return False
+        return True
+    if profile_path().is_file() and not (paper / 'profile' / 'authors.md').exists() \
+            and safe(paper / 'profile' / 'authors.md'):
         (paper / 'profile').mkdir(exist_ok=True)
         shutil.copyfile(profile_path(), paper / 'profile' / 'authors.md')
         copied.append('profile/authors.md')
@@ -278,7 +286,7 @@ def copy_into_paper(paper):
             if relative.parts[0] in ('PDF', 'profile'):
                 continue  # sources and the learned profile (it quotes them) stay in the library
             target = paper / 'Style' / relative
-            if not target.exists():
+            if not target.exists() and not path.is_symlink() and safe(target):
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(path, target)
                 copied.append(f'Style/{relative}')

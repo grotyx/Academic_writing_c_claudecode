@@ -1,5 +1,21 @@
 # Changelog
 
+### v1.10.16 (261206)
+
+Fixes from independent reviews of v1.10.15 (Codex Astra 6.2, Gemini 4 Carbon).
+
+- Plans and approvals: one placeholder rule for the hook, `manuwright approve` and verify; `[EVID:vargas_2020]` no longer blocks a finished plan, while the template's own bracketed prompts and empty template tables do. A tick placed after an inline comment or code span is not an approval, `- []` counts as unticked, and `approve` ticks every open approval line.
+- Multi-paper analysis: a script under `data/<paper>/` needs that paper's own analysis plan (hook and `manuwright run`); an analysis environment belongs to one paper folder. The hook also gates `1_x.md`, `10_x.md`, `main_results.md` and `manuscript.md`.
+- Manifest: the default `review/state.json` may not be an input; `*_not_applicable` needs a written reason; reviewer comments or revision artifacts require both `response` and `comments`; engine pins compare padded versions.
+- Numbers: censored cells (`<0.1`, `<5`) no longer support an exact value; values compare as printed decimals; rounding to 0 or a sub-1 value to a count does not match; huge or tiny values do not crash verify; `P for trend`, `p_trend` and short `|-|-|` table separators are recognized.
+- Revision: changes hidden in HTML comments are not revisions; a claimed change must be in an added or changed sentence; lowercase `[change]` blocks and HTML comments never reach the response letter DOCX.
+- Blind review: a verdict that judged the text needs a quoted anchor; unnumbered sections are packeted; a rebuilt, changed packet moves the old verdicts aside; links are never copied.
+- Gate: duplicate keys in one block fail; ledger paths outside the paper are refused without hashing; `revision_claims` is bound to the response letter, so the Phase 8 template command passes.
+- Submission check: inline code, the AI disclosure text and tracked-changes tables are found before signoff.
+- Privacy: library sync and rule refresh never write or read through symbolic links; a new paper's `.gitignore` keeps the author profile, private style anchors, patient-level data and `.env` out of git; the agent rules say so too.
+- Smaller fixes: reference pages (`1-10`, `1-105`), Springer references without pages, doubled DOI prefixes; cross-reference range order and long supplement labels; `style preserve` keeps exponents, inequality signs and plural labels; learned edit rules without punctuation; `--project=PATH`; `--only`/`--to` without a value; Obsidian string authors; PubMed Bookshelf records; claim extraction skips comments; analysis plan template has a Missing Data section.
+- Release workflow: only the commit main points at is tagged (one run at a time), and the distribution is built in a job without the PyPI token.
+
 ### v1.10.15 (261126)
 
 - `verify --profile submission` has a new `docx_build` check: the Word style, code/math/images and ragged tables in any section, table or supplement, and table or figure file names without a number are found before signoff, so `manuwright build` no longer stops after a passing submission check.

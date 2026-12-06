@@ -44,6 +44,7 @@ def normalize_paragraph(text: str) -> str:
 
 
 def iter_markdown_paragraphs(text: str, keep_change_markers: bool = False) -> list[str]:
+    text = re.sub(r"<!--.*?(?:-->|\Z)", "", text, flags=re.S)  # an internal note never reaches the reviewers
     paragraphs: list[str] = []
     buffer: list[str] = []
     in_change_block = False
@@ -55,13 +56,13 @@ def iter_markdown_paragraphs(text: str, keep_change_markers: bool = False) -> li
 
     for raw_line in text.splitlines():
         line = raw_line.strip()
-        if line == "[CHANGE]":
+        if line.upper() == "[CHANGE]":  # same rule as check_revision_claims: [change] is a block too
             flush()
             in_change_block = True
             if keep_change_markers:
                 paragraphs.append(line)
             continue
-        if line == "[/CHANGE]":
+        if line.upper() == "[/CHANGE]":
             flush()
             if keep_change_markers:
                 paragraphs.append(line)

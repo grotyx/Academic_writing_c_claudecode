@@ -99,7 +99,15 @@
 
 ---
 
-## 7. Output Plan
+## 7. Missing Data (결측치 처리)
+
+- 변수별 결측 비율: [결측 비율 기술]
+- 처리 방법: [complete-case / multiple imputation / 기타 — 선택 근거 작성]
+- 민감도 분석: [결측 처리에 따른 민감도 분석 계획 작성]
+
+---
+
+## 8. Output Plan
 
 ### Scripts (→ data/py/)
 | Script | Purpose |

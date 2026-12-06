@@ -42,8 +42,8 @@ def load_project(path):
     for key in ('evidence', 'draft_plan'):
         if not inside(path.parent, config[key]).is_file():
             raise ValueError(f'missing {key}')
-    if 'state' in config:  # verify overwrites this file: it must never be an input
-        state = inside(path.parent, config['state'])
+    if True:  # verify overwrites the state file (default review/state.json): it must never be an input
+        state = inside(path.parent, config.get('state', 'review/state.json'))
         inputs = set(resolved) | {path} | {inside(path.parent, config[k]) for k in (
             'evidence', 'draft_plan', 'analysis_plan', 'result_bindings', 'response', 'comments', 'ai_usage',
             'checklist', 'terminology', 'style_spec', 'tracked_baseline', 'semantic_review', 'human_signoff')
@@ -53,6 +53,13 @@ def load_project(path):
         if (not state.is_relative_to((path.parent / 'review').resolve()) or state.suffix.lower() != '.json'
                 or state.name.lower().endswith('.approval.json') or state in inputs):
             raise ValueError('state must be a .json file under review/ that is not also a project input')
+    for key in ('analysis_not_applicable', 'numbers_not_applicable'):
+        if key in config and not (isinstance(config[key], str) and config[key].strip()):
+            raise ValueError(f'{key} must be a written reason, not true or a blank string')
+    revision_inputs = config.get('comments') or any(re.search(r'(?:^|/)revision/REV\d+/', str(a)) for a in artifacts)
+    if revision_inputs and not (config.get('response') and config.get('comments')):
+        raise ValueError('a revision (reviewer comments or revision/REVn artifacts) needs both "response" and '
+                         '"comments", or its revision checks would be skipped')
     if not config.get('analysis_plan') and not config.get('analysis_not_applicable'):
         raise ValueError('provide analysis_plan or an explicit analysis_not_applicable reason')
     if config['study_type'] == 'original_research' and not config.get('analysis_plan'):
@@ -147,7 +154,8 @@ def snapshot(path, config):
         directory = inside(root, config['results'])
         if not directory.is_dir():
             raise ValueError('results directory not found')
-        files.update(directory.rglob('*.csv'))
+        # the same CSV set check_numbers reads: regular files inside results/, never a link out of it
+        files.update(f for f in directory.rglob('*.csv') if f.is_file() and f.resolve().is_relative_to(directory.resolve()))
     if config.get('result_bindings'):
         bindings = json.loads(inside(root, config['result_bindings']).read_text(encoding='utf-8'))
         files.update(inside(root, item['source']['file']) for item in bindings['results'])
@@ -156,9 +164,10 @@ def snapshot(path, config):
         revision = re.fullmatch(r'REV(\d+)', response.parent.name)
         if revision and response.parent.parent.name == 'revision':
             draft_root = response.parent.parent.parent
-            files.update(draft_root.glob('*.md'))
+            found = list(draft_root.glob('*.md'))
             for prior in range(1, int(revision.group(1))):
-                files.update((draft_root / 'revision' / f'REV{prior}').glob('*.md'))
+                found += (draft_root / 'revision' / f'REV{prior}').glob('*.md')
+            files.update(f for f in found if f.is_file() and f.resolve().is_relative_to(root.resolve()))
     # Content and membership both matter; adding/deleting a dependency invalidates review.
     result = {str(file.relative_to(root)): digest(file) for file in sorted(files)}
     # A review is also bound to the checker implementation and terminology rules.
@@ -170,7 +179,9 @@ def snapshot(path, config):
 
 
 def version_tuple(text):
-    return tuple(int(part) for part in re.findall(r'\d+', str(text))[:3])
+    """'1.10' -> (1, 10, 0): padded to three parts so ==1.10 matches 1.10.0."""
+    parts = [int(part) for part in re.findall(r'\d+', str(text))[:3]]
+    return tuple(parts + [0] * (3 - len(parts)))
 
 
 def engine_problem(spec, version):
@@ -178,7 +189,7 @@ def engine_problem(spec, version):
     ops = {'>=': lambda a, b: a >= b, '<=': lambda a, b: a <= b, '==': lambda a, b: a == b,
            '>': lambda a, b: a > b, '<': lambda a, b: a < b}
     for clause in filter(None, (c.strip() for c in str(spec).split(','))):
-        match = re.fullmatch(r'(>=|<=|==|>|<)\s*v?([\d.]+)', clause)
+        match = re.fullmatch(r'(>=|<=|==|>|<)\s*v?(\d+(?:\.\d+){0,2})', clause)
         if not match:
             return f'invalid engine pin clause: {clause!r}'
         if not ops[match.group(1)](version_tuple(version), version_tuple(match.group(2))):
@@ -258,6 +269,9 @@ def revision_scope(root, config, artifacts):
         if revised is None or revised.resolve() not in included:
             return 'revision claim target is absent from submission artifacts'
     revision = module.infer_revision_id(response)
+    if not revision:  # a letter outside revision/REVn/: the newest revision among the artifacts
+        numbers = [int(m.group(1)) for a in artifacts for m in [re.search(r'/revision/REV(\d+)/', a.as_posix(), re.I)] if m]
+        revision = f'REV{max(numbers)}' if numbers else ''
     if revision:
         number = int(revision[3:])
         for artifact in artifacts:
@@ -302,8 +316,8 @@ def verify(path, profile='draft'):
         try:
             value = action()
             record(name, 'PASS' if value is None or value is True else 'FAIL', '' if value in (None, True) else str(value))
-        except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:
-            record(name, 'BLOCKED', str(exc))
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError, ArithmeticError) as exc:
+            record(name, 'BLOCKED', f'{type(exc).__name__}: {exc}' if not str(exc) else str(exc))
     if config.get('engine'):
         from . import __version__
         problem = engine_problem(config['engine'], __version__)
@@ -340,6 +354,9 @@ def verify(path, profile='draft'):
             missing = plan_module.validate_plan_content(text, kind)
             if missing:
                 return 'missing/empty sections: ' + plan_module.describe_missing(missing)
+            placeholder = plan_module.find_placeholder(text)
+            if placeholder:
+                return f'unfilled template placeholder: {placeholder.group(0)[:60]}'
             if not plan_module.has_checked_approval(text):
                 return 'missing checked approval line'
             return plan_module.approval_problem(plan, required=profile != 'draft')
@@ -437,8 +454,13 @@ def verify(path, profile='draft'):
                             journal=config.get('journal'))
         problems = result.unknown + result.missing_citation + result.incomplete_authors + result.unparsed
         if config.get('response'):  # the response letter gets its own reference list at build
-            letter = refs.build([inside(root, config['response'])], evidence_path=inside(root, config['evidence']),
-                                style='numbered')
+            import tempfile
+            from .build import letter_text  # what the built letter prints: no [CHANGE] blocks or comments
+            with tempfile.TemporaryDirectory() as tmp:
+                shown = Path(tmp) / 'response_visible.md'
+                shown.write_text(letter_text(inside(root, config['response']).read_text(encoding='utf-8')),
+                                 encoding='utf-8')
+                letter = refs.build([shown], evidence_path=inside(root, config['evidence']), style='numbered')
             problems += [f'{i} (response letter)' for i in letter.unknown + letter.missing_citation]
         return True if not problems else 'bibliography incomplete for ' + ', '.join(problems)
     run('bibliography', bibliography)

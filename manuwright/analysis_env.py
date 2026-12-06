@@ -47,7 +47,25 @@ def paper(args):
     if not manifest or not manifest.is_file():
         raise ValueError('run inside a paper folder (manuwright init creates one) or pass --project PATH')
     config = json.loads(manifest.read_text(encoding='utf-8'))
+    if not isinstance(config, dict):
+        raise ValueError(f'{manifest} must hold a JSON object (the project manifest)')
     return manifest.parent, config.get('paper_id') or manifest.parent.name
+
+
+OWNER = '.manuwright-paper'
+
+
+def claim_env(env, root):
+    """An environment belongs to one paper folder: two papers with the same paper_id (same folder name in different
+    places) would otherwise install into, and run with, each other's packages."""
+    marker = env / OWNER
+    here = str(Path(root).resolve())
+    if marker.is_file() and marker.read_text(encoding='utf-8').strip() != here:
+        raise ValueError(f'the analysis environment {env} belongs to another paper folder '
+                         f'({marker.read_text(encoding="utf-8").strip()}); give this paper its own paper_id in '
+                         'project.json')
+    if env.is_dir() and not marker.is_file():
+        marker.write_text(here + '\n', encoding='utf-8')
 
 
 def build(root, paper_id, run=subprocess.run):
@@ -60,10 +78,12 @@ def build(root, paper_id, run=subprocess.run):
         requirements.write_text(DEFAULT_REQUIREMENTS, encoding='utf-8')
         print(f'created {requirements} (edit it to add packages)')
     env = env_dir(paper_id)
+    claim_env(env, root)
     managed = {**os.environ, 'UV_PYTHON_PREFERENCE': 'only-managed'}  # never a broken system/pyenv Python
     if not python_of(env).exists():
         print(f'Creating the analysis environment for {paper_id} (Python {PYTHON}, uv-managed) ...')
         run(['uv', 'venv', '--python', PYTHON, str(env)], check=True, env=managed)
+        claim_env(env, root)
     print('Installing packages from data/requirements.txt ...')
     run(['uv', 'pip', 'install', '--python', str(python_of(env)), '-r', str(requirements)], check=True, env=managed)
     check = run([str(python_of(env)), '-c',
@@ -91,10 +111,13 @@ def main(args):
     return 0
 
 
-def plan_problem(root):
-    """Why this paper's analysis plan does not allow running analysis, else None (the same check as the hook)."""
+def plan_problem(root, script=None):
+    """Why this paper's analysis plan does not allow running analysis, else None (the same check as the hook).
+    A script under data/<paper>/ also needs that paper's own plan (multi-paper projects, Rule 7)."""
     from manuwright.cli import ENGINE
     config = json.loads((root / 'project.json').read_text(encoding='utf-8'))
+    if not isinstance(config, dict):
+        return 'project.json must hold a JSON object'
     name = config.get('analysis_plan') or 'data/analysis_plan.md'
     plan = (root / str(name)).resolve()
     if not plan.is_relative_to(root.resolve()):
@@ -102,13 +125,22 @@ def plan_problem(root):
     sys.path.insert(0, str(ENGINE / 'scripts' / 'hooks'))
     sys.path.insert(0, str(ENGINE / 'scripts'))
     try:
-        from enforce_gates import plan_problem as check
+        from enforce_gates import plan_problem as check, analysis_plan_for
     finally:
         del sys.path[:2]
-    problem = check(plan, 'analysis')
-    if problem == 'missing':
-        return f'{name} does not exist; write it and get the author\'s approval first'
-    return f'{name}: {problem}' if problem else None
+    plans = [plan]
+    if script is not None and Path(script).resolve().is_relative_to((root / 'data').resolve()):
+        own = analysis_plan_for(Path(script).resolve())
+        if own.resolve() != plan:
+            plans.append(own.resolve())
+    for item in plans:
+        problem = check(item, 'analysis')
+        label = item.relative_to(root.resolve()).as_posix() if item.is_relative_to(root.resolve()) else str(item)
+        if problem == 'missing':
+            return f'{label} does not exist; write it and get the author\'s approval first'
+        if problem:
+            return f'{label}: {problem}'
+    return None
 
 
 def run_script(args):
@@ -121,10 +153,11 @@ def run_script(args):
         args = [str(script.resolve()), *args[1:]]  # the script runs from the paper folder
     try:
         root, paper_id = paper([])
-        problem = plan_problem(root)
+        problem = plan_problem(root, args[0] if script.exists() else None)
         if problem:
             print(f'manuwright run: BLOCKED (Rule 7): {problem}', file=sys.stderr)
             return 2
+        claim_env(env_dir(paper_id), root)
         python = python_of(env_dir(paper_id))
         if not python.exists():
             build(root, paper_id)

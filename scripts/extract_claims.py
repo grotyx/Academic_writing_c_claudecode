@@ -41,8 +41,8 @@ ABBREV = ["vs.", "e.g.", "i.e.", "et al.", "dr.", "fig.", "no.", "cf.", "approx.
 
 def split_sentences(text: str) -> list[str]:
     protected = re.sub(r"(\d)\.(\d)", r"\1<dot>\2", text)
-    for ab in ABBREV:
-        protected = re.sub(re.escape(ab), ab.replace(".", "<dot>"), protected, flags=re.I)
+    for ab in ABBREV:  # a whole word only: "no." is an abbreviation, the end of "mono." or "nano." is not
+        protected = re.sub(r"(?<![A-Za-z])" + re.escape(ab), ab.replace(".", "<dot>"), protected, flags=re.I)
     parts = re.split(r"(?<=[.!?])\s+", protected)
     return [p.replace("<dot>", ".").strip() for p in parts if p.strip()]
 
@@ -55,6 +55,9 @@ def _is_prose(line: str) -> bool:
 def extract_claims(text: str) -> list[dict]:
     """Return [{line, sentence, ids}] for prose sentences carrying [EVID:id]."""
     claims: list[dict] = []
+    # comments and code fences are not prose: blank them keeping line numbers (as the docstring promises)
+    text = re.sub(r"<!--.*?(?:-->|\Z)|```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)",
+                  lambda m: "\n" * m.group(0).count("\n"), text, flags=re.S)
     for lineno, line in enumerate(text.splitlines(), 1):
         if not _is_prose(line) or not EVID_RE.search(line):
             continue

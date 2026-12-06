@@ -158,6 +158,16 @@ def propose(root: Path, config: dict) -> dict:
     overridden = {o.get('artifact') for o in overrides if isinstance(o, dict)}
     results, bindings = {}, []
 
+    def current(record):
+        """The bound CSV cell still holds what was bound: same file contents, same raw value. A results/ CSV
+        rewritten by a rerun of the analysis makes the old source hash stale, so the binding is made again."""
+        try:
+            source = record['source']
+            cell = by_key.get(cell_key({'file': source['file'], 'row': source['row'], 'column': source['column']}))
+        except (KeyError, TypeError):
+            return False
+        return bool(cell) and cell['raw'] == record.get('raw') and digest(cell['path']) == source.get('sha256')
+
     def same(record, cell, context):
         return (record['source']['file'] == cell['file'] and record['source']['row'] == cell['row']
                 and record['source']['column'] == cell['column'] and all(record[k] == context[k] for k in CONTEXT))
@@ -181,7 +191,8 @@ def propose(root: Path, config: dict) -> dict:
         kept = existing.get(artifact, [])
         if (artifact not in overridden and kept and len(kept) == len(tokens)
                 and all(b.get('artifact_sha256') == sha and r for b, r in kept)
-                and all(r['result_id'] not in results or results[r['result_id']] == r for _, r in kept)):
+                and all(r['result_id'] not in results or results[r['result_id']] == r for _, r in kept)
+                and all(current(r) for _, r in kept)):
             # unchanged since it was bound (by hand or by this tool) and no override names it: keep it
             for binding, record in kept:
                 results.setdefault(record['result_id'], record)

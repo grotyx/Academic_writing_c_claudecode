@@ -145,13 +145,26 @@ def inline(paragraph, text):
             paragraph.add_run(part)
 
 
+CHANGE_BLOCK_RE = re.compile(r'(?msi)^[ \t]*\[CHANGE\][ \t]*$.*?^[ \t]*\[/CHANGE\][ \t]*$')
+
+
+def letter_text(text):
+    """The response letter as the reviewers get it: no [CHANGE] blocks (any case), no HTML comments."""
+    return CHANGE_BLOCK_RE.sub('', re.sub(r'<!--.*?(?:-->|\Z)', '', text, flags=re.S))
+
+
 def markdown_problems(text):
     """What append_markdown would refuse in this text (empty: it builds). verify runs the same rules before signoff."""
     text = re.sub(r'<!--.*?-->', '', text, flags=re.S)
     problems = []
-    if '```' in text or '$$' in text or '![' in text:
+    if '```' in text or '~~~' in text or '$$' in text or '![' in text:
         problems.append('DOCX compiler supports prose/headings/pipe tables; move code, math or embedded images to '
                         'separately reviewed supplements')
+    code = re.search(r'`[^`\n]+`', text)
+    if code:  # printed with its backticks, and the number and citation checks skip it
+        line = text.count('\n', 0, code.start()) + 1
+        problems.append(f'inline code {code.group(0)[:40]} (line {line}) would be printed with its backticks and is '
+                        'not checked for numbers or citations; write it as plain text')
     lines = text.splitlines()
     i = 0
     while i < len(lines):
@@ -182,6 +195,22 @@ def build_problems(root, config):
         if path.name.startswith('08_references'):
             continue
         problems += [f'{item}: {p}' for p in markdown_problems(path.read_text(encoding='utf-8'))]
+    if config.get('ai_usage') and inside(root, config['ai_usage']).is_file():
+        try:
+            ai = json.loads(inside(root, config['ai_usage']).read_text(encoding='utf-8'))
+        except ValueError:
+            ai = {}
+        if isinstance(ai, dict) and ai.get('used') and str(ai.get('disclosure') or '').strip():
+            problems += [f'ai_usage disclosure: {p}' for p in markdown_problems(str(ai['disclosure']))]
+    if config.get('tracked_baseline'):  # the tracked-changes DOCX compares the main text block by block
+        from .tracked import blocks
+        body = [config['tracked_baseline']] + [a for a in config['artifacts']
+                                               if not Path(a).name.startswith(('01_title', '08_references'))]
+        for item in body:
+            try:
+                blocks(inside(root, item).read_text(encoding='utf-8'))
+            except ValueError as exc:
+                problems.append(f'{item}: {exc}')
     problems += [f'{item}: a table file name needs its number (table_1.md)' for item in config.get('tables', [])
                  if not cr.TABLE_FILE_RE.search(Path(item).stem)]
     problems += [f'{item}: a figure file name needs its number (figure_1.png)' for item in config.get('figures', [])
@@ -310,7 +339,7 @@ def build(path):
             response=checker('compile_response_docx')
             source=inside(root,config['response'])
             # the letter is built without its [CHANGE] blocks, so their citations must not be numbered either
-            letter=re.sub(r'(?ms)^[ \t]*\[CHANGE\][ \t]*$.*?^[ \t]*\[/CHANGE\][ \t]*$','',source.read_text(encoding='utf-8'))
+            letter=letter_text(source.read_text(encoding='utf-8'))
             visible=stage/'response_visible.md';visible.write_text(letter,encoding='utf-8')
             response_refs=formatter.build([visible],evidence_path=inside(root,config['evidence']),style='numbered')
             visible.unlink()

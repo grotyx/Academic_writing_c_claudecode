@@ -109,7 +109,16 @@ def not_independent(reviewers: list[tuple[str, str | None]], main_model: str | N
         return []
     def key(model: str) -> str:  # "anthropic/claude-opus-5.5" and "claude-opus-5-5" are the same model
         return model.lower().rsplit("/", 1)[-1].split(":")[0].replace(".", "-")
-    return [reviewer_id(a, m) for a, m in reviewers if m and key(m) == key(main_model)]
+    main = key(main_model)
+
+    def same(agent: str, model: str | None) -> bool:
+        if model and key(model) == main:
+            return True
+        if agent == "claude" and "claude" in main:
+            # the claude CLI with no model, or an alias ("opus", "sonnet"), may be the writing model itself
+            return not model or key(model) in main.split("-")
+        return False
+    return [reviewer_id(a, m) for a, m in reviewers if same(a, m)]
 
 
 def build_prompt(role: str, target_text: str) -> str:

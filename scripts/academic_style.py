@@ -328,11 +328,13 @@ def reference_profile() -> dict:
         return {}
 
 
-PROTECTED = re.compile(r'\[EVID:[^\]]+\]|(?:Table|Fig(?:ure)?\.?|Supplementary (?:Table|Figure))\s*S?\d+[A-Za-z]?'
-                       r'|\*?\b[pP]\*?\s*(?:<=|>=|[<=>\u2264\u2265])\s*0?\.\d+'
-                       # a number keeps its sign and comparator: "-1.2" -> "1.2" or "\u226565" -> "<65" is a new fact;
-                       # "1,250" is one number
-                       r'|(?:(?:<=|>=|[<>\u2264\u2265])\s*)?(?:(?<![\w.])[-\u2212\u2013])?\d+(?:,\d{3})*(?:\.\d+)?\s*%?')
+PROTECTED = re.compile(r'\[EVID:[^\]]+\]|(?:Tables?|Fig(?:ure)?s?\.?|Supplementary (?:Tables?|Figures?))\s*S?\d+[A-Za-z]?'
+                       r'|\*{0,2}\b[pP]\*{0,2}\s*(?:<=|>=|[<=>\u2264\u2265])\s*'
+                       r'(?:\d(?:\.\d+)?[eE][-+\u2212]?\d+|0?\.\d+(?:[eE][-+\u2212]?\d+)?)'
+                       # a number keeps its sign, comparator and exponent: "-1.2" -> "1.2", "\u226565" -> "<65" or
+                       # "1e-5" -> "1e5" is a new fact; "1,250" is one number, ".5" keeps its point
+                       r'|(?:(?:<=|>=|[<>\u2264\u2265])\s*)?(?:(?<![\w.])[-\u2212\u2013])?'
+                       r'(?:\d+(?:,\d{3})*(?:\.\d+)?|\.\d+)(?:[eE][-+\u2212]?\d+)?\s*%?')
 
 
 def protected_tokens(text: str) -> Counter:
@@ -928,7 +930,8 @@ EDIT_TOKEN = re.compile(r"\[EVID:[^\]]+\]|[A-Za-z][A-Za-z'\-]*|\d+(?:\.\d+)?|[^\
 
 
 def _words(text: str) -> list[str]:
-    return EDIT_TOKEN.findall(text)
+    """Words, numbers and citations; punctuation is not a word, so no rule ever reads "pain ," or "vs ."."""
+    return [t for t in EDIT_TOKEN.findall(text) if re.match(r"[\[A-Za-z\d]", t)]
 
 
 def edit_changes(before: str, after: str) -> tuple[Counter, Counter]:
@@ -1065,6 +1068,9 @@ def apply_pending(pending: Path, terminology: Path) -> list[str]:
         m = re.match(r'-\s*\[[xX]\]\s*P\d\s+(?:replace "(.+?)" with "(.+?)"|delete "(.+?)")', line.strip())
         if m and '(applied)' not in line:
             old, new = (m.group(1), m.group(2)) if m.group(1) else (m.group(3), '(delete)')
+            if re.search(r'[,;|]', old + new):  # lint splits the Avoid column on commas: "pain ," would ban "pain"
+                lines[i] = line + ' (not applied: contains , ; or |)'
+                continue
             row = f'| {new} | {old} | learned from author edits |'
             if row not in text and row not in rows:
                 rows.append(row)

@@ -255,6 +255,9 @@ def update(engine, args):
         last = datetime.fromisoformat(state['last_check'])
         if datetime.now(timezone.utc) - last < timedelta(days=1):
             return 0
+    if '--to' in args and args.index('--to') + 1 >= len(args):
+        print('manuwright update: --to needs a version (X.Y.Z)', file=sys.stderr)
+        return 2
     target = args[args.index('--to') + 1].removeprefix('v') if '--to' in args else latest_release()
     if '--to' in args and not re.fullmatch(r'\d+\.\d+\.\d+', target or ''):
         print(f'manuwright update: --to needs a version such as 1.10.14, not {target!r}', file=sys.stderr)
@@ -953,6 +956,9 @@ def refresh_files(engine, root, auto=False):
             kept.append(name)
             continue
         target = root / name
+        if target.is_symlink():  # writing through a link would replace a file outside the paper
+            kept.append(name)
+            continue
         if target.exists():
             _backup(target)
         target.write_text(bootstrap, encoding='utf-8')
@@ -1029,6 +1035,26 @@ knowledge/pdf/
 Style/PDF/
 Style/profile/
 **/Style/profile/
+# the author profile (names, e-mail, ORCID, grant numbers) and private style anchors from the personal library
+profile/
+Style/own/
+Style/landmark/
+Style/target_journal/
+Style/pending_style_rules.md
+# patient-level data never goes to a repository (results/*.csv summaries are tracked)
+data/**/*.csv
+data/**/*.tsv
+data/**/*.xlsx
+data/**/*.xls
+data/**/*.parquet
+data/**/*.sav
+data/**/*.dta
+data/**/*.rds
+data/**/*.sas7bdat
+# secrets and local environments
+.env
+.env.*
+.venv/
 """
 
 
@@ -1449,6 +1475,9 @@ def agents(engine, args):
               file=sys.stderr)
         return 2
     mode, dry = args[0], '--dry-run' in args
+    if '--only' in args and args.index('--only') + 1 >= len(args):
+        print('manuwright agents: --only needs a value (claude,codex,...)', file=sys.stderr)
+        return 2
     chosen = args[args.index('--only') + 1].split(',') if '--only' in args else list(AGENTS)
     unknown = set(chosen) - set(AGENTS)
     if unknown:

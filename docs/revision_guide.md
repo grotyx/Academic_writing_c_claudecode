@@ -1,4 +1,4 @@
-# Revision & Reviewer Response Guide (v0.6.1)
+# Revision & Reviewer Response Guide (v0.6.2)
 
 > v1.7.0 update: REVn now compares each section with its latest earlier revision, falling back to the initial draft only if unchanged in all previous revisions. Keep previous submissions immutable. The shared manifest explicitly lists the effective revised manuscript in publication order; see `docs/harness_guide.md`.
 
@@ -254,8 +254,8 @@ In the [location], we have revised the relevant text, which now reads,
 ### 작성 중
 - [ ] 모든 코멘트에 빠짐없이 응답했는가?
 - [ ] 리뷰어 코멘트 원문을 그대로 복사했는가?
-- [ ] "Comment x.x"와 "Response"만 Bold 처리했는가? (그 외 서식 없음)
-- [ ] 인용한 수정 본문을 italic 으로 표기했는가?
+- [ ] 위 서식 표의 항목(제목, reviewer heading, Response, 수정 위치, 인용한 수정 본문, reviewer closing) 외에는 서식을 쓰지 않았는가? (Bold 는 DOCX 생성 때 적용)
+- [ ] 인용한 수정 본문을 `Revised text:` 다음에 원고 문장 그대로 적었는가?
 - [ ] 응답을 번호 없이 줄글(prose)로 작성했는가?
 - [ ] hyphen·em-dash 를 사용하지 않았는가?
 - [ ] 본문 수정이 최소한·concise 한가? (장황하지 않은가)

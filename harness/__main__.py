@@ -69,7 +69,7 @@ def parser():
     return p
 
 
-APPROVAL_LINE=r'(?m)^[ \t]*-\s*\[\s*[xX]?\s*\]\s*(?:\*\*)?사용자 승인 완료(?:\*\*)?'
+APPROVAL_LINE=r'(?m)^[ \t]*-[ \t]*\[[ \t]*[xX]?[ \t]*\][ \t]*(?:\*\*)?사용자 승인 완료(?:\*\*)?'
 
 
 def approve_in_chat(plan,kind,by,quote):
@@ -80,14 +80,19 @@ def approve_in_chat(plan,kind,by,quote):
     missing=m.validate_plan_content(text,kind)
     if missing:
         raise ValueError('plan incomplete; fill these sections before approval: '+m.describe_missing(missing))
+    placeholder=m.find_placeholder(text)
+    if placeholder:
+        raise ValueError(f'plan still has the template placeholder "{placeholder.group(0)[:60]}"; fill it before approval')
     if not by.strip() or not quote.strip():
         raise ValueError('approved-by and quote cannot be blank')
     when=datetime.now(timezone.utc)
     note=f'- [x] 사용자 승인 완료 — {by}, {when.strftime("%Y-%m-%d %H:%M UTC")}, 채팅 승인: "{quote.strip()}"'
     hidden=m.hidden_spans(text)  # never tick an example box inside a comment or code block
-    line=next((x for x in re.finditer(APPROVAL_LINE+r'[^\n]*',text) if not any(a<=x.start()<b for a,b in hidden)),None)
-    if line:
-        text=text[:line.start()]+note+text[line.end():]
+    lines=[x for x in re.finditer(APPROVAL_LINE+r'[^\n]*',text) if not any(a<=x.start()<b for a,b in hidden)]
+    if lines:  # the first approval line carries the note; any other one is ticked too, so none stays unticked
+        for x in reversed(lines[1:]):
+            text=text[:x.start()]+re.sub(r'\[[ \t]*\]','[x]',x.group(0),count=1)+text[x.end():]
+        text=text[:lines[0].start()]+note+text[lines[0].end():]
     else:
         text=text.rstrip('\n')+'\n\n'+note+'\n'
     plan.write_text(text,encoding='utf-8')

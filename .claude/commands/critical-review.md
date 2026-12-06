@@ -13,7 +13,7 @@ args: target
 
 1. 대상 텍스트를 확정한다(프로토콜 §1).
 2. 리뷰어를 `AskUserQuestion`으로 선택받는다 (multiSelect, 최소 1개). **OpenRouter 모델 4종을 개별 옵션으로 제시**하고 **~2개 선택을 권장**한다(비용·다양성 — 서로 다른 계열로):
-   - `minimax/minimax-m3` · `z-ai/glm-5.2` · `qwen/qwen3.7-max` · `deepseek/deepseek-v4-pro` (OpenRouter, `scripts/critical_models.txt`)
+   - the OpenRouter models listed in `scripts/critical_models.txt` (the one list; `manuwright models` shows what is live and its cost)
    - `Claude` (Claude Code면 서브에이전트 / Codex·셸이면 `--include-claude`) · `Codex`
 3. 병렬 공격(프로토콜 §1·§2) — **선택된 리뷰어만**:
    - Claude → (Claude Code) Agent 새 서브에이전트(fresh context) / (Codex·셸) `--include-claude`.

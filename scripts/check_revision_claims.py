@@ -18,6 +18,18 @@ from typing import NamedTuple
 ROOT = Path(__file__).resolve().parents[1]
 CHANGE_RE = re.compile(r"\[CHANGE\](.*?)\[/CHANGE\]", flags=re.IGNORECASE | re.DOTALL)
 REV_RE = re.compile(r"REV\d+", flags=re.IGNORECASE)
+HIDDEN_RE = re.compile(r"<!--.*?(?:-->|\Z)|```.*?(?:```|\Z)|~~~.*?(?:~~~|\Z)", flags=re.DOTALL)
+
+
+def shown(text: str) -> str:
+    """What a reader (and the DOCX build) sees: HTML comments and code fences removed. A change hidden in a
+    comment is not a revision, and a [CHANGE] block inside a comment is an example, not a claim."""
+    return HIDDEN_RE.sub("", text)
+
+
+def sentences(text: str) -> list[str]:
+    return [s for s in (normalize_for_compare(part) for part in re.split(r"(?<=[.!?])\s+|\n\s*\n|\n(?=\s*[#|>-])", text))
+            if s]
 
 
 class ChangeClaim(NamedTuple):
@@ -117,6 +129,7 @@ def parse_fields(block_text: str) -> dict[str, str]:
 
 
 def parse_change_blocks(response_text: str) -> list[ChangeClaim]:
+    response_text = shown(response_text)
     matches = list(CHANGE_RE.finditer(response_text))
     claims: list[ChangeClaim] = []
 
@@ -177,9 +190,8 @@ def dedupe_paths(paths: list[Path]) -> list[Path]:
 
 def normalize_section_stem(section: str, revision_id: str) -> str:
     stem = Path(section).stem if section else ""
-    if revision_id:
-        stem = re.sub(rf"_{re.escape(revision_id)}$", "", stem, flags=re.IGNORECASE)
-    return stem
+    # any _REVn suffix: a response outside revision/REVn/ (review/response_letter.md) still names 05_results_REV1
+    return re.sub(r"_REV\d+$", "", stem, flags=re.IGNORECASE)
 
 
 def resolve_revised_section_path(claim: ChangeClaim, response_path: Path, draft_root: Path) -> Path | None:
@@ -235,13 +247,14 @@ def resolve_original_section_path(claim: ChangeClaim, response_path: Path, draft
     # Reconstruct the preceding submission overlay: newest earlier revision
     # containing this section, then the initial draft. Never compare REV2 to
     # the initial draft when REV1 already changed the section.
+    paper = paper_root(draft_root)
     if revision_id:
         number = int(revision_id[3:])
         for previous in range(number - 1, 0, -1):
             folder = draft_root / "revision" / f"REV{previous}"
             for name in (f"{base_stem}_REV{previous}.md", f"{base_stem}.md"):
                 candidate = folder / name
-                if candidate.is_file():
+                if candidate.is_file() and candidate.resolve().is_relative_to(paper):  # never outside the paper
                     return candidate
     section_path = Path(section)
     candidates: list[Path] = []
@@ -258,7 +271,6 @@ def resolve_original_section_path(claim: ChangeClaim, response_path: Path, draft
     else:
         candidates.append(draft_root / f"{base_stem}.md")
 
-    paper = paper_root(draft_root)
     for candidate in dedupe_paths(candidates):
         if candidate.exists() and candidate.resolve().is_relative_to(paper):  # never a file outside the paper
             return candidate
@@ -315,7 +327,7 @@ def check_claim(
         )
         return failures, warnings
 
-    revised_text = revised_path.read_text(encoding="utf-8")
+    revised_text = shown(revised_path.read_text(encoding="utf-8"))
     revised_norm = normalize_for_compare(revised_text)
 
     for term in claim.expected_terms:
@@ -354,7 +366,7 @@ def check_claim(
         else:
             warnings.append(warning)
     else:
-        original_text = original_path.read_text(encoding="utf-8")
+        original_text = shown(original_path.read_text(encoding="utf-8"))
         if normalize_for_compare(original_text) == revised_norm:
             failures.append(
                 CheckFailure(
@@ -364,6 +376,31 @@ def check_claim(
                     "Apply the claimed manuscript revision or remove the change claim from the response.",
                 )
             )
+        else:
+            # The claimed change must be in what changed: a sentence that was already there does not prove a
+            # revision just because another sentence of the section changed.
+            before = set(sentences(original_text))
+            changed = " ".join(x for x in sentences(revised_text) if x not in before)
+            quote = [x for x in sentences(claim.revised_text)] if claim.revised_text else []
+            if quote and not any(x in changed or (changed and changed in x) for x in quote):
+                failures.append(
+                    CheckFailure(
+                        claim.comment_id,
+                        claim.section,
+                        "revised text quoted in response was already in the original section",
+                        "Quote the sentence that was actually added or changed, or mark the response as pointing "
+                        "to existing text instead of a change.",
+                    )
+                )
+            elif not quote and not any(normalize_for_compare(t) in changed for t in claim.expected_terms):
+                failures.append(
+                    CheckFailure(
+                        claim.comment_id,
+                        claim.section,
+                        "none of the expected terms is in the changed text; they were already in the original",
+                        "List terms from the sentences that were actually added or changed.",
+                    )
+                )
 
     return failures, warnings
 

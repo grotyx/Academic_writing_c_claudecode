@@ -35,6 +35,7 @@ class GateEntry(NamedTuple):
     fields: dict[str, str]
     checks: dict[str, str]
     provenance: dict[str, str]
+    duplicates: tuple[str, ...] = ()  # keys written twice in one block (the later value used to win silently)
 
 
 class GateIssue(NamedTuple):
@@ -151,6 +152,7 @@ def parse_gate_entry(text: str) -> GateEntry:
     fields: dict[str, str] = {}
     checks: dict[str, str] = {}
     provenance: dict[str, str] = {}
+    duplicates: list[str] = []
     current_block: str | None = None
 
     for raw_line in text.splitlines():
@@ -163,6 +165,8 @@ def parse_gate_entry(text: str) -> GateEntry:
         if top_match and not raw_line.startswith((" ", "\t")):
             key = normalize_key(top_match.group(1))
             value = strip_inline_comment(top_match.group(2))
+            if key in fields:
+                duplicates.append(key)
             fields[key] = value
             current_block = key if key in NESTED_BLOCKS else None
             continue
@@ -172,6 +176,9 @@ def parse_gate_entry(text: str) -> GateEntry:
             if nested_match:
                 nested_key = normalize_key(nested_match.group(1))
                 nested_value = strip_inline_comment(nested_match.group(2))
+                target = checks if current_block == "checks" else provenance if current_block == "provenance" else None
+                if target is not None and nested_key in target:
+                    duplicates.append(f"{current_block}.{nested_key}")
                 if current_block == "checks":
                     checks[nested_key] = normalize_status(nested_value)
                 elif current_block == "provenance":  # keep the raw value (hex digest)
@@ -181,7 +188,7 @@ def parse_gate_entry(text: str) -> GateEntry:
             if raw_line and not raw_line.startswith((" ", "\t")):
                 current_block = None
 
-    return GateEntry(fields=fields, checks=checks, provenance=provenance)
+    return GateEntry(fields=fields, checks=checks, provenance=provenance, duplicates=tuple(duplicates))
 
 
 def split_gate_blocks(text: str) -> list[str]:
@@ -304,6 +311,10 @@ def check_gate(
     else:
         entry = entries[0] if entries else GateEntry({}, {}, {})
 
+    duplicate_issues = [GateIssue(gate_path, key, f"{key} is recorded twice in one gate block",
+                                  "Keep one value per key; record another review round as its own block.")
+                        for key in dict.fromkeys(entry.duplicates)]
+    failures.extend(duplicate_issues)
     status = normalize_status(entry.fields.get("status", ""))
     if status != "PASS":
         reason = f"status is {status or 'missing'}"
@@ -390,14 +401,30 @@ def check_gate(
         return (path if path.is_absolute() else (base_dir or ROOT) / path).resolve()
 
     declared = entry.fields.get("artifact", "")
-    bound_paths = [("provenance.artifact", path) for label, path in verify_hashes or []
+    # revision_claims reads the response letter, not the section: it is bound to the letter the gate recorded
+    # (response: <path>, or the --verify-hash response= file), every other check to the declared artifact.
+    response = entry.fields.get("response", "") or next(
+        (str(path) for label, path in verify_hashes or [] if normalize_key(label) == "response"), "")
+    bound_paths = [("provenance.artifact", path, declared) for label, path in verify_hashes or []
                    if normalize_key(label) == "artifact"]
-    bound_paths += [("cross_check." + label, path) for label, path in cross_checks or []]
-    for field, path in bound_paths:
-        if not declared or resolved_path(declared) != resolved_path(path):
+    bound_paths += [("cross_check." + label, path, response if normalize_key(label) == "revision_claims" else declared)
+                    for label, path in cross_checks or []]
+    for field, path, expected in bound_paths:
+        if not expected or resolved_path(expected) != resolved_path(path):
             failures.append(GateIssue(gate_path, field,
-                f"artifact mismatch: ledger declares {declared or '<missing>'}, checker targets {path}",
-                "Use the declared artifact for both freshness and live verification."))
+                f"artifact mismatch: ledger declares {expected or '<missing>'}, checker targets {path}",
+                "Use the declared artifact (the response letter for revision_claims) for both freshness and "
+                "live verification."))
+    # The ledger is text anyone can edit: a path written in it must not make the checker read (and report the
+    # hash of) a file outside the paper folder. Paths given on the command line are the caller's own choice.
+    paper = Path(base_dir or ROOT).resolve()
+    chosen = {resolved_path(path) for _, path in list(verify_hashes or []) + list(cross_checks or [])}
+    for label in ("artifact", "response"):
+        written = entry.fields.get(label, "")
+        if written and resolved_path(written) not in chosen and not resolved_path(written).is_relative_to(paper):
+            failures.append(GateIssue(gate_path, label, f"{written} is outside the paper folder {paper}",
+                                      "Gate only files inside the paper folder."))
+            return GateCheckResult(False, failures, entry)
 
     # Freshness / provenance: a PASS is only valid for the artifact state it was
     # recorded against. Re-hash each tracked file and compare to the digest the

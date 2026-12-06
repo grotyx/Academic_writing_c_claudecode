@@ -32,14 +32,14 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from plan_validation import has_checked_approval, validate_plan_content, approval_problem, describe_missing
+from plan_validation import has_checked_approval, validate_plan_content, approval_problem, describe_missing, find_placeholder
 
 # Tools that can create or modify files in Claude Code.
 WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "apply_patch")  # apply_patch = Codex
 
 # Manuscript section files: 01_title.md ... 09_figure_legends.md (basename only,
 # anchored on a leading slash so e.g. draft_plan.md / table_1.md never match).
-SECTION_RE = re.compile(r"/0[1-9]_[^/]*\.md$", re.IGNORECASE)
+SECTION_RE = re.compile(r"/\d+_[^/]*\.md$", re.IGNORECASE)  # 01_title ... 10_appendix, 1_introduction
 # Analysis scripts: .../data/py/x.py or .../data/<paper>/py/x.py
 # Since v1.10.10 also R scripts, notebooks and scripts directly in data/ or data/<paper>/.
 ANALYSIS_SCRIPT_RE = re.compile(r"/data/(?:.+/)?[^/]*\.(?:py|r|rmd|qmd|ipynb)$", re.IGNORECASE)
@@ -47,17 +47,8 @@ SCRIPT_FOLDERS = {"py", "r", "scripts", "code"}
 # Unnumbered section files (drafts/results.md, drafts/discussion_REV1.md): the section name itself, so
 # drafts/table_2_results.md or drafts/discussion_notes.md (Phase 2 tables, notes) are not sections.
 UNNUMBERED_SECTION_RE = re.compile(
-    r"/(?:title|abstract|introduction|methods|results|discussion|conclusions?)(?:_rev\d+)?\.md$", re.IGNORECASE)
-PLACEHOLDER_RE = re.compile(
-    r"\[[^\]]*(?:작성|기술|입력|기준|변수|검정법|선택 근거|목적|내용|키워드|"
-    r"필요|설명|filename|n rows|n columns|var|fig_|Bar/Box|Additional Analysis|"
-    r"귀무가설|대립가설)[^\]]*\]",
-    re.IGNORECASE,
-)
-SAMPLE_SIZE_PLACEHOLDER_RE = re.compile(
-    r"(?im)^\s*(?:\*\*Expected Sample Size:\*\*\s*)?\[N\]\s*$"
-)
-PERCENT_PLACEHOLDER_RE = re.compile(r"\[%\]")
+    r"/(?:main_)?(?:title|abstract|introduction|methods|results|discussion|conclusions?|manuscript)(?:_rev\d+)?\.md$",
+    re.IGNORECASE)
 # A plan counts as approved only with an explicitly CHECKED approval box (plan_validation.has_checked_approval,
 # the one definition harness verify and `manuwright approve` use too). A plan that omits the line altogether is
 # not approved (CLAUDE.md Rule 9: an unchecked or missing approval is not a plan).
@@ -75,8 +66,7 @@ def plan_problem(plan: Path, kind: str | None = None) -> str | None:
         text = plan.read_text(encoding="utf-8")
     except Exception:
         return "unreadable"
-    placeholder = next((m for r in (PLACEHOLDER_RE, SAMPLE_SIZE_PLACEHOLDER_RE, PERCENT_PLACEHOLDER_RE)
-                        for m in [r.search(text)] if m), None)
+    placeholder = find_placeholder(text)  # the same rule `manuwright approve` and harness verify use
     if placeholder:
         line = text.count("\n", 0, placeholder.start()) + 1
         return (f"unresolved template: line {line} still has the placeholder "
@@ -180,20 +170,29 @@ def strict_style(event: dict, raw_path: str, target: str | None = None) -> str |
     )
 
 
+def paper_folder(data: Path, target: Path) -> Path:
+    """The folder whose analysis_plan.md governs this script: data/<paper>/ in a multi-paper project (a folder named
+    paper..., or one with its own plan, drafts/<paper>/ or results/<paper>/), else data/ itself."""
+    below = target.relative_to(data).parts
+    if len(below) > 1 and below[0].lower() not in SCRIPT_FOLDERS:
+        name = below[0]
+        if (re.match(r"paper", name, re.I) or (data / name / "analysis_plan.md").exists()
+                or (data.parent / "drafts" / name).is_dir() or (data.parent / "results" / name).is_dir()):
+            return data / name
+    return data
+
+
 def analysis_plan_for(target: Path) -> Path:
-    """The nearest analysis_plan.md from the script's folder up to data/ (data/paper1/py/models/x.py may use
-    data/paper1/analysis_plan.md). None existing: the expected one for the reply (data/<paper>/ or data/)."""
-    folders = []
+    """The nearest analysis_plan.md from the script's folder up to its paper folder (data/paper1/py/models/x.py may
+    use data/paper1/analysis_plan.md, never data/analysis_plan.md, which belongs to another study: Rule 7 asks for a
+    plan per paper). None existing: the expected one for the reply."""
+    data = next((f for f in target.parents if f.name.lower() == "data"), target.parent)
+    paper = paper_folder(data, target) if target.is_relative_to(data) else data
     for folder in target.parents:
-        folders.append(folder)
-        if folder.name.lower() == "data":
-            break
-    for folder in folders:
         if (folder / "analysis_plan.md").exists():
             return folder / "analysis_plan.md"
-    data = folders[-1]
-    below = target.relative_to(data).parts
-    paper = data / below[0] if len(below) > 1 and below[0].lower() not in SCRIPT_FOLDERS else data
+        if folder == paper:
+            break
     return paper / "analysis_plan.md"
 
 

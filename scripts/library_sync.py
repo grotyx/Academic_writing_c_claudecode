@@ -258,8 +258,29 @@ def notes_block(limit: int = 40) -> str:
 
 # --- files: anchors, style spec, team profile ---------------------------------------------
 
+def contained(path: Path, base: Path) -> bool:
+    """path is inside base with no symbolic link on the way: a link in a paper folder (profile -> elsewhere) must
+    never make the sync write the author's profile, or read a file, outside the paper or the library."""
+    try:
+        parts = path.relative_to(base).parts
+    except ValueError:
+        return False
+    current = base
+    for part in parts:
+        current = current / part
+        if current.is_symlink():
+            return False
+    return path.resolve().is_relative_to(base.resolve())
+
+
 def file_pairs(root: Path):
-    """(label, paper file, library file) for the files that sync as whole files."""
+    """(label, paper file, library file) for the files that sync as whole files; never one behind a link."""
+    for label, here, there in _file_pairs(root):
+        if contained(here, root) and contained(there, library()):
+            yield label, here, there
+
+
+def _file_pairs(root: Path):
     for kind in KINDS:
         names = {p.name for p in (root / 'Style' / kind).glob('*.md')} | {p.name for p in (writing() / kind).glob('*.md')}
         for name in sorted(names):

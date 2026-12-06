@@ -87,6 +87,7 @@ class CoverageResult(NamedTuple):
 def blank_code(text: str) -> str:
     """Blank code fences and inline code, preserving line numbers (cf. check_crossrefs)."""
     text = FENCE_RE.sub(lambda match: "\n" * match.group(0).count("\n"), text)
+    text = re.sub(r"<!--.*?(?:-->|\Z)", lambda match: "\n" * match.group(0).count("\n"), text, flags=re.S)
     return INLINE_CODE_RE.sub(lambda match: " " * len(match.group(0)), text)
 
 

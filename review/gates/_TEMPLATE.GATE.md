@@ -119,10 +119,10 @@ Draft section gate (freshness + cross-check — `results` because this section c
 python scripts/check_gate.py review/gates/phase_04_draft.GATE.md --artifact drafts/05_results.md --require-check constraint --require-check citation --require-check numbers --require-check logic --verify-hash artifact=drafts/05_results.md --verify-hash results=results/table2_outcomes.csv --cross-check citation=drafts/05_results.md --cross-check numbers=drafts/05_results.md --results results
 ```
 
-Revision gate (evidence + results freshness required — a revision round changes both):
+Revision gate (evidence + results freshness required — a revision round changes both). `revision_claims` re-reads the response letter, so it is bound to the `response` hash (or a `response:` line), not to `artifact`:
 
 ```powershell
-python scripts/check_gate.py review/gates/phase_08_revision.GATE.md --require-check constraint --require-check revision_claims --require-check response_alignment --require-check citation --require-check numbers --verify-hash artifact=drafts/revision/REV1/05_results_REV1.md --verify-hash evidence=knowledge/evidence.md --verify-hash results=results/table2_outcomes.csv --cross-check revision_claims=drafts/revision/REV1/response_letter_REV1.md
+python scripts/check_gate.py review/gates/phase_08_revision.GATE.md --require-check constraint --require-check revision_claims --require-check response_alignment --require-check citation --require-check numbers --verify-hash artifact=drafts/revision/REV1/05_results_REV1.md --verify-hash response=drafts/revision/REV1/response_letter_REV1.md --verify-hash evidence=knowledge/evidence.md --verify-hash results=results/table2_outcomes.csv --cross-check revision_claims=drafts/revision/REV1/response_letter_REV1.md
 ```
 
 ## FAIL Example

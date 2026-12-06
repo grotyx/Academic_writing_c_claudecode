@@ -1,0 +1,292 @@
+"""v1.10.16: findings of the Codex Astra and AGY Carbon reviews of v1.10.15 (261206). Synthetic data only."""
+import json
+import os
+from pathlib import Path
+
+import pytest
+
+from harness.project import checker, engine_problem, load_project, verify
+from harness.results import digest
+from tests.test_enforce_gates import ANALYSIS_CONTENT, DRAFT_CONTENT, load_module
+from tests.test_harness import project, put  # noqa: F401  (fixture)
+
+ROOT = Path(__file__).resolve().parents[1]
+GATES = load_module()
+PLAN = checker('plan_validation')
+NUM = checker('check_numbers')
+
+
+# --- plans and approvals -------------------------------------------------------------------------
+
+@pytest.mark.parametrize('text', ['<!-- do not tick --> - [x] 사용자 승인 완료\n',
+                                  '`example:` - [x] 사용자 승인 완료\n',
+                                  '- [x] 사용자 승인 완료\n- [] 사용자 승인 완료\n'])
+def test_hidden_or_second_box_is_not_an_approval(text):
+    assert not PLAN.has_checked_approval(text)
+
+
+def test_citation_tag_with_var_is_not_a_placeholder():
+    plan = DRAFT_CONTENT.replace('registered trial.', 'registered trial [EVID:vargas_2020].')
+    assert PLAN.find_placeholder(plan) is None and PLAN.validate_plan_content(plan, 'draft') == []
+
+
+def test_unfilled_template_fails_everywhere():
+    template = (ROOT / 'docs/draft_plan_template.md').read_text(encoding='utf-8')
+    filled = template.replace('[작성]', 'Carbon fiber implants reduce CT artifact.', 1)
+    assert PLAN.find_placeholder(filled) is not None
+    assert PLAN.validate_plan_content(filled, 'draft')  # empty claim table and outlines are not content
+
+
+def test_approve_ticks_every_open_box(tmp_path):
+    from harness.__main__ import approve_in_chat
+    plan = put(tmp_path / 'drafts/draft_plan.md', DRAFT_CONTENT + '\n- [ ] 사용자 승인 완료\n\n- [ ] 사용자 승인 완료\n')
+    approve_in_chat(plan, 'draft', 'Synthetic author', '승인')
+    assert PLAN.has_checked_approval(plan.read_text(encoding='utf-8'))
+
+
+def test_another_papers_plan_does_not_cover_a_second_paper(tmp_path):
+    put(tmp_path / 'data/analysis_plan.md', ANALYSIS_CONTENT + '\n- [x] 사용자 승인 완료\n')
+    event = {'tool_name': 'Write', 'cwd': str(tmp_path),
+             'tool_input': {'file_path': 'data/paper2_followup/py/main.py', 'content': 'x'}}
+    assert 'Rule 7' in (GATES.decide(event) or '')
+    event['tool_input']['file_path'] = 'data/py/main.py'
+    assert GATES.decide(event) is None
+
+
+@pytest.mark.parametrize('name', ['1_introduction.md', '10_appendix.md', 'main_results.md', 'manuscript.md'])
+def test_more_section_names_need_the_plan(tmp_path, name):
+    event = {'tool_name': 'Write', 'cwd': str(tmp_path), 'tool_input': {'file_path': f'drafts/{name}', 'content': 'x'}}
+    assert 'Rule 8' in (GATES.decide(event) or '')
+
+
+# --- project manifest ----------------------------------------------------------------------------
+
+def test_default_state_cannot_be_an_input(project):  # noqa: F811
+    config = json.loads(project.read_text(encoding='utf-8'))
+    put(project.parent / 'review/state.json', {})
+    put(project, dict(config, dependencies=['review/state.json']))
+    with pytest.raises(ValueError, match='state must be'):
+        load_project(project)
+
+
+def test_engine_pin_is_padded_and_strict():
+    assert engine_problem('==1.10', '1.10.0') is None
+    assert engine_problem('>1.10', '1.10.0')
+    assert engine_problem('>=latest', '1.10.15')
+
+
+@pytest.mark.parametrize('value', [True, '   '])
+def test_not_applicable_needs_a_written_reason(project, value):  # noqa: F811
+    config = json.loads(project.read_text(encoding='utf-8'))
+    put(project, dict(config, numbers_not_applicable=value))
+    with pytest.raises(ValueError, match='written reason'):
+        load_project(project)
+
+
+def test_comments_without_a_response_letter_are_refused(project):  # noqa: F811
+    config = json.loads(project.read_text(encoding='utf-8'))
+    put(project.parent / 'review/comments.md', '## Reviewer 1\n### Comment 1.1\nFix.\n')
+    put(project, dict(config, comments='review/comments.md'))
+    with pytest.raises(ValueError, match='response'):
+        load_project(project)
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symlinks need privileges on Windows')
+def test_snapshot_skips_a_results_link_out_of_the_paper(project, tmp_path_factory):  # noqa: F811
+    outside = tmp_path_factory.mktemp('outside') / 'secret.csv'
+    outside.write_text('x\n1\n', encoding='utf-8')
+    (project.parent / 'results/link.csv').symlink_to(outside)
+    snap = checker('check_numbers')  # noqa: F841  (the checker skips it too)
+    from harness.project import snapshot
+    assert 'results/link.csv' not in snapshot(*load_project(project))
+
+
+# --- numbers -------------------------------------------------------------------------------------
+
+def numbers(tmp_path, text, csv):
+    put(tmp_path / 'results/r.csv', csv)
+    put(tmp_path / 'a.md', text + '\n')
+    return NUM.check_numbers([tmp_path / 'a.md'], results_dir=tmp_path / 'results')
+
+
+@pytest.mark.parametrize('text,csv', [
+    ('The concentration was 0.1.', 'concentration\n<0.1\n'),                 # a bound is not a value
+    ('The rate was 0.0000000000009.', 'rate\n0.0000000000001\n'),           # nine times off
+    ('We observed 0 deaths.', 'metric,p_value\nrow,0.023\n'),               # rounding to zero
+    ('There was 1 reoperation.', 'metric,or\nrow,0.72\n'),                  # a count from a ratio
+])
+def test_wrong_numbers_fail(tmp_path, text, csv):
+    assert not numbers(tmp_path, text, csv).passed
+
+
+def test_huge_and_tiny_values_do_not_crash(tmp_path):
+    assert numbers(tmp_path, 'The count was 2.', 'a,b\n1e30,2\n').passed
+    assert numbers(tmp_path, 'Association was found (*p* = 1.2e-29).', 'p\n1.2e-29\n').passed
+
+
+def test_p_for_trend_and_short_table_rule(tmp_path):
+    assert numbers(tmp_path, 'Dose response (*P* for trend < 0.001).', 'p_trend\n0.0003\n').passed
+    table = '| Outcome | P value |\n|-|-|\n| Pain | <0.001 |'
+    assert numbers(tmp_path, table, 'outcome,p\npain,0.0003\n').passed
+
+
+def test_censored_value_supports_the_same_bound(tmp_path):
+    assert numbers(tmp_path, 'Events were rare (<5 per group).', 'events\n<5\n').passed
+
+
+# --- revision, blind review, gate ----------------------------------------------------------------
+
+def revision_paper(tmp_path, original, revised, claim):
+    put(tmp_path / 'drafts/04_methods.md', original)
+    put(tmp_path / 'drafts/revision/REV1/04_methods_REV1.md', revised)
+    return put(tmp_path / 'drafts/revision/REV1/response_letter_REV1.md',
+               '## Reviewer 1\n### Comment 1.1\nQ.\n**Response:** Done.\n[CHANGE]\ncomment_id: 1.1\nsection: 04_methods\n'
+               f'{claim}\n[/CHANGE]\n')
+
+
+def test_a_change_hidden_in_a_comment_is_not_a_revision(tmp_path):
+    rc = checker('check_revision_claims')
+    letter = revision_paper(tmp_path, '# Methods\nWe analyzed 100 patients.\n',
+                            '# Methods\nWe analyzed 100 patients.\n<!-- propensity score; sensitivity -->\n',
+                            'expected_terms: propensity score; sensitivity')
+    assert not rc.check_revision_claims(letter, strict=True).passed
+
+
+def test_a_sentence_that_was_already_there_is_not_the_change(tmp_path):
+    rc = checker('check_revision_claims')
+    letter = revision_paper(tmp_path, '# Methods\nMissing observations were excluded.\n',
+                            '# Methods\nMissing observations were excluded. Enrollment ended in March.\n',
+                            'expected_terms: Missing observations\nRevised text: Missing observations were excluded.')
+    assert not rc.check_revision_claims(letter, strict=True).passed
+
+
+def test_blind_verdict_needs_a_quoted_anchor_and_a_rebuilt_packet_starts_fresh(tmp_path):
+    blind = checker('blind_review')
+    put(tmp_path / 'orig/04_methods.md', '# Methods\nUnchanged.\n')
+    put(tmp_path / 'rev/04_methods_REV1.md', '# Methods\nUnchanged. Power was calculated.\n')
+    comments = put(tmp_path / 'comments.md', 'Reviewer #1:\nComment 1) Add power calculation.\n')
+    out = tmp_path / 'pkt'
+    blind.packet(comments, tmp_path / 'orig', tmp_path / 'rev', out)
+    (out / 'verdicts.md').write_text('## R1-C1\nexpectation: power stated\nblind_verdict: FULLY\nanchor: see methods\n'
+                                     'final_verdict: FULLY\nbasis:\nnew_issue: none\n', encoding='utf-8')
+    assert any('anchor' in p for p in blind.check(out / 'verdicts.md'))
+    put(tmp_path / 'rev/04_methods_REV1.md', '# Methods\nPower was calculated for 80%.\n')
+    blind.packet(comments, tmp_path / 'orig', tmp_path / 'rev', out)
+    assert 'see methods' not in (out / 'verdicts.md').read_text(encoding='utf-8')
+    assert list(tmp_path.glob('pkt.verdicts.superseded-*.md'))
+
+
+def test_gate_rejects_duplicate_checks_and_outside_paths(tmp_path):
+    gate = checker('check_gate')
+    art = put(tmp_path / 'a.md', '# A\n')
+    ledger = put(tmp_path / 'g.GATE.md', f'artifact: a.md\nstatus: PASS\nchecks:\n  logic: FAIL\n  logic: PASS\n')
+    result = gate.check_gate(ledger, max_round=2, base_dir=tmp_path)
+    assert not result.passed and any('twice' in f.reason for f in result.failures)
+    put(tmp_path.parent / 'secret.txt', 'x')
+    ledger.write_text('artifact: ../secret.txt\nstatus: PASS\nprovenance:\n  artifact: ' + '0' * 64 + '\n',
+                      encoding='utf-8')
+    result = gate.check_gate(ledger, max_round=2, base_dir=tmp_path)
+    assert any('outside the paper' in f.reason for f in result.failures)
+    assert not any('stale' in f.reason for f in result.failures)  # its hash is never computed or shown
+    assert art.exists()
+
+
+def test_revision_gate_binds_revision_claims_to_the_letter(tmp_path):
+    gate = checker('check_gate')
+    sec, resp = put(tmp_path / 'sec.md', '# R\n'), put(tmp_path / 'resp.md', '# L\n')
+    ledger = put(tmp_path / 'g.GATE.md', f'artifact: sec.md\nstatus: PASS\nprovenance:\n  artifact: {digest(sec)}\n'
+                 f'  response: {digest(resp)}\nchecks:\n  revision_claims: PASS\n')
+    result = gate.check_gate(ledger, max_round=2, base_dir=tmp_path,
+                             verify_hashes=[('artifact', sec), ('response', resp)],
+                             cross_checks=[('revision_claims', resp)])
+    assert not any('mismatch' in f.reason for f in result.failures)
+
+
+# --- build, references, style, library ------------------------------------------------------------
+
+def test_submission_check_sees_tracked_tables_and_inline_code(project):  # noqa: F811
+    from harness.build import build_problems
+    config = json.loads(project.read_text(encoding='utf-8'))
+    put(project.parent / 'drafts/manuscript_old.md', '# Results\n\nOld prose.\n')
+    put(project.parent / 'drafts/05_results.md', '# Results\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\nMean `925`.\n')
+    problems = build_problems(project.parent, dict(config, tracked_baseline='drafts/manuscript_old.md'))
+    assert any('tables' in p for p in problems) and any('inline code' in p for p in problems)
+
+
+def test_response_letter_drops_lowercase_change_blocks_and_comments(tmp_path):
+    pytest.importorskip('docx')
+    from docx import Document
+    letter = put(tmp_path / 'resp.md', '## Reviewer 1\n### Comment 1.1\nQ.\n**Response:** Done. <!-- internal note -->\n'
+                 '[change]\nsection: 05_results\n[/change]\n')
+    out = checker('compile_response_docx').compile_docx(letter, tmp_path / 'r.docx')
+    text = ' '.join(p.text for p in Document(out).paragraphs)
+    assert 'internal' not in text and 'section:' not in text
+
+
+def test_reference_pages_and_doi():
+    styles = checker('journal_styles')
+    assert styles.pages('1-10', 'abbrev-hyphen') == '1-10'
+    assert styles.pages('1-105', 'abbrev-hyphen') == '1-105'
+    assert styles.pages('1741-1749', 'abbrev-hyphen') == '1741-9'
+
+
+def test_crossref_range_order_and_long_supplement_label(tmp_path):
+    cr = checker('check_crossrefs')
+    path = put(tmp_path / 'a.md', 'Tables 1, 2-4 show it. See Supplementary Digital Content, Table 7.\n')
+    mentions = cr.find_mentions(path)
+    assert cr.first_mention_order(mentions, 'table') == [1, 2, 3, 4]
+
+
+def test_preserve_catches_exponent_inequality_and_plural_labels():
+    style = checker('academic_style')
+    assert style.preserve_problems('Estimate 1e-5.', 'Estimate 1e5.')
+    assert style.preserve_problems('p <.5', 'p >.5')
+    assert style.preserve_problems('See Tables 1 and 2.', 'See Figures 1 and 2.')
+
+
+def test_learned_rules_never_carry_punctuation():
+    style = checker('academic_style')
+    subs, dels = style.edit_changes('Patients had pain, fever, and chills.', 'Patients had fever and chills.')
+    assert not any(',' in key for key in list(subs) + list(dels))
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='symlinks need privileges on Windows')
+def test_library_sync_never_writes_through_a_link(tmp_path, monkeypatch):
+    sync = checker('library_sync')
+    home, paper, outside = tmp_path / 'home', tmp_path / 'paper', tmp_path / 'outside'
+    put(home / 'library/profile/authors.md', 'PRIVATE\n')
+    paper.mkdir()
+    outside.mkdir()
+    (paper / 'profile').symlink_to(outside)
+    monkeypatch.setenv('MANUWRIGHT_HOME', str(home))
+    sync.sync(paper, 'pull')
+    assert not (outside / 'authors.md').exists()
+
+
+def test_new_paper_gitignore_keeps_private_files_local():
+    from manuwright.lifecycle import PAPER_GITIGNORE
+    for entry in ('profile/', 'Style/own/', 'data/**/*.csv', '.env'):
+        assert entry in PAPER_GITIGNORE
+
+
+def test_project_flag_with_equals_sign(tmp_path, monkeypatch, capsys):
+    from manuwright import cli
+    monkeypatch.chdir(tmp_path)
+    calls = []
+    monkeypatch.setattr(cli.subprocess, 'call', lambda cmd, **k: calls.append(cmd) or 0)
+    assert cli.main(['status', f'--project={tmp_path / "project.json"}']) == 0
+    assert '--project' in calls[0] and str(tmp_path / 'project.json') in calls[0]
+
+
+def test_independence_check_knows_the_claude_cli_default():
+    pytest.importorskip('requests')
+    review = checker('critical_review')
+    flagged = review.not_independent([('claude', None), ('claude', 'opus'), ('openrouter', 'z-ai/glm-5.3')],
+                                     'anthropic/claude-opus-5.5')
+    assert len(flagged) == 2
+
+
+def test_analysis_plan_template_has_missing_data():
+    import re
+    text = (ROOT / 'data/analysis_plan.md').read_text(encoding='utf-8')
+    assert re.search(r'^##.*Missing Data', text, re.M)  # the section the validator requires is in the template

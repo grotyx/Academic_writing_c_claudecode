@@ -24,7 +24,7 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
-from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal
+from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from pathlib import Path
 from typing import NamedTuple
 
@@ -67,14 +67,20 @@ def body_supports(abstract_token, body_tokens) -> bool:
     (most stats packages) and half-even (R/IEEE) tie-breaking are accepted.
     """
     quantum = Decimal(10) ** -abstract_token.decimals
-    target = Decimal(str(abstract_token.value)).quantize(quantum, rounding=ROUND_HALF_UP)
-    for body in body_tokens:
-        value = Decimal(str(body.value))
-        if any(
-            value.quantize(quantum, rounding=mode) == target
-            for mode in (ROUND_HALF_UP, ROUND_HALF_EVEN)
-        ):
-            return True
+    with localcontext() as ctx:
+        ctx.prec = 400  # a GWAS p of 1.2e-29 or a CSV 1e30 must not raise InvalidOperation
+        try:
+            target = Decimal(str(abstract_token.value)).quantize(quantum, rounding=ROUND_HALF_UP)
+        except InvalidOperation:
+            return False
+        for body in body_tokens:
+            try:
+                value = Decimal(str(body.value))
+                if value.is_finite() and any(value.quantize(quantum, rounding=mode) == target
+                                             for mode in (ROUND_HALF_UP, ROUND_HALF_EVEN)):
+                    return True
+            except InvalidOperation:
+                continue
     return False
 
 

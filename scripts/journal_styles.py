@@ -99,7 +99,8 @@ def pages(value: str, form: str) -> str:
     start, end = match.groups()
     if len(end) < len(start):  # expand MEDLINE "1741-9" first
         end = start[:len(start) - len(end)] + end
-    if form.startswith('abbrev'):
+    if form.startswith('abbrev') and len(start) == len(end) and int(start) < int(end):
+        # only digits of the same place drop ("1741-1749" -> "1741-9"); "1-10" and "1-105" stay whole
         i = 0
         while i < len(end) - 1 and start[i] == end[i]:
             i += 1
@@ -131,14 +132,15 @@ def render(meta: dict, style: dict) -> str:
     page = pages(meta['pages'], style['pages'])
     pattern = style['pattern']
     if pattern == 'springer':
-        text = f"{authors} ({meta['year']}) {title}. {journal} {meta['volume']}{issue}:{page}."
+        where = f"{meta['volume']}{issue}" + (f":{page}" if page else '')
+        text = f"{authors} ({meta['year']}) {title}. {journal}" + (f" {where}" if where else '') + "."
     else:
         sep = '; ' if pattern == 'lancet' else ';'
         colon = ': ' if pattern == 'lancet' else ':'
         journal_part = f'{journal}.' if pattern == 'vancouver' else journal
         vol = f"{sep}{meta['volume']}{issue}" if meta['volume'] else ''
         text = f"{authors}. {title}. {journal_part} {date}{vol}{colon + page if page else ''}."
-    doi = meta.get('doi')
+    doi = re.sub(r'^(?:https?://(?:dx\.)?doi\.org/|doi:\s*)', '', (meta.get('doi') or '').strip(), flags=re.I)
     if doi and style['doi'] == 'prefix':
         text += f' doi:{doi}'
     elif doi and style['doi'] == 'url':
