@@ -116,12 +116,17 @@ def section_of(path: Path) -> str | None:
 
 
 def nearest_spec(path: Path) -> Path | None:
-    p = path.resolve()
+    """style_spec.md beside the file or above it, up to the paper's drafts folder (any case) or the paper folder;
+    never one through a link."""
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from harness import paths
+    p = paths.lexical(path)
+    root = paths.paper_root(p.parent)
     for parent in [p.parent, *p.parents]:
         cand = parent / "style_spec.md"
-        if cand.is_file():
-            return cand
-        if parent.name == "drafts":
+        if cand.is_file() and not paths.linked(root or parent, cand):
+            return paths.real(cand)
+        if parent.name.lower() == "drafts" or parent == root:
             break
     return None
 

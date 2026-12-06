@@ -162,7 +162,8 @@ def _main(argv: list[str] | None = None) -> int:
     parser.add_argument('--evidence', default='knowledge/evidence.md')
     args = parser.parse_args(argv)
     # a folder means its manuscript files: plans map claims to sources, they do not make them
-    paths = [p for f in args.files for p in (sorted(q for q in Path(f).rglob('*.md') if not q.name.endswith('_plan.md'))
+    paths = [p for f in args.files for p in (sorted(q for q in Path(f).rglob('*') if q.is_file() and q.suffix.lower() == '.md'
+                                                     and not q.name.lower().endswith('_plan.md'))
                                              if Path(f).is_dir() else [Path(f)])]
     findings = check(paths, Path(args.evidence))
     for path, line, message in findings:

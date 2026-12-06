@@ -1,5 +1,15 @@
 # 変更履歴
 
+### v1.11.3 (261206)
+
+パス統合の第2段階。今後の規則: 論文(またはライブラリ)内でツールが書く・検査するパスにリンクがあれば、場合ごとに辿らず「実ファイルを置いてください」として拒否する。
+
+- `manuwright init` はリンク経由で書かない。`manuwright env` はリンクされた `data/` 経由で `requirements.txt`・`environment.lock.txt` を書かない。
+- ライブラリ: Word テンプレートをリンクされた `templates/` にコピーしない。`library writing add|import` はリンク経由で書かず、リンクされた元ファイルを飛ばす。新しい論文はリンクされた `Style/terminology.md` を登録しない。
+- Obsidian 取り込みはリンクされたノートを飛ばす。`check_style` は論文内だけで `style_spec.md` を探す。ライブラリ同期は論文内のファイルのみを review・signoff 記録とみなす。
+- `compile_response_docx.py` は論文の `output/[paper2/]revision/REVn/` に書く。`build` は `Revision/rev1/` でも `_REVn_` を付ける。`track-changes --project custom.json` はそのマニフェストを読む。
+- `init` はリンク先のシステムフォルダ(macOS `/etc` -> `/private/etc`)も認識。フォルダ検査は `.MD` も読む。
+
 ### v1.11.2 (261206)
 
 v1.11.1 に対する Codex Sol 6.2、Gemini 4 Neon の再レビュー指摘を修正した。

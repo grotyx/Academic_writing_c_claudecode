@@ -145,8 +145,8 @@ def iter_markdown_files(paths: list[Path]) -> list[Path]:
     for path in paths:
         if path.is_dir():
             # walking a folder: plans, style specs and pending rule lists are not manuscript text
-            files.extend(p for p in sorted(path.rglob("*.md"))
-                         if not p.name.endswith(("_plan.md", "style_spec.md", "pending_style_rules.md")))
+            files.extend(p for p in sorted(path.rglob("*")) if p.is_file() and p.suffix.lower() == ".md"
+                         and not p.name.lower().endswith(("_plan.md", "style_spec.md", "pending_style_rules.md")))
         elif path.is_file() and path.suffix.lower() == ".md":
             files.append(path)
     return files

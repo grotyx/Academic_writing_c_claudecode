@@ -72,7 +72,11 @@ def build(root, paper_id, run=subprocess.run):
     if not shutil.which('uv'):
         raise ValueError('uv is needed for the analysis environment: https://docs.astral.sh/uv/ '
                          '(macOS: brew install uv, or curl -LsSf https://astral.sh/uv/install.sh | sh)')
-    requirements = root / 'data' / 'requirements.txt'
+    from manuwright.cli import path_rules
+    rules = path_rules()
+    # a link on the way (data/ -> elsewhere) is refused: these files are written
+    requirements = rules.confined(root, root / 'data' / 'requirements.txt')
+    lock = rules.confined(root, root / 'data' / 'environment.lock.txt')
     if not requirements.exists():
         requirements.parent.mkdir(parents=True, exist_ok=True)
         requirements.write_text(DEFAULT_REQUIREMENTS, encoding='utf-8')
@@ -93,7 +97,7 @@ def build(root, paper_id, run=subprocess.run):
     frozen = run(['uv', 'pip', 'freeze', '--python', str(python_of(env))], check=True, capture_output=True, text=True,
                  encoding='utf-8', errors='replace')
     python_version, pandas_v, scipy_v, statsmodels_v = check.stdout.split()
-    (root / 'data' / 'environment.lock.txt').write_text(
+    lock.write_text(
         f'# Analysis environment for {paper_id}: Python {python_version}\n' + frozen.stdout, encoding='utf-8')
     print(f'Ready: Python {python_version}, pandas {pandas_v}, scipy {scipy_v}, statsmodels {statsmodels_v}.\n'
           f'Exact versions: data/environment.lock.txt. Run scripts with: manuwright run data/py/<script>.py')

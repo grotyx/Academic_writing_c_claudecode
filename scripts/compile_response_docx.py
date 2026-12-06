@@ -194,15 +194,20 @@ def compile_docx(input_path: Path, output_path: Path, keep_change_markers: bool 
 
 
 def default_output_path(input_path: Path, date_suffix: str) -> Path:
-    resolved = input_path.resolve()
-    try:
-        relative = resolved.relative_to((ROOT / "drafts" / "revision").resolve())
-        if len(relative.parts) >= 2:
-            rev_folder = relative.parts[0]
-            return ROOT / "output" / "revision" / rev_folder / f"{resolved.stem}_{date_suffix}.docx"
-    except ValueError:
-        pass
-    return resolved.with_name(f"{resolved.stem}_{date_suffix}.docx")
+    """drafts[/paper2]/revision/REV1/x.md of a paper -> output[/paper2]/revision/REV1/x_YYMMDD.docx of that paper
+    (Rule 6); any other file: beside it."""
+    import sys
+    sys.path.insert(0, str(ROOT))
+    from harness import paths
+    path = paths.lexical(input_path)
+    name = f"{path.stem}_{date_suffix}.docx"
+    root = paths.paper_root(path.parent)
+    rel = paths.relative(root, path) if root is not None else None
+    below = [p.casefold() for p in rel.parts] if rel is not None else []
+    for i in range(1, len(below) - 2):
+        if below[0] == "drafts" and below[i] == "revision" and re.fullmatch(r"rev\d+", below[i + 1]):
+            return root.joinpath("output", *rel.parts[1:i], "revision", rel.parts[i + 1].upper(), name)
+    return path.with_name(name)
 
 
 def build_arg_parser() -> argparse.ArgumentParser:

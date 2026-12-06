@@ -1277,7 +1277,8 @@ def _main(argv: list[str] | None = None) -> int:
         return 0
     failed = 0
     # a folder means its manuscript files (plans are not prose to check)
-    paths = [q for f in args.files for q in (sorted(x for x in Path(f).rglob('*.md') if not x.name.endswith('_plan.md'))
+    paths = [q for f in args.files for q in (sorted(x for x in Path(f).rglob('*') if x.is_file() and x.suffix.lower() == '.md'
+                                                     and not x.name.lower().endswith('_plan.md'))
                                              if Path(f).is_dir() else [Path(f)])]
     for path in paths:
         section = section_of(path)

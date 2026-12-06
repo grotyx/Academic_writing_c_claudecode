@@ -16,6 +16,17 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 # Installed wheel: engine files sit inside the package. Source checkout: one level up.
 ENGINE = HERE if (HERE / 'scripts').is_dir() else HERE.parent
+
+
+def path_rules():
+    """harness.paths, the one set of path rules (the engine's harness/ is inside the package when installed)."""
+    import sys
+    if str(ENGINE) not in sys.path:
+        sys.path.insert(0, str(ENGINE))
+    from harness import paths
+    return paths
+
+
 HARNESS_COMMANDS = {'doctor', 'status', 'verify', 'packet', 'build', 'record-approval', 'approve'}
 
 # name -> (script, {flag: project-relative default injected when the flag is absent})

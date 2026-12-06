@@ -1,5 +1,15 @@
 # Changelog
 
+### v1.11.3 (261206)
+
+Stage 2 of the path consolidation. The rule from now on: a link on a path a tool writes or checks inside the paper (or the library) is refused with "use the real file", never followed case by case.
+
+- `manuwright init` refuses to write through a link (a broken `drafts/draft_plan.md` link no longer creates a file outside the paper); `manuwright env` never writes `requirements.txt` or `environment.lock.txt` through a linked `data/`.
+- Library: a Word template is never copied through a linked `templates/`; `library writing add|import` never writes through a link in the library and skips linked source files; a new paper does not register a linked `Style/terminology.md`.
+- Obsidian import skips linked notes; `check_style` looks for `style_spec.md` only inside the paper (`Drafts/` too); a semantic review or signoff record counts for the library sync only when it is a file of the paper.
+- `compile_response_docx.py` writes to the paper's own `output/[paper2/]revision/REVn/` (not the engine folder); `build` stamps `_REVn_` for `Revision/rev1/` too; `track-changes --project custom.json` reads that manifest.
+- `init` recognises a system folder reached through a link (`/etc` -> `/private/etc` on macOS); lint, academic style and claim-strength checks of a folder read `.MD` files too.
+
 ### v1.11.2 (261206)
 
 Fixes from the Codex Sol 6.2 and Gemini 4 Neon re-review of v1.11.1.

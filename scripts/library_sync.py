@@ -354,8 +354,11 @@ def signed_off(root: Path) -> bool:
         data = json.loads((root / 'project.json').read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return False
-    return isinstance(data, dict) and any(
-        isinstance(data.get(key), str) and (root / data[key]).is_file() for key in ('semantic_review', 'human_signoff'))
+    sys.path.insert(0, str(HERE.parent))
+    from harness import paths
+    return isinstance(data, dict) and any(  # only a record in the paper itself, not one through a link or outside
+        isinstance(data.get(key), str) and data[key] and (root / data[key]).is_file()
+        and not paths.linked(root, paths.absolute(data[key], root)) for key in ('semantic_review', 'human_signoff'))
 
 
 def session_sync(folder: Path | None) -> str:

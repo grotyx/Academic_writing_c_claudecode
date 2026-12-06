@@ -1,4 +1,4 @@
-# DOCX 변환 가이드 (v0.2.6)
+# DOCX 변환 가이드 (v0.2.7)
 
 > v1.7.0 update: `python -m harness build --project PATH` provides submission-gated, manifest-ordered DOCX packaging. It supports a bounded Markdown subset and preserves bibliography Citation strings; journal-specific CSL formatting and visual inspection remain separate. See `docs/harness_guide.md`.
 
@@ -54,7 +54,7 @@ python scripts/check_revision_claims.py drafts/revision/REV1/response_letter_REV
 python scripts/compile_response_docx.py drafts/revision/REV1/response_letter_REV1.md
 ```
 
-입력이 `drafts/revision/REV1/` 아래에 있으면 기본 출력은 `output/revision/REV1/response_letter_REV1_YYMMDD.docx`이다. 다른 위치의 입력 파일은 같은 폴더에 `*_YYMMDD.docx`로 출력한다.
+입력이 논문의 `drafts/revision/REV1/` 아래에 있으면 기본 출력은 그 논문의 `output/revision/REV1/response_letter_REV1_YYMMDD.docx`이다(v1.11.3부터 엔진 폴더가 아니라 입력 파일의 논문 폴더 기준이며, 하위 논문 `drafts/paper2/revision/REV1/`은 `output/paper2/revision/REV1/`, 폴더 이름의 대소문자는 가리지 않는다). 다른 위치의 입력 파일은 같은 폴더에 `*_YYMMDD.docx`로 출력한다.
 
 ### 1단계: 드래프트 파일 스캔
 

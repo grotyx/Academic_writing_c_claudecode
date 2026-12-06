@@ -1,5 +1,15 @@
 # 变更记录
 
+### v1.11.3 (261206)
+
+路径整合第二阶段。今后的规则:工具在论文(或库)中写入或检查的路径上若有链接,一律以"请放置实际文件"拒绝,不再逐个情况跟随。
+
+- `manuwright init` 不经由链接写入;`manuwright env` 不经由被链接的 `data/` 写 `requirements.txt`、`environment.lock.txt`。
+- 库:Word 模板不复制到被链接的 `templates/`;`library writing add|import` 不经由链接写入并跳过被链接的源文件;新论文不登记被链接的 `Style/terminology.md`。
+- Obsidian 导入跳过被链接的笔记;`check_style` 只在论文内查找 `style_spec.md`;库同步只把论文内的文件视为审阅/签署记录。
+- `compile_response_docx.py` 写入该论文的 `output/[paper2/]revision/REVn/`;`build` 对 `Revision/rev1/` 也加 `_REVn_`;`track-changes --project custom.json` 读取该清单。
+- `init` 识别经由链接的系统文件夹(macOS `/etc` -> `/private/etc`);检查文件夹时也读取 `.MD` 文件。
+
 ### v1.11.2 (261206)
 
 修复 Codex Sol 6.2、Gemini 4 Neon 对 v1.11.1 的再审阅意见。

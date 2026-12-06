@@ -1,5 +1,15 @@
 # 변경 이력
 
+### v1.11.3 (261206)
+
+경로 통합 2단계. 이제부터 규칙: 논문(또는 라이브러리) 안에서 도구가 쓰거나 검사하는 경로에 링크가 있으면 경우마다 따라가지 않고 "실제 파일을 두세요"로 거부한다.
+
+- `manuwright init`은 링크를 거쳐 쓰지 않는다(깨진 `drafts/draft_plan.md` 링크가 논문 밖에 파일을 만들지 않는다). `manuwright env`는 링크된 `data/`를 거쳐 `requirements.txt`·`environment.lock.txt`를 쓰지 않는다.
+- 라이브러리: Word 템플릿을 링크된 `templates/`로 복사하지 않는다. `library writing add|import`는 라이브러리 안의 링크를 거쳐 쓰지 않고 링크된 원본 파일은 건너뛴다. 새 논문은 링크된 `Style/terminology.md`를 등록하지 않는다.
+- Obsidian 가져오기는 링크된 노트를 건너뛴다. `check_style`은 논문 안에서만(`Drafts/` 포함) `style_spec.md`를 찾는다. 라이브러리 동기화는 논문 안의 파일일 때만 semantic review·signoff 기록으로 본다.
+- `compile_response_docx.py`는 엔진 폴더가 아니라 그 논문의 `output/[paper2/]revision/REVn/`에 쓴다. `build`는 `Revision/rev1/`에서도 `_REVn_`을 붙인다. `track-changes --project custom.json`은 그 매니페스트를 읽는다.
+- `init`은 링크로 이어진 시스템 폴더(macOS `/etc` -> `/private/etc`)도 알아본다. 폴더를 검사하는 lint·학술 문체·주장 강도 검사는 `.MD` 파일도 읽는다.
+
 ### v1.11.2 (261206)
 
 v1.11.1에 대한 Codex Sol 6.2, Gemini 4 Neon 재리뷰 지적을 고쳤다.

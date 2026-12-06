@@ -1062,13 +1062,13 @@ def system_folder(root):
     else:
         bases = ['/usr', '/bin', '/sbin', '/etc', '/System', '/Library', '/opt/homebrew']
     target = os.path.normcase(str(root))
-    for base in filter(None, bases):
-        base = os.path.normcase(os.path.abspath(base))
-        try:
-            if os.path.commonpath([target, base]) == base:
-                return base
-        except ValueError:  # another drive
-            continue
+    for written in filter(None, bases):
+        for base in dict.fromkeys(os.path.normcase(p) for p in (os.path.abspath(written), os.path.realpath(written))):
+            try:  # /etc and /private/etc (macOS) alike
+                if os.path.commonpath([target, base]) == base:
+                    return base
+            except ValueError:  # another drive
+                continue
     return None
 
 
@@ -1104,6 +1104,9 @@ def init(engine, args):
         return 1
     try:
         return _create_paper(engine, root)
+    except ValueError as exc:
+        print(f'manuwright: {exc}', file=sys.stderr)
+        return 1
     except OSError as exc:
         print(f'manuwright: could not create the paper folder {root}: {exc.strerror or exc}.\n' + INIT_HINT,
               file=sys.stderr)
@@ -1126,11 +1129,18 @@ def _create_paper(engine, root):
         'CLAUDE.md': bootstrap,
         'GEMINI.md': bootstrap,
     }
-    for folder in ('data', 'drafts', 'knowledge/pdf', 'results', 'review/gates', 'output'):
+    folders = ('data', 'drafts', 'knowledge/pdf', 'results', 'review/gates', 'output')
+    from manuwright.cli import path_rules
+    rules = path_rules()
+    linked = [name for name in (*folders, *files) if rules.linked(root, root / name)]
+    if linked:  # init would write through it, possibly outside the paper (a broken link too)
+        raise ValueError(f'{linked[0]} is or passes through a link; replace it with the real folder or file, '
+                         'then run init again')
+    for folder in folders:
         (root / folder).mkdir(parents=True, exist_ok=True)
     for name, text in files.items():
         target = root / name
-        if target.exists():
+        if target.exists() or target.is_symlink():
             print(f'kept existing {name}')
             continue
         target.parent.mkdir(parents=True, exist_ok=True)

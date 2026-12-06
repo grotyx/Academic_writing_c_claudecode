@@ -32,13 +32,20 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument('old')
     parser.add_argument('new')
     parser.add_argument('-o', '--out', required=True, help='the .docx to write')
-    parser.add_argument('--project', help='project.json for the Word style (default: the paper folder you are in)')
+    parser.add_argument('--project', help='manifest (project.json or another .json) or paper folder for the Word style (default: the paper folder you are in)')
     args = parser.parse_args(argv)
     from harness import tracked
     from harness.build import DOCX_DEFAULTS, docx_style
     style = DOCX_DEFAULTS
-    start = Path(args.project).resolve().parent if args.project else Path.cwd().resolve()
-    manifest = next((p / 'project.json' for p in [start, *start.parents] if (p / 'project.json').is_file()), None)
+    given = Path(args.project) if args.project else None
+    if given is not None and given.is_file():  # --project paper2.json: that manifest
+        manifest = given.resolve()
+    else:  # --project <folder>, or the folder you are in: the nearest project.json
+        start = given.resolve() if given is not None else Path.cwd().resolve()
+        manifest = next((p / 'project.json' for p in [start, *start.parents] if (p / 'project.json').is_file()), None)
+        if given is not None and manifest is None:
+            print(f'track-changes: no project.json at or above {given}', file=sys.stderr)
+            return 1
     try:
         if manifest:
             style = docx_style(json.loads(manifest.read_text(encoding='utf-8')), manifest.parent)

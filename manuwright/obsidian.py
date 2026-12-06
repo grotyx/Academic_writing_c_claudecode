@@ -450,7 +450,8 @@ def evidence_id(citekey):
 
 
 def find_note(vault, citekey):
-    for note in references_folder(vault).rglob('*.md'):
+    from manuwright.cli import path_rules
+    for note in path_rules().files(references_folder(vault), '.md'):  # a linked note may lead outside the vault
         head = note.read_text(encoding='utf-8', errors='replace')[:400]
         if re.search(rf'^citekey:\s*["\']?{re.escape(citekey)}["\']?\s*$', head, re.M):
             return note

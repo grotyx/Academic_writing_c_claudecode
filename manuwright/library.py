@@ -120,7 +120,8 @@ def apply_docx_style(name, paper_root):
     style = docx_styles()[name]
     block = dict(style['settings'])
     if style['template']:
-        target = paper_root / 'templates' / f'{name}.docx'
+        from manuwright.cli import path_rules
+        target = path_rules().confined(paper_root, paper_root / 'templates' / f'{name}.docx')  # never through a link
         target.parent.mkdir(exist_ok=True)
         shutil.copyfile(style['template'], target)
         block['reference'] = f'templates/{name}.docx'
@@ -230,10 +231,13 @@ def writing_command(args):
         print(f'--kind must be one of {", ".join(KINDS)}', file=sys.stderr)
         return 2
     files = [a for a in args[1:] if not a.startswith('--') and a not in KINDS]
+    from manuwright.cli import path_rules
+    rules = path_rules()
     if action == 'add' and files:
         for name in files:
             source = Path(name).expanduser()
-            target = writing() / ('PDF' if source.suffix.lower() == '.pdf' else '') / kind / source.name
+            target = rules.confined(root(), writing() / ('PDF' if source.suffix.lower() == '.pdf' else '') / kind
+                                    / source.name)  # a link in the library: ValueError, nothing written
             if target.exists() and '--replace' not in args:
                 print(f'kept existing {target} (add --replace to overwrite)')
                 continue
@@ -250,8 +254,8 @@ def writing_command(args):
         for path in source.rglob('*'):
             # the engine's own guide and example placeholders are not the author's style
             if (path.is_file() and path.suffix.lower() in ('.md', '.pdf') and path.name != 'style_guide.md'
-                    and not path.name.startswith('example_')):
-                target = writing() / path.relative_to(source)
+                    and not path.name.startswith('example_') and not rules.linked(source, path)):  # links skipped
+                target = rules.confined(root(), writing() / path.relative_to(source))
                 if target.exists() and '--replace' not in args:
                     kept += 1
                     continue
@@ -267,16 +271,13 @@ def writing_command(args):
 
 def copy_into_paper(paper):
     """Copy profile and writing style into a new paper (never overwrite). Returns project.json updates."""
+    from manuwright.cli import path_rules
+    rules = path_rules()
     updates, copied = {}, []
     def safe(target):  # nothing between the paper and the target is a link (a link could lead outside the paper)
-        current = paper
-        for part in target.relative_to(paper).parts:
-            current = current / part
-            if current.is_symlink():
-                return False
-        return True
+        return not rules.linked(paper, target)
     def linked(source):  # a link anywhere from the library folder down to the source file
-        return any(q.is_symlink() for q in [source, *source.parents] if q.is_relative_to(root()))
+        return rules.linked(root(), source)
     if profile_path().is_file() and not linked(profile_path()) and not (paper / 'profile' / 'authors.md').exists() \
             and safe(paper / 'profile' / 'authors.md'):
         (paper / 'profile').mkdir(exist_ok=True)
@@ -293,7 +294,7 @@ def copy_into_paper(paper):
                 shutil.copyfile(path, target)
                 copied.append(f'Style/{relative}')
         for key, name in (('terminology', 'terminology.md'), ('style_spec', 'style_spec.md')):
-            if (paper / 'Style' / name).is_file():
+            if (paper / 'Style' / name).is_file() and safe(paper / 'Style' / name):
                 updates[key] = f'Style/{name}'
     return updates, copied
 

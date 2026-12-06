@@ -295,8 +295,8 @@ def build(path):
     stamp='_'+date
     if config.get('response'):
         folder=inside(root,config['response']).parent
-        revision=re.fullmatch(r'REV(\d+)',folder.name)
-        if revision and folder.parent.name=='revision':
+        revision=re.fullmatch(r'REV(\d+)',folder.name,re.I)  # Revision/rev1/ too
+        if revision and folder.parent.name.lower()=='revision':
             stamp=f'_REV{revision.group(1)}_{date}'
     destination=inside(root, config.get('output','output'))
     destination.mkdir(parents=True,exist_ok=True)
