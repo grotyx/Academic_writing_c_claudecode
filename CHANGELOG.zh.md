@@ -1,5 +1,9 @@
 # 变更记录
 
+### v1.11.6 (261207)
+
+文档:`docs/harness_guide.md` 将按版本累积的段落改为按主题整理的现行规则 "Rules the checks apply"(路径与链接、计划优先钩子、计划与批准、数字、结果绑定、引用、修订声明、门禁台账、盲审、state、构建、文体工具、资料库、发布),并去掉章节标题中的版本号。`CLAUDE.md` 增加文档导航表和引擎开发规则。`docs/workflow_reference.md` 的目录结构加入用户手册和 harness guide。
+
 ### v1.11.5 (261207)
 
 文档:用户手册(英、韩)第 8 节列出单项检查(`crossrefs`、`abbreviations`、`abstract`、`coverage`、`response-coverage`、`extract-claims`、`evidence-table`),并在故障排除中说明 "passes through a link; use the file itself" 的含义与解决方法。

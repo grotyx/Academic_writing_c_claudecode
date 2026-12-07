@@ -1,4 +1,4 @@
-# Workflow Reference (v1.2.0)
+# Workflow Reference (v1.2.1)
 
 Reference catalogs moved out of `WORKFLOW.md` (v1.7.5) so the always-loaded rules stay short. `WORKFLOW.md` remains authoritative for rules; this file is a lookup index. Commands use `python`; on Windows substitute `py` if needed.
 
@@ -13,6 +13,10 @@ project/
 ├── GEMINI.md                     # Gemini bootstrap; points to WORKFLOW.md
 ├── .gitattributes                # Line-ending policy (text=auto eol=lf; prevents CRLF churn from OneDrive/Windows sync)
 ├── docs/                         # Reference guides (read when needed)
+│   ├── manual.md / manual.ko.md  # Author walk-through, empty folder to submission (en / ko)
+│   ├── harness_guide.md          # Commands, manifest, profiles; "Rules the checks apply"
+│   ├── workflow_reference.md     # This file: folder layout and command catalog
+│   ├── academic_style/           # Section style cards and the measured reference profile
 │   ├── writing_guide.md          # Section-by-section writing guide
 │   ├── drafting_protocol.md      # Mandatory drafting sequence
 │   ├── section_templates.md      # Section-specific sentence patterns

@@ -1,5 +1,9 @@
 # 変更履歴
 
+### v1.11.6 (261207)
+
+ドキュメント: `docs/harness_guide.md` のバージョン別の記録段落を、トピック別の現行ルール "Rules the checks apply"(パスとリンク、計画先行フック、計画と承認、数値、結果の結び付け、引用、改訂の主張、ゲート台帳、ブラインドレビュー、state、ビルド、文体ツール、ライブラリ、リリース)に置き換え、セクション見出しからバージョン番号を外した。`CLAUDE.md` に参照先の一覧とエンジン作業のルールを追加。`docs/workflow_reference.md` のフォルダ構成にマニュアルと harness guide を追加。
+
 ### v1.11.5 (261207)
 
 ドキュメント: ユーザーマニュアル(英・韓)の 8 節に単独チェック(`crossrefs`, `abbreviations`, `abstract`, `coverage`, `response-coverage`, `extract-claims`, `evidence-table`)をまとめ、トラブルシューティングに "passes through a link; use the file itself" の意味と対処を追加。

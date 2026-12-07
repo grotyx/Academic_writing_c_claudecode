@@ -1,5 +1,9 @@
 # 변경 이력
 
+### v1.11.6 (261207)
+
+문서: `docs/harness_guide.md` 의 버전별 기록 문단을 주제별 현재 규칙 "Rules the checks apply"(경로·링크, 계획 우선 훅, 계획·승인, 숫자, 결과 연결, 인용, 수정 주장, 게이트 원장, 블라인드 리뷰, state, 빌드, 문체 도구, 라이브러리, 릴리스)로 바꾸고 섹션 제목에서 버전 번호를 뺐다. `CLAUDE.md` 에 문서 안내표와 엔진 작업 규칙을 넣었다. `docs/workflow_reference.md` 폴더 구조에 매뉴얼과 harness guide 를 추가했다.
+
 ### v1.11.5 (261207)
 
 문서: 사용자 매뉴얼(영·한) 8절에 단독 검사(`crossrefs`, `abbreviations`, `abstract`, `coverage`, `response-coverage`, `extract-claims`, `evidence-table`)를 정리하고, 문제 해결 표에 "passes through a link; use the file itself" 메시지의 뜻과 해결법을 추가했다.

@@ -1,5 +1,9 @@
 # Changelog
 
+### v1.11.6 (261207)
+
+Documentation: `docs/harness_guide.md` replaces its release-by-release paragraph with "Rules the checks apply", the current rules by topic (paths and links, plan-first hook, plans and approval, numbers, bindings, citations, revision claims, gate ledgers, blind review, state, build, style tools, library, release); version numbers left the section titles. `CLAUDE.md` gains a map of where to look and the engine work rules. The folder layout in `docs/workflow_reference.md` lists the manual and the harness guide.
+
 ### v1.11.5 (261207)
 
 Documentation: the user manual (en, ko) lists the single checks (`crossrefs`, `abbreviations`, `abstract`, `coverage`, `response-coverage`, `extract-claims`, `evidence-table`) in section 8 and explains the "passes through a link; use the file itself" message in Troubleshooting.
