@@ -41,7 +41,8 @@ WRITE_TOOLS = ("Write", "Edit", "MultiEdit", "apply_patch")  # apply_patch = Cod
 
 # Manuscript section files: 01_title.md ... 09_figure_legends.md (basename only,
 # anchored on a leading slash so e.g. draft_plan.md / table_1.md never match).
-SECTION_RE = re.compile(r"/\d+_[^/]*\.md$", re.IGNORECASE)  # 01_title ... 10_appendix, 1_introduction
+SECTION_RE = re.compile(r"/(?!00_)\d{1,2}_[^/]*\.md$", re.IGNORECASE)  # 01_title ... 10_appendix, 1_introduction;
+# not 00_cover_letter.md or a dated note (20240501_meeting.md)
 # Analysis scripts: .../data/py/x.py or .../data/<paper>/py/x.py
 # Since v1.10.10 also R scripts, notebooks and scripts directly in data/ or data/<paper>/.
 ANALYSIS_SCRIPT_RE = re.compile(r"/data/(?:.+/)?[^/]*\.(?:py|r|rmd|qmd|ipynb)$", re.IGNORECASE)
@@ -113,11 +114,18 @@ def decide(event: dict) -> str | None:
 
 def paper_of(target: Path, cwd: str | None = None) -> Path | None:
     """The paper folder of a write target: the nearest folder holding project.json or WORKFLOW.md, else the
-    event's working folder when the target lies in it, else None (then the whole path is read)."""
+    folder that looks like a paper: between the target and the event's working folder, one with data/ or drafts/
+    below it (a session opened above the paper); above the working folder, one with both (a session opened in
+    drafts/); else the working folder when the target lies in it; else None (then the whole path is read)."""
     root = paths.paper_root(Path(target).parent)
-    if root is None and cwd and paths.relative(paths.lexical(_norm(cwd)), target) is not None:
-        root = paths.lexical(_norm(cwd))
-    return root
+    if root is not None or not cwd:
+        return root
+    here = paths.lexical(_norm(cwd))
+    if paths.relative(here, target) is None:
+        return None
+    below = [f for f in Path(target).parents if paths.relative(here, f) is not None]
+    return (next((f for f in below if _folder(f, "data") or _folder(f, "drafts")), None)
+            or next((f for f in here.parents if _folder(f, "data") and _folder(f, "drafts")), None) or here)
 
 
 def position(target, cwd: str | None = None) -> str:

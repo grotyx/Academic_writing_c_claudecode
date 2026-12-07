@@ -118,7 +118,9 @@ def section_of(path: Path) -> str | None:
 def nearest_spec(path: Path) -> Path | None:
     """style_spec.md beside the file or above it, up to the paper's drafts folder (any case) or the paper folder;
     never one through a link."""
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    engine = str(Path(__file__).resolve().parents[1])
+    if engine not in sys.path:
+        sys.path.insert(0, engine)
     from harness import paths
     p = paths.lexical(path)
     root = paths.paper_root(p.parent)

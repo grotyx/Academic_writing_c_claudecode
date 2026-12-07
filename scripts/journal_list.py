@@ -114,7 +114,8 @@ def saved_settings() -> dict:
 
 def keep_backup(path: Path) -> None:
     """Copy to name.bak; an earlier, different .bak is never overwritten; never through a linked .bak."""
-    sys.path.insert(0, str(HERE.parent))
+    if str(HERE.parent) not in sys.path:
+        sys.path.insert(0, str(HERE.parent))
     from harness import paths
     paths.keep_backup(path)
 

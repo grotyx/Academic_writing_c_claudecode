@@ -399,7 +399,12 @@ def check_claim(
         )
         return failures, warnings
 
-    revised_path = resolve_revised_section_path(claim, response_path, draft_root)
+    try:
+        revised_path = resolve_revised_section_path(claim, response_path, draft_root)
+    except ValueError as exc:  # outside the paper, or a linked/case-duplicated revision folder: a FAIL, not a crash
+        failures.append(CheckFailure(claim.comment_id, claim.section, f"revised section cannot be read: {exc}",
+                                     "Point the section field at the paper's own file, not a link."))
+        return failures, warnings
     if revised_path is None:
         failures.append(
             CheckFailure(

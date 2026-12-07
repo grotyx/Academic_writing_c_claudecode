@@ -202,15 +202,27 @@ def split_gate_blocks(text: str) -> list[str]:
     overwrite earlier ones and the checks merge, so block 1's `citation: FAIL`
     is masked by block 2's `citation: PASS`.
     """
+    def key_of(line: str) -> str | None:
+        match = FIELD_RE.match(line.rstrip()) if not line.startswith((" ", "\t")) else None
+        return normalize_key(match.group(1)) if match else None
+
     blocks: list[list[str]] = [[]]
     seen_artifact = False
+    leading: set[str] = set()  # keys written before this block's artifact: (phase:), which open the next block too
     for raw_line in text.splitlines():
         line = raw_line.lstrip("\ufeff")
-        top_match = FIELD_RE.match(line.rstrip()) if not line.startswith((" ", "\t")) else None
-        is_artifact = bool(top_match and normalize_key(top_match.group(1)) == "artifact")
-        if line.strip() == "---" or (is_artifact and seen_artifact):
+        is_artifact = key_of(line) == "artifact"
+        if line.strip() == "---":
             blocks.append([])
-            seen_artifact = False
+            seen_artifact, leading = False, set()
+        elif is_artifact and seen_artifact:
+            carried: list[str] = []  # 'phase:' right above the next artifact: belongs to that block
+            while blocks[-1] and key_of(blocks[-1][-1]) in leading:
+                carried.insert(0, blocks[-1].pop())
+            blocks.append(carried)
+            seen_artifact, leading = False, {key_of(c) for c in carried}
+        if not seen_artifact and key_of(line) and not is_artifact:
+            leading.add(key_of(line))
         seen_artifact = seen_artifact or is_artifact
         blocks[-1].append(line)
     return ["\n".join(block) for block in blocks]
@@ -413,8 +425,9 @@ def check_gate(
     declared = entry.fields.get("artifact", "")
     # revision_claims reads the response letter, not the section: it is bound to the letter the gate recorded
     # (response: <path>, or the --verify-hash response= file), every other check to the declared artifact.
+    # A ledger that names the letter only as its artifact: (the form before v1.11.2) binds to that artifact.
     response = entry.fields.get("response", "") or next(
-        (str(path) for label, path in verify_hashes or [] if normalize_key(label) == "response"), "")
+        (str(path) for label, path in verify_hashes or [] if normalize_key(label) == "response"), "") or declared
     bound_paths = [("provenance.artifact", path, declared) for label, path in verify_hashes or []
                    if normalize_key(label) == "artifact"]
     if entry.fields.get("response"):  # the response hash is the hash of the letter the gate names

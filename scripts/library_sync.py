@@ -91,7 +91,8 @@ LIB_LINK = 'the library terminology file is a link; it is neither read nor writt
 
 def keep_backup(path: Path) -> None:
     """Copy to name.bak; an earlier, different .bak is kept under a dated name (never overwritten or linked)."""
-    sys.path.insert(0, str(HERE.parent))
+    if str(HERE.parent) not in sys.path:
+        sys.path.insert(0, str(HERE.parent))
     from harness import paths
     paths.keep_backup(path)
 
@@ -354,7 +355,8 @@ def signed_off(root: Path) -> bool:
         data = json.loads((root / 'project.json').read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return False
-    sys.path.insert(0, str(HERE.parent))
+    if str(HERE.parent) not in sys.path:
+        sys.path.insert(0, str(HERE.parent))
     from harness import paths
     return isinstance(data, dict) and any(  # only a record in the paper itself, not one through a link or outside
         isinstance(data.get(key), str) and data[key] and (root / data[key]).is_file()

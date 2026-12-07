@@ -197,7 +197,8 @@ def default_output_path(input_path: Path, date_suffix: str) -> Path:
     """drafts[/paper2]/revision/REV1/x.md of a paper -> output[/paper2]/revision/REV1/x_YYMMDD.docx of that paper
     (Rule 6); any other file: beside it."""
     import sys
-    sys.path.insert(0, str(ROOT))
+    if str(ROOT) not in sys.path:
+        sys.path.insert(0, str(ROOT))
     from harness import paths
     path = paths.lexical(input_path)
     name = f"{path.stem}_{date_suffix}.docx"

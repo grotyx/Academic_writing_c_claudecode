@@ -192,7 +192,7 @@ def snapshot(path, config):
                     bases.add(rc.infer_draft_root(revised, default=draft_root) if revised else draft_root)
             for base in bases:
                 found += paths.files(base, '.md', recursive=False)
-                for number in revision_numbers(base):
+                for number in rc.revision_numbers(base):
                     found += paths.files(rc.revision_folder(base, number) or base / '.none', '.md')
         except ValueError:
             pass
@@ -307,13 +307,6 @@ def drafts_of(root):
     return paths.child(root, 'drafts') or root / 'drafts'
 
 
-def revision_numbers(base):
-    """The n of every revision/REV<n>/ folder below base, in any case, ascending."""
-    folder = paths.child(base, 'revision')
-    return sorted(int(m.group(1)) for f in (folder.iterdir() if folder is not None and folder.is_dir() else ())
-                  for m in [re.fullmatch(r'rev(\d+)', f.name, re.I)] if m)
-
-
 def in_revision(root, file):
     """file lies in a revision/REV<n>/ folder below the paper folder (any case, '..' folded)."""
     below = paths.parts(root, file) or ()
@@ -336,7 +329,7 @@ def revision_scope(root, config, artifacts):
         first_draft = artifact.parent if artifact.is_relative_to(drafts_of(root).resolve()) else draft_root
         base = module.infer_draft_root(artifact, default=first_draft)
         # the revision of the letter; a letter without one (review/response.md): the newest on disk
-        top = int(revision[3:]) if revision else max(revision_numbers(base), default=0)
+        top = int(revision[3:]) if revision else max(module.revision_numbers(base), default=0)
         latest = next((f.resolve() for n in range(top, 0, -1)
                        for f in [paths.section_file(module.revision_folder(base, n), stem, n)] if f is not None), None)
         if latest is not None and artifact != latest:

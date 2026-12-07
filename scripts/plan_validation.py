@@ -47,7 +47,10 @@ PLACEHOLDER = re.compile(r'\[(?:TODO|TBD|작성|입력|정의|specify|None /)[^\
 # link are content, never a placeholder ("var" in "vargas" used to block a finished plan).
 TEMPLATE_PLACEHOLDER = re.compile(
     r"(?<![A-Za-z0-9_\])])\[(?!\s*EVID\s*:)(?!\^)(?![ \txX]*\])(?=[^\]\n]*(?:작성|기술|입력|기준|변수|검정법|선택 근거|목적|내용|키워드|필요|설명|"
-    r"요약|소개|비교|사항|연결|해석|가설|톤|정의|측정|문제점|한계|영향|filename|n rows|n columns|\bvar\b|fig_|Bar/Box|Additional Analysis|"
+    # the template's own Korean prompts word for word: "[정의: 30일 사망]" or "[주요 비교: A vs B]" is finished content
+    r"측정 방법 및 시점|추가 연구 필요 사항|실제 진료에 미치는 영향|기존 방법의 문제점|기존 연구의 한계|연구의 목적; 가설|"
+    r"해석 → 비교|어떤 비교에 적용할지|비교 내용|Limitation과 연결|결과 요약 → 선행연구와 비교|질환 소개; 유병률|"
+    r"어떤 톤으로|(?<=\[)정의(?:\]| 및 측정 방법| 및 선정 근거)|귀무가설|대립가설|filename|n rows|n columns|\bvar\b|fig_|Bar/Box|Additional Analysis|"
     r"Author Year|TODO|TBD|specify|None /|bracket / superscript))[^\]\n]*\](?![(\[:])", re.I)
 # "Expected Sample Size: [N]" and "et al. after [N]명"; "bracket [N]" names a citation style and is content
 SAMPLE_SIZE_PLACEHOLDER = re.compile(r"(?im)^\s*(?:\*\*Expected Sample Size:\*\*\s*)?\[N\]\s*$|\[N\]\s*명")

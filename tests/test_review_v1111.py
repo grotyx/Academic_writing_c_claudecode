@@ -144,8 +144,8 @@ def test_a_linked_drafts_folder_is_refused_by_the_revision_check(tmp_path):
     put(paper, 'project.json', '{}')
     (paper / 'drafts').symlink_to(other)
     letter = put(paper, 'review/response_REV1.md', CLAIM.format('04_methods'))
-    with pytest.raises(ValueError):
-        rc.check_revision_claims(letter, draft_root=paper / 'drafts', strict=True)
+    result = rc.check_revision_claims(letter, draft_root=paper / 'drafts', strict=True)  # v1.11.4: a FAIL, not a crash
+    assert not result.passed and any('cannot be read' in f.reason for f in result.failures)
 
 
 def test_snapshot_watches_the_current_and_sub_paper_revision_folders(tmp_path):

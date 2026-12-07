@@ -140,6 +140,8 @@ def propose(root: Path, config: dict) -> dict:
     results_dir = inside(root, config.get('results', 'results'))
     all_cells = cells(root, results_dir)
     by_key = {cell_key(c): c for c in all_cells}
+    files = {f: inside(root, f) for f in {c['file'] for c in all_cells}}
+    by_place = {(files[c['file']], c['row'], c['column']): c for c in all_cells}
     defaults, overrides, problems = load_overrides(root)
     report = {'bound': [], 'suggested': [], 'unresolved': [], 'unbound': [], 'kept': [], 'problems': problems}
     existing = {}
@@ -163,9 +165,9 @@ def propose(root: Path, config: dict) -> dict:
         """The bound CSV cell still holds what was bound: same file contents, same raw value. A results/ CSV
         rewritten by a rerun of the analysis makes the old source hash stale, so the binding is made again."""
         try:
-            source = record['source']
-            cell = by_key.get(cell_key({'file': source['file'], 'row': source['row'], 'column': source['column']}))
-        except (KeyError, TypeError):
+            source = record['source']  # a hand-written './results/x.csv' or 'results\\x.csv' is the same file
+            cell = by_place.get((inside(root, source['file']), source['row'], source['column']))
+        except (KeyError, TypeError, ValueError, OSError):
             return False
         return bool(cell) and cell['raw'] == record.get('raw') and digest(cell['path']) == source.get('sha256')
 

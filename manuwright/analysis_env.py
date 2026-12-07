@@ -60,11 +60,12 @@ def claim_env(env, root):
     places) would otherwise install into, and run with, each other's packages."""
     marker = env / OWNER
     here = str(Path(root).resolve())
-    if marker.is_file() and marker.read_text(encoding='utf-8').strip() != here:
-        raise ValueError(f'the analysis environment {env} belongs to another paper folder '
-                         f'({marker.read_text(encoding="utf-8").strip()}); give this paper its own paper_id in '
-                         'project.json')
-    if env.is_dir() and not marker.is_file():
+    owner = marker.read_text(encoding='utf-8').strip() if marker.is_file() else ''
+    # a folder that no longer holds a paper (this paper moved or was renamed) gives the env up to this one
+    if owner and owner != here and (Path(owner) / 'project.json').is_file():
+        raise ValueError(f'the analysis environment {env} belongs to another paper folder ({owner}); give this '
+                         'paper its own paper_id in project.json')
+    if env.is_dir() and owner != here:
         marker.write_text(here + '\n', encoding='utf-8')
 
 

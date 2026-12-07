@@ -412,7 +412,8 @@ def run_reviews(packet: str, reviewers: str | None, run_dir: Path) -> list[str]:
 
 
 def new_run(root: Path, name: str) -> Path:
-    sys.path.insert(0, str(HERE.parent))
+    if str(HERE.parent) not in sys.path:
+        sys.path.insert(0, str(HERE.parent))
     from harness import paths
     run_dir = root / 'review' / 'journal' / f"{slug(name)}_{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"
     if paths.linked(root, run_dir.parent):  # never write the review run through a link out of the paper

@@ -1,5 +1,16 @@
 # Changelog
 
+### v1.11.4 (261207)
+
+Fixes from the cloud review of v1.10.16 to v1.11.3.
+
+- Plan-first hook: a paper without project.json or WORKFLOW.md is still gated when the session is opened above it or in its `drafts/` (the folder with `data/` or `drafts/` below it is the paper); `00_cover_letter.md` and dated notes (`20240501_meeting.md`) are not sections.
+- Gate: blocks separated only by blank lines no longer report `phase` twice; a revision gate that names the response letter only as `artifact:` passes the `revision_claims` cross-check again.
+- `manuwright bind` keeps hand-written bindings whose `source.file` is spelled `./results/x.csv` or with `\`.
+- A moved or renamed paper keeps its analysis environment (an env is refused only when its recorded folder still holds another paper).
+- Plans: Korean template prompts are matched word for word; finished bracketed text such as `[주요 비교: A vs B]` is no longer a placeholder.
+- `revision-claims` reports a section outside the paper or behind a link as a FAIL instead of a traceback; helper imports no longer grow `sys.path` on every call; one `revision_numbers`.
+
 ### v1.11.3 (261206)
 
 Stage 2 of the path consolidation. The rule from now on: a link on a path a tool writes or checks inside the paper (or the library) is refused with "use the real file", never followed case by case.
