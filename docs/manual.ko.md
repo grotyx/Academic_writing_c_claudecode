@@ -1,4 +1,4 @@
-# ManuWright 사용자 매뉴얼 (v2.9.4)
+# ManuWright 사용자 매뉴얼 (v2.9.5)
 
 빈 폴더에서 서명된 DOCX 패키지까지 논문 하나를 따라가는 매뉴얼이다. 합성 임상시험 데이터로 실제로 돌려 본 end-to-end 시험(2026-09-30)의 명령과 출력을 그대로 썼다. 학술 문체 모드(6절), 근거 강도와 참고문헌 재점검(3절), revision 블라인드 재검토(11절)는 v1.9.0 기능이다. 규칙은 [WORKFLOW.md](../WORKFLOW.md), 명령 세부는 [harness_guide.md](harness_guide.md), 영어판은 [manual.md](manual.md).
 
@@ -25,7 +25,7 @@
 
 ```sh
 uv tool install manuwright
-# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.4
+# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.5
 manuwright agents install                       # 에이전트별 plugin/skill. Obsidian 도 제안
 manuwright init my-paper && cd my-paper
 manuwright target                              # 이 논문: 목표 저널 + Word 스타일 (메뉴)
@@ -47,7 +47,7 @@ manuwright build --project project.json
 
 ```sh
 uv tool install manuwright
-# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.4
+# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.5
 manuwright doctor                  # python_supported, hooks.ok, warnings 확인
 manuwright agents install --dry-run
 manuwright agents install          # Claude Code, Codex, Antigravity, opencode, Muse
@@ -334,6 +334,17 @@ manuwright claim-strength drafts       # 인용 문장이 근거 강도(3절)보
 ![과장 표현 검사](images/manual/63_claim_strength.png)
 
 문장마다 가장 센 동사를 본다: hedged(may, suggest) < associative(was associated with) < directional(showed, reduced) < causal(demonstrated, caused). "차이가 없었다", "효과를 보이지 못했다" 같은 음성 결과는 센 표현으로 치지 않는다. 동사로 추정하는 검사이므로 최종 판단은 저자가 한다.
+
+**하나씩 돌리는 추가 검사.** `verify` 는 프로파일에 필요한 검사를 돌린다. 아래는 섹션을 고치는 동안 쓰기 좋다(`manuwright <도구> --help` 가 옵션을 보여 준다):
+
+| 명령 | 확인하는 것 |
+|---|---|
+| `manuwright crossrefs drafts/*.md` | 모든 Table·Figure 가 인용되고, 순서대로 인용되며, 실제로 있는지 |
+| `manuwright abbreviations drafts/*.md` | 약어를 처음 쓸 때 정의했는지(초록과 본문 따로) |
+| `manuwright abstract drafts/05_results.md` | 초록의 숫자가 본문에도 있는지 |
+| `manuwright coverage drafts/*.md` | 문장당 인용 수, 없는 `[EVID:id]`, 계획에 있는데 안 쓴 인용 |
+| `manuwright response-coverage <답변서> --comments <파일>` | 리뷰어 코멘트마다 실제 답변이 있는지(revision) |
+| `manuwright extract-claims <파일>` / `evidence-table <파일>` | 초고의 인용 주장 목록, 연구 비교표 |
 
 ## 9. 독립 semantic review
 
@@ -624,4 +635,5 @@ manuwright format-references drafts/*.md --journal nejm --fetch   # PubMed 전�
 | 모드를 바꿨는데 그대로 | 환경 변수 `MANUWRIGHT_WRITING_MODE` 가 우선함. 지우면 저장된 설정이 적용됨 |
 | 학습한 문체가 검사에 반영 안 됨 | 3편 미만이거나 섹션 제목을 못 찾음. `manuwright style status` 와 learn 출력의 skipped 줄 확인 |
 | `search audit` 이 PubMed 에 접속하지 못함 | 인터넷 연결 확인 후 같은 명령을 다시 실행 |
+| `... is or passes through a link; use the file itself` (또는 `'..' after a link ...`) | v1.11.3 부터 논문 안에서 검사가 읽거나 쓰는 파일은 다른 곳을 가리키는 심볼릭 링크(Windows junction 포함)가 아니라 실제 파일이어야 한다. 파일을 논문 폴더로 복사하거나 옮기고 `project.json` 이 그 파일을 가리키게 한다. 검사가 읽지 않는 폴더(예: `knowledge/pdf/`)는 링크여도 된다. |
 | `blind-review packet` 이 코멘트가 없다고 함 | 코멘트를 `Reviewer #1:` 아래 `Comment 1) ...` 형식으로 다시 저장 |

@@ -1,4 +1,4 @@
-# ManuWright user manual (v2.9.4)
+# ManuWright user manual (v2.9.5)
 
 This manual walks through one paper from an empty folder to a signed DOCX package, using the commands and outputs of a real end-to-end run on synthetic trial data (2026-09-30). Academic writing mode (section 6), evidence strength and the reference audit (section 3) and the letter-blind revision re-review (section 11) are v1.9.0 features. Rules live in [WORKFLOW.md](../WORKFLOW.md); command details in [harness_guide.md](harness_guide.md). Korean: [manual.ko.md](manual.ko.md).
 
@@ -25,7 +25,7 @@ Screenshots are renders of the terminals' text captured during that run (the ses
 
 ```sh
 uv tool install manuwright
-# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.4
+# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.5
 manuwright agents install                       # plugins/skills for your agents; offers Obsidian
 manuwright init my-paper && cd my-paper
 manuwright target                              # this paper: target journal + Word style (menus)
@@ -47,7 +47,7 @@ manuwright build --project project.json
 
 ```sh
 uv tool install manuwright
-# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.4
+# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.5
 manuwright doctor                  # python_supported, hooks.ok, warnings
 manuwright agents install --dry-run
 manuwright agents install          # Claude Code, Codex, Antigravity, opencode, Muse
@@ -329,6 +329,17 @@ manuwright claim-strength drafts       # is a cited sentence stronger than its e
 ![The overclaim check](images/manual/63_claim_strength.png)
 
 Each sentence is graded by its strongest verb: hedged (may, suggest) < associative (was associated with) < directional (showed, reduced) < causal (demonstrated, caused). Negative findings ("showed no difference", "failed to demonstrate benefit") do not count as strong claims. The check reads verbs, so the author makes the final call.
+
+**More checks, one at a time.** `verify` runs the ones the profile needs; these help while you fix a section (`manuwright <tool> --help` lists each tool's options):
+
+| Command | What it checks |
+|---|---|
+| `manuwright crossrefs drafts/*.md` | Every Table and Figure is cited, cited in order, and exists |
+| `manuwright abbreviations drafts/*.md` | Each abbreviation is defined at first use (abstract and body separately) |
+| `manuwright abstract drafts/05_results.md` | Every number in the abstract also appears in the body |
+| `manuwright coverage drafts/*.md` | Citations per sentence, unknown `[EVID:id]`, planned citations never used |
+| `manuwright response-coverage <letter> --comments <file>` | Every reviewer comment has a real response (revision) |
+| `manuwright extract-claims <file>` / `evidence-table <file>` | The cited claims of a draft; a comparison table of studies |
 
 ## 9. Independent semantic review
 
@@ -626,4 +637,5 @@ Presets: `vancouver`, `ama` (JAMA), `nejm`, `lancet`, `spine`, `spine-j`, `bjj`,
 | The mode does not change | The environment variable `MANUWRIGHT_WRITING_MODE` wins; remove it and the saved setting applies. |
 | A learned style does not affect the checks | Fewer than 3 papers, or no section headings found. See `manuwright style status` and the skipped lines of learn. |
 | `search audit` cannot reach PubMed | Check the internet connection and run the same command again. |
+| `... is or passes through a link; use the file itself` (or `'..' after a link ...`) | Since v1.11.3 a file that the checks read or write inside the paper must be the real file, not a symbolic link (or Windows junction) to somewhere else. Copy or move the file into the paper and point `project.json` at it. Folders the checks do not read (for example `knowledge/pdf/`) may stay links. |
 | `blind-review packet` finds no comments | Save the comments as `Reviewer #1:` followed by `Comment 1) ...`. |

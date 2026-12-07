@@ -1,5 +1,9 @@
 # 変更履歴
 
+### v1.11.5 (261207)
+
+ドキュメント: ユーザーマニュアル(英・韓)の 8 節に単独チェック(`crossrefs`, `abbreviations`, `abstract`, `coverage`, `response-coverage`, `extract-claims`, `evidence-table`)をまとめ、トラブルシューティングに "passes through a link; use the file itself" の意味と対処を追加。
+
 ### v1.11.4 (261207)
 
 v1.10.16〜v1.11.3 のクラウドレビューによる修正。

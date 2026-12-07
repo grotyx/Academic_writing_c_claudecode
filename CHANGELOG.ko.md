@@ -1,5 +1,9 @@
 # 변경 이력
 
+### v1.11.5 (261207)
+
+문서: 사용자 매뉴얼(영·한) 8절에 단독 검사(`crossrefs`, `abbreviations`, `abstract`, `coverage`, `response-coverage`, `extract-claims`, `evidence-table`)를 정리하고, 문제 해결 표에 "passes through a link; use the file itself" 메시지의 뜻과 해결법을 추가했다.
+
 ### v1.11.4 (261207)
 
 v1.10.16~v1.11.3 클라우드 리뷰 수정.

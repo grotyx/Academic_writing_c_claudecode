@@ -1,5 +1,9 @@
 # 变更记录
 
+### v1.11.5 (261207)
+
+文档:用户手册(英、韩)第 8 节列出单项检查(`crossrefs`、`abbreviations`、`abstract`、`coverage`、`response-coverage`、`extract-claims`、`evidence-table`),并在故障排除中说明 "passes through a link; use the file itself" 的含义与解决方法。
+
 ### v1.11.4 (261207)
 
 针对 v1.10.16 至 v1.11.3 云端审查的修复。

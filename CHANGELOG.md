@@ -1,5 +1,9 @@
 # Changelog
 
+### v1.11.5 (261207)
+
+Documentation: the user manual (en, ko) lists the single checks (`crossrefs`, `abbreviations`, `abstract`, `coverage`, `response-coverage`, `extract-claims`, `evidence-table`) in section 8 and explains the "passes through a link; use the file itself" message in Troubleshooting.
+
 ### v1.11.4 (261207)
 
 Fixes from the cloud review of v1.10.16 to v1.11.3.
