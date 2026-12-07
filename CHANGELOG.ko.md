@@ -1,5 +1,9 @@
 # 변경 이력
 
+### v1.11.7 (261207)
+
+수정: 새 논문 폴더에서 `manuwright status` 가 BLOCKED("declared artifacts are missing")로 끝나지 않는다. 아직 쓰지 않은 섹션을 `missing_artifacts` 로 보여 주고, 빠진 파일이 없을 때만 의존 파일 해시를 낸다. `verify`·`packet`·`build` 는 여전히 쓰지 않은 섹션이 있는 manifest 를 거부한다. Obsidian 플러그인을 현재 이름 RefWright 로 부른다(`--help`, `obsidian` 메시지, 매뉴얼, harness guide, README; README 에는 옛 이름 Academic Paper Citation Manager 를 병기).
+
 ### v1.11.6 (261207)
 
 문서: `docs/harness_guide.md` 의 버전별 기록 문단을 주제별 현재 규칙 "Rules the checks apply"(경로·링크, 계획 우선 훅, 계획·승인, 숫자, 결과 연결, 인용, 수정 주장, 게이트 원장, 블라인드 리뷰, state, 빌드, 문체 도구, 라이브러리, 릴리스)로 바꾸고 섹션 제목에서 버전 번호를 뺐다. `CLAUDE.md` 에 문서 안내표와 엔진 작업 규칙을 넣었다. `docs/workflow_reference.md` 폴더 구조에 매뉴얼과 harness guide 를 추가했다.

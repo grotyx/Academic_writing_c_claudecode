@@ -19,7 +19,8 @@ def checker(name):
     return module
 
 
-def load_project(path):
+def load_project(path, missing_ok=False):
+    """missing_ok: status on a new paper, where the declared sections are not written yet."""
     path = Path(path).resolve()
     config = json.loads(path.read_text(encoding='utf-8'))
     if config.get('schema_version') != 1 or not config.get('paper_id'):
@@ -38,7 +39,7 @@ def load_project(path):
     if len(resolved) != len(set(resolved)):
         raise ValueError('duplicate artifact paths')
     missing = [str(item.relative_to(path.parent)) for item in resolved if not item.is_file()]
-    if missing:
+    if missing and not missing_ok:
         raise ValueError('one or more declared artifacts are missing: ' + ', '.join(missing))
     for key in ('evidence', 'draft_plan'):
         if not inside(path.parent, config[key]).is_file():

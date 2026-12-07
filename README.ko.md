@@ -116,7 +116,7 @@ git clone https://github.com/grotyx/Academic_writing_c_claudecode my-paper
 
 ```sh
 uv tool install manuwright
-# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.6
+# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.7
 manuwright agents install --dry-run     # preview, then run without --dry-run
 manuwright setup                        # picks the main model and reviewers for you; updates, Obsidian
 manuwright init my-paper
@@ -162,13 +162,13 @@ manuwright target                      # inside the paper: target journal + Word
 | `manuwright search "<query>"` | PubMed 검색 후 근거 항목 출력 |
 | `manuwright packet` / `build` | 로컬 리뷰 packet / 게이트를 통과해야 되는 DOCX 빌드 |
 | `manuwright update`, `agents install\|update`, `config` | 릴리스, 에이전트 어댑터, 자동 업데이트, main 모델과 검토자 모델 |
-| `manuwright obsidian status\|connect`, `evidence import-obsidian <citekey>` | 선택(권장): Obsidian "[Academic Paper Citation Manager](https://github.com/grotyx/rag-obsidian)" 라이브러리를 모든 에이전트에 연결; vault 참고문헌을 `evidence.md` 로 가져오기 |
+| `manuwright obsidian status\|connect`, `evidence import-obsidian <citekey>` | 선택(권장): Obsidian "[RefWright](https://github.com/grotyx/rag-obsidian)" 라이브러리를 모든 에이전트에 연결; vault 참고문헌을 `evidence.md` 로 가져오기 |
 
 템플릿에는 Claude Code 용 slash command 도 들어 있다: `/verify`, `/search-evidence`, `/import-doi`, `/style-pass`, `/verify-claims`, `/suggest-citation`, `/cite-stance`, `/evidence-table`, `/paper-debate`, `/critical-review`, `/editor-review`.
 
 ## 내 Obsidian 라이브러리 (선택, 권장)
 
-참고문헌을 Obsidian에서 관리한다면 같은 저자가 만든 플러그인 **[Academic Paper Citation Manager](https://github.com/grotyx/rag-obsidian)**([Obsidian 커뮤니티 플러그인](https://community.obsidian.md/plugins/academic-paper-citation-manager))를 함께 쓰세요. PubMed 가져오기, AI 요약, MeSH 태그, `[@citekey]` 인용을 제공하고, 노트 자체가 데이터베이스입니다. 이 플러그인의 MCP 서버로 모든 에이전트가 원고를 쓰면서 라이브러리를 검색합니다.
+참고문헌을 Obsidian에서 관리한다면 같은 저자가 만든 플러그인 **[RefWright](https://github.com/grotyx/rag-obsidian)**(옛 이름 "Academic Paper Citation Manager", [Obsidian 커뮤니티 플러그인](https://community.obsidian.md/plugins/academic-paper-citation-manager))를 함께 쓰세요. PubMed 가져오기, AI 요약, MeSH 태그, `[@citekey]` 인용을 제공하고, 노트 자체가 데이터베이스입니다. 이 플러그인의 MCP 서버로 모든 에이전트가 원고를 쓰면서 라이브러리를 검색합니다.
 
 ```sh
 manuwright obsidian install          # plugin into a vault, offers MCP access (skip if installed)

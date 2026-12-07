@@ -1,4 +1,4 @@
-"""Optional, recommended: connect the Obsidian "Academic Paper Citation Manager" plugin (MCP `rag-obsidian`).
+"""Optional, recommended: connect the Obsidian "RefWright" plugin (MCP `rag-obsidian`).
 
 manuwright never requires it; without the plugin every command here is a no-op or a hint.
 
@@ -200,7 +200,7 @@ def connect(args):
                 code = 1
             if code:
                 failed += 1
-    print('Obsidian must be open with Settings > Academic Paper Citation Manager > External AI (MCP) enabled. '
+    print('Obsidian must be open with Settings > RefWright > External AI (MCP) enabled. '
           'Restart the agents to load the server. Cite only [EVID:id] entries from knowledge/evidence.md; '
           'bring vault references in with `manuwright evidence import-obsidian <citekey>`.')
     return 1 if failed else 0
@@ -303,7 +303,7 @@ def install(args):
         print(f'Plugin already installed in {vault}. Update it inside Obsidian (Community plugins).')
         return 0
     enable_mcp = '--enable-mcp' in args
-    if not ask(f'Install "Academic Paper Citation Manager" (latest release, github.com/grotyx/rag-obsidian) into {vault}?', args):
+    if not ask(f'Install "RefWright" (latest release, github.com/grotyx/rag-obsidian) into {vault}?', args):
         print('Nothing changed.')
         return 0
     if not enable_mcp and sys.stdin.isatty() and '--yes' not in args:
@@ -317,7 +317,7 @@ def install(args):
         return 1
     print(f'Installed plugin {version} into {vault}' + (' with MCP access on.' if enable_mcp else '.'))
     print('Next: restart Obsidian (if it asks about community plugins or restricted mode, allow them), '
-          + ('' if enable_mcp else 'turn on Settings > Academic Paper Citation Manager > External AI (MCP), ')
+          + ('' if enable_mcp else 'turn on Settings > RefWright > External AI (MCP), ')
           + 'then run: manuwright obsidian connect')
     return 0
 
@@ -326,7 +326,7 @@ def offer_connect():
     """Called after `manuwright agents install`: ask, never install or connect silently."""
     vaults = find_vaults()
     if not vaults:
-        print(f'\nOptional (recommended): the Obsidian plugin "Academic Paper Citation Manager" gives every agent a '
+        print(f'\nOptional (recommended): the Obsidian plugin "RefWright" gives every agent a '
               'searchable reference library (PubMed import, AI summaries, citekeys). Not required; '
               'ManuWright works without it. https://github.com/grotyx/rag-obsidian')
         if sys.stdin.isatty() and ask('Install it now?', []):

@@ -116,7 +116,7 @@ git clone https://github.com/grotyx/Academic_writing_c_claudecode my-paper
 
 ```sh
 uv tool install manuwright
-# または: pip install manuwright  |  特定のタグ: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.6
+# または: pip install manuwright  |  特定のタグ: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.7
 manuwright agents install --dry-run     # preview, then run without --dry-run
 manuwright setup                        # picks the main model and reviewers for you; updates, Obsidian
 manuwright init my-paper
@@ -162,13 +162,13 @@ manuwright target                      # inside the paper: target journal + Word
 | `manuwright search "<query>"` | PubMed を検索し根拠エントリを表示 |
 | `manuwright packet` / `build` | ローカルのレビュー packet / ゲート通過が必要な DOCX ビルド |
 | `manuwright update`、`agents install\|update`、`config` | リリース、エージェントアダプター、自動更新、main モデルとレビュアーのモデル |
-| `manuwright obsidian status\|connect`、`evidence import-obsidian <citekey>` | 任意（推奨）：Obsidian「[Academic Paper Citation Manager](https://github.com/grotyx/rag-obsidian)」ライブラリを全エージェントに接続；vault の文献を `evidence.md` へ取り込み |
+| `manuwright obsidian status\|connect`、`evidence import-obsidian <citekey>` | 任意（推奨）：Obsidian「[RefWright](https://github.com/grotyx/rag-obsidian)」ライブラリを全エージェントに接続；vault の文献を `evidence.md` へ取り込み |
 
 テンプレートには Claude Code 用の slash command も含まれる：`/verify`、`/search-evidence`、`/import-doi`、`/style-pass`、`/verify-claims`、`/suggest-citation`、`/cite-stance`、`/evidence-table`、`/paper-debate`、`/critical-review`、`/editor-review`。
 
 ## Obsidian ライブラリ（任意・推奨）
 
-文献を Obsidian で管理しているなら、同じ作者のプラグイン **[Academic Paper Citation Manager](https://github.com/grotyx/rag-obsidian)**（[Obsidian コミュニティプラグイン](https://community.obsidian.md/plugins/academic-paper-citation-manager)）を併用してください。PubMed 取り込み、AI 要約、MeSH タグ、`[@citekey]` 引用を備え、ノートそのものがデータベースです。このプラグインの MCP サーバーにより、すべてのエージェントが執筆中にライブラリを検索できます。
+文献を Obsidian で管理しているなら、同じ作者のプラグイン **[RefWright](https://github.com/grotyx/rag-obsidian)**（旧名「Academic Paper Citation Manager」、[Obsidian コミュニティプラグイン](https://community.obsidian.md/plugins/academic-paper-citation-manager)）を併用してください。PubMed 取り込み、AI 要約、MeSH タグ、`[@citekey]` 引用を備え、ノートそのものがデータベースです。このプラグインの MCP サーバーにより、すべてのエージェントが執筆中にライブラリを検索できます。
 
 ```sh
 manuwright obsidian install          # plugin into a vault, offers MCP access (skip if installed)

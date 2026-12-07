@@ -105,7 +105,7 @@ Writing and review (in chat you can simply ask: "서론 써줘", "과장 표현 
   agents install|update [--only claude,codex,agy,opencode,muse] [--dry-run]
                              install/refresh plugins and skills for each agent
   hook session|gate|lint|style|subagent   entry point for agent plugin hooks
-Obsidian (Academic Paper Citation Manager plugin):
+Obsidian (RefWright plugin):
   obsidian status | obsidian install [--vault PATH] [--enable-mcp] [--yes]
   obsidian connect [--vault PATH] [--only a,b] [--dry-run] [--yes]
   evidence import-obsidian <citekey>... [--vault PATH]   vault note -> knowledge/evidence.md

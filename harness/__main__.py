@@ -170,10 +170,14 @@ def main():
                   'sha256':digest(plan),'recorded_at':datetime.now(timezone.utc).isoformat()}
             write_json(plan.with_suffix('.approval.json'),data)
         else:
-            path,config=load_project(args.project);root=path.parent
+            path,config=load_project(args.project,missing_ok=args.command=='status');root=path.parent
             if args.command=='status':
                 state=inside(root,config.get('state','review/state.json'))
-                data={'paper_id':config['paper_id'],'dependencies':snapshot(path,config),
+                # a new paper lists sections it has not written yet: report them instead of failing
+                missing=[a for key in ('artifacts','tables','supplements','figures') for a in config.get(key) or []
+                         if not inside(root,a).is_file()]
+                data={'paper_id':config['paper_id'],'missing_artifacts':missing,
+                      'dependencies':None if missing else snapshot(path,config),
                       'last_run':json.loads(state.read_text(encoding='utf-8')) if state.exists() else None}
             elif args.command=='verify':
                 data=verify(path,args.profile)

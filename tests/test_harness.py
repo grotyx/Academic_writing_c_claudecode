@@ -150,6 +150,16 @@ def test_packet_and_status_cli_share_snapshot(project,capsys):
     assert json.loads(capsys.readouterr().out)['last_run']['status']=='PASS'
 
 
+def test_status_on_new_paper_lists_unwritten_sections(project,capsys):
+    (project.parent/'drafts/03_introduction.md').unlink()
+    with patch('sys.argv',['harness','status','--project',str(project)]):
+        assert main()==0
+    data=json.loads(capsys.readouterr().out)
+    assert data['missing_artifacts']==['drafts/03_introduction.md'] and data['dependencies'] is None
+    with patch('sys.argv',['harness','verify','--project',str(project)]):
+        assert main()==2  # verify still refuses a manifest with unwritten sections
+
+
 def test_changed_during_build_does_not_publish(project):
     sign(project)
     from harness import build as module

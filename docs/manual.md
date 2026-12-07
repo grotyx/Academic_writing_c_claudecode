@@ -1,4 +1,4 @@
-# ManuWright user manual (v2.9.5)
+# ManuWright user manual (v2.9.6)
 
 This manual walks through one paper from an empty folder to a signed DOCX package, using the commands and outputs of a real end-to-end run on synthetic trial data (2026-09-30). Academic writing mode (section 6), evidence strength and the reference audit (section 3) and the letter-blind revision re-review (section 11) are v1.9.0 features. Rules live in [WORKFLOW.md](../WORKFLOW.md); command details in [harness_guide.md](harness_guide.md). Korean: [manual.ko.md](manual.ko.md).
 
@@ -25,7 +25,7 @@ Screenshots are renders of the terminals' text captured during that run (the ses
 
 ```sh
 uv tool install manuwright
-# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.6
+# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.7
 manuwright agents install                       # plugins/skills for your agents; offers Obsidian
 manuwright init my-paper && cd my-paper
 manuwright target                              # this paper: target journal + Word style (menus)
@@ -47,7 +47,7 @@ manuwright build --project project.json
 
 ```sh
 uv tool install manuwright
-# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.6
+# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.7
 manuwright doctor                  # python_supported, hooks.ok, warnings
 manuwright agents install --dry-run
 manuwright agents install          # Claude Code, Codex, Antigravity, opencode, Muse
@@ -98,7 +98,7 @@ The author decides the value. The `claim-strength` check in section 8 uses it; a
 
 ### 3b. Your Obsidian library (optional, recommended)
 
-If you keep references in Obsidian with the plugin "Academic Paper Citation Manager" (PubMed import, AI summaries, citekeys), every agent can search that library while it writes. ManuWright never requires it.
+If you keep references in Obsidian with the plugin "RefWright" (PubMed import, AI summaries, citekeys), every agent can search that library while it writes. ManuWright never requires it.
 
 **Install the plugin** (skip if you already have it). `manuwright agents install` offers this when the plugin is missing; or run it yourself. It downloads the latest release into the vault you pick, enables it and, if you agree, turns on MCP access. Obsidian itself must be installed and the vault created once in Obsidian. The first time Obsidian opens that vault it asks whether to trust its plugins; allow it.
 
@@ -627,7 +627,7 @@ Presets: `vancouver`, `ama` (JAMA), `nejm`, `lancet`, `spine`, `spine-j`, `bjj`,
 | Numbers in Discussion fail | Literature values: add a `numeric_exemptions` reason and have the semantic review check them. A single non-result number ("12 months"): a `numeric_allow` entry (section 8). |
 | Review became stale | Something in its dependencies changed. Rebuild the packet and review again. |
 | Plugin/CLI version warning | Run `manuwright agents update`, then restart the agent. |
-| `Obsidian MCP is unavailable` | Open the vault in Obsidian and turn on Settings > Academic Paper Citation Manager > External AI (MCP); restart the agent's MCP connection. |
+| `Obsidian MCP is unavailable` | Open the vault in Obsidian and turn on Settings > RefWright > External AI (MCP); restart the agent's MCP connection. |
 | New vault does not load the plugin | Obsidian's restricted mode: allow community plugins for that vault. |
 | agy returns nothing for MCP or review | Headless mode cannot grant tool permission; use agy interactively, or rely on the text-only review prompt (built in). |
 | A reviewer is `not_independent` | It uses the same model as `main-model`; pick another model for that reviewer. |

@@ -1,5 +1,9 @@
 # 变更记录
 
+### v1.11.7 (261207)
+
+修复:在新论文文件夹中 `manuwright status` 不再以 BLOCKED("declared artifacts are missing")结束;它把尚未撰写的章节列为 `missing_artifacts`,只有在没有缺失文件时才输出依赖文件哈希。`verify`、`packet` 和 `build` 仍拒绝含未撰写章节的 manifest。Obsidian 插件改用现名 RefWright(`--help`、`obsidian` 提示、用户手册、harness guide、README;README 注明旧名 Academic Paper Citation Manager)。
+
 ### v1.11.6 (261207)
 
 文档:`docs/harness_guide.md` 将按版本累积的段落改为按主题整理的现行规则 "Rules the checks apply"(路径与链接、计划优先钩子、计划与批准、数字、结果绑定、引用、修订声明、门禁台账、盲审、state、构建、文体工具、资料库、发布),并去掉章节标题中的版本号。`CLAUDE.md` 增加文档导航表和引擎开发规则。`docs/workflow_reference.md` 的目录结构加入用户手册和 harness guide。

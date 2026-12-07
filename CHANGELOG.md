@@ -1,5 +1,9 @@
 # Changelog
 
+### v1.11.7 (261207)
+
+Fix: `manuwright status` on a new paper folder no longer ends BLOCKED ("declared artifacts are missing"); it lists the declared sections not written yet as `missing_artifacts` and hashes dependencies once none is missing. `verify`, `packet` and `build` still refuse a manifest with unwritten sections. The Obsidian plugin is called by its current name, RefWright, in `--help`, `obsidian` messages, the manual, the harness guide and the READMEs (the README notes the old name, Academic Paper Citation Manager).
+
 ### v1.11.6 (261207)
 
 Documentation: `docs/harness_guide.md` replaces its release-by-release paragraph with "Rules the checks apply", the current rules by topic (paths and links, plan-first hook, plans and approval, numbers, bindings, citations, revision claims, gate ledgers, blind review, state, build, style tools, library, release); version numbers left the section titles. `CLAUDE.md` gains a map of where to look and the engine work rules. The folder layout in `docs/workflow_reference.md` lists the manual and the harness guide.

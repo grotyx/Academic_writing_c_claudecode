@@ -1,5 +1,9 @@
 # 変更履歴
 
+### v1.11.7 (261207)
+
+修正: 新しい論文フォルダで `manuwright status` が BLOCKED("declared artifacts are missing")で終わらなくなった。まだ書いていないセクションを `missing_artifacts` として表示し、欠けたファイルがないときだけ依存ファイルのハッシュを出す。`verify`・`packet`・`build` は未作成のセクションがある manifest を引き続き拒否する。Obsidian プラグインを現在の名前 RefWright で呼ぶ(`--help`、`obsidian` のメッセージ、マニュアル、harness guide、README。README には旧名 Academic Paper Citation Manager を併記)。
+
 ### v1.11.6 (261207)
 
 ドキュメント: `docs/harness_guide.md` のバージョン別の記録段落を、トピック別の現行ルール "Rules the checks apply"(パスとリンク、計画先行フック、計画と承認、数値、結果の結び付け、引用、改訂の主張、ゲート台帳、ブラインドレビュー、state、ビルド、文体ツール、ライブラリ、リリース)に置き換え、セクション見出しからバージョン番号を外した。`CLAUDE.md` に参照先の一覧とエンジン作業のルールを追加。`docs/workflow_reference.md` のフォルダ構成にマニュアルと harness guide を追加。
