@@ -3,7 +3,8 @@
 manuwright never requires it; without the plugin every command here is a no-op or a hint.
 
 manuwright obsidian status                    vaults with the plugin, and which agents are connected
-manuwright obsidian install [--vault PATH] [--enable-mcp] [--yes]   plugin from its GitHub release
+manuwright obsidian install [--vault PATH | --new-vault PATH] [--enable-mcp] [--email ADDR] [--yes]
+                                              plugin from its GitHub release (--new-vault creates the vault)
 manuwright obsidian connect [--vault PATH] [--only a,b] [--dry-run] [--yes]
 manuwright evidence import-obsidian <citekey>... [--vault PATH] [--evidence knowledge/evidence.md]
 
@@ -36,13 +37,19 @@ def bridge(vault):
     return Path(vault) / '.obsidian' / 'plugins' / PLUGIN_ID / 'mcp-bridge.cjs'
 
 
+def has_plugin(vault):
+    """The plugin is in the vault. Its MCP bridge file appears only once the plugin has run with MCP on,
+    so a fresh install is recognised by its manifest; the bridge path is fixed either way."""
+    return bridge(vault).is_file() or (bridge(vault).parent / 'manifest.json').is_file()
+
+
 def find_vaults():
-    """Vaults known to Obsidian that have the plugin's MCP bridge."""
+    """Vaults known to Obsidian that have the plugin."""
     try:
         data = json.loads(obsidian_config().read_text(encoding='utf-8'))
     except (OSError, ValueError):
         return []
-    return [Path(v['path']) for v in data.get('vaults', {}).values() if bridge(v['path']).is_file()]
+    return [Path(v['path']) for v in data.get('vaults', {}).values() if has_plugin(v['path'])]
 
 
 def opencode_config():
@@ -65,8 +72,16 @@ def read_json(path):
 def native(argv):
     """argv with the program resolved on PATH. On Windows, npm-installed agent CLIs are .cmd
     shims that shutil.which finds but CreateProcess does not, so a bare name fails with
-    FileNotFoundError [WinError 2]."""
-    return [shutil.which(argv[0]) or argv[0], *argv[1:]]
+    FileNotFoundError [WinError 2]. A .cmd runs through cmd.exe, which drops the outer quotes of a
+    line holding more than two ("C:\\Users\\First Last\\...\\codex.cmd" ... "--vault" "...") unless
+    /s keeps the line whole, so it gets one string with the whole line quoted once more."""
+    resolved = [shutil.which(argv[0]) or argv[0], *argv[1:]]
+    if os.name == 'nt' and resolved[0].lower().endswith(('.cmd', '.bat')):
+        # cmd.exe reads & | < > ^ ( ) as its own unless quoted: "R&D Library" must stay one path
+        quoted = [q if q.startswith('"') or not re.search(r'[&|<>^()]', a) else f'"{a}"'
+                  for a in resolved for q in [subprocess.list2cmdline([a])]]
+        return f'cmd.exe /d /s /c "{" ".join(quoted)}"'
+    return resolved
 
 
 DETACHED = dict(stdin=subprocess.DEVNULL, start_new_session=True)
@@ -78,14 +93,16 @@ def restore_terminal():
         subprocess.call(['stty', 'sane'], stdin=sys.stdin)
 
 
-def connected(agent):
-    """True/False when known, None when the agent is not installed."""
+def connected(agent, vault=None):
+    """True/False when known, None when the agent is not installed. With a vault: True only when the
+    registration runs this vault's bridge (a stale or other-vault entry counts as not connected)."""
     exe = agent
     if not shutil.which(exe):
         return None
     if agent in ('opencode', 'muse'):
         data = read_json(opencode_config() if agent == 'opencode' else muse_config()) or {}
-        return SERVER in ((data.get('mcp') if agent == 'opencode' else data.get('mcpServers')) or {})
+        entry = ((data.get('mcp') if agent == 'opencode' else data.get('mcpServers')) or {}).get(SERVER)
+        return entry is not None and (vault is None or entry == steps(agent, vault)[0][3])
     argv = {'claude': ['claude', 'mcp', 'get', SERVER], 'codex': ['codex', 'mcp', 'get', SERVER],
             'agy': ['agy', 'mcp', 'list']}[agent]
     try:
@@ -93,11 +110,30 @@ def connected(agent):
                               errors='replace', timeout=20, **DETACHED)
     except (OSError, subprocess.TimeoutExpired):
         return False
-    return SERVER in done.stdout if agent == 'agy' else done.returncode == 0
+    found = SERVER in done.stdout if agent == 'agy' else done.returncode == 0
+    if not found or vault is None or agent == 'agy':
+        return found
+    norm = lambda text: text.replace('\\\\', '\\').lower() if os.name == 'nt' else text  # codex may print C:\\\\...
+    # this vault's bridge, run by a node given as a path (any install; a bare "node" breaks in GUI apps)
+    return norm(str(bridge(vault))) in norm(done.stdout) and bool(re.search(r'[/\\]node(\.exe)?\b', done.stdout, re.I))
+
+
+def node_path():
+    """Absolute node: agents started from the Dock or VS Code do not see the shell's PATH. Besides
+    PATH, the places the installers (install/install.sh|.ps1) and the usual installers put it."""
+    found = shutil.which('node')
+    if found:
+        return found
+    home, local = Path.home(), Path(os.environ.get('LOCALAPPDATA', ''))
+    places = ([local / 'manuwright' / 'node' / 'node.exe', Path(os.environ.get('ProgramFiles', '')) / 'nodejs' / 'node.exe']
+              if os.name == 'nt' else
+              [home / '.manuwright' / 'node' / 'bin' / 'node', home / '.local' / 'bin' / 'node',
+               Path('/opt/homebrew/bin/node'), Path('/usr/local/bin/node')])
+    return next((str(p) for p in places if p.is_file()), 'node')
 
 
 def steps(agent, vault):
-    command = ['node', str(bridge(vault)), '--vault', str(vault)]
+    command = [node_path(), str(bridge(vault)), '--vault', str(vault)]
     if agent == 'claude':
         return [['claude', 'mcp', 'add', '-s', 'user', '--transport', 'stdio', SERVER, '--', *command]]
     if agent == 'codex':
@@ -127,6 +163,8 @@ def pick_vault(args):
     if '--vault' in args:
         return Path(args[args.index('--vault') + 1]).expanduser().resolve()
     vaults = find_vaults()
+    if '--new-vault' in args and vaults:
+        return library_vault(Path(args[args.index('--new-vault') + 1]).expanduser().resolve(), vaults)
     if len(vaults) == 1:
         return vaults[0]
     if not vaults:
@@ -153,7 +191,7 @@ def status(args):
 
 def connect(args):
     vault = pick_vault(args)
-    if vault is None or not bridge(vault).is_file():
+    if vault is None or not has_plugin(vault):
         print(f'No vault with the {PLUGIN_ID} plugin selected. Install the plugin in Obsidian first '
               '(Community plugins) and enable Settings > External AI (MCP).', file=sys.stderr)
         return 1
@@ -173,13 +211,21 @@ def connect(args):
             return 0
     failed = 0
     for agent in chosen:
-        state = connected(agent)
+        state = connected(agent, vault)
         if state is None:
             print(f'[{agent}] not installed; skipped', flush=True)
             continue
         if state:
             print(f'[{agent}] already connected; skipped', flush=True)
             continue
+        if agent in ('claude', 'codex') and connected(agent):  # registered, but for another path or node
+            print(f'[{agent}] re-registering {SERVER} for this vault', flush=True)
+            if not dry:
+                remove = [agent, 'mcp', 'remove'] + (['-s', 'user'] if agent == 'claude' else []) + [SERVER]
+                try:
+                    subprocess.call(native(remove), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, **DETACHED)
+                except OSError:
+                    pass
         for step in steps(agent, vault):
             if step[0] == 'json':
                 print(f'[{agent}] add {SERVER} to {step[1]} (backup: *.manuwright.bak)', flush=True)
@@ -200,13 +246,18 @@ def connect(args):
                 code = 1
             if code:
                 failed += 1
+    if not (read_json(bridge(vault).parent / 'data.json') or {}).get('mcpEnabled'):
+        print('MCP access is off in this vault: turn on Settings > RefWright > External AI (MCP).')
     print('Obsidian must be open with Settings > RefWright > External AI (MCP) enabled. '
           'Restart the agents to load the server. Cite only [EVID:id] entries from knowledge/evidence.md; '
           'bring vault references in with `manuwright evidence import-obsidian <citekey>`.')
     return 1 if failed else 0
 
 
-RELEASE_API = 'https://api.github.com/repos/grotyx/rag-obsidian/releases/latest'
+# Direct asset links, not api.github.com: the API allows 60 calls an hour per address, which one workshop
+# on a shared hospital network uses up.
+RELEASE_PAGE = 'https://github.com/grotyx/rag-obsidian/releases/latest'
+RELEASE_DOWNLOAD = 'https://github.com/grotyx/rag-obsidian/releases/download/'
 ASSETS = ('main.js', 'manifest.json', 'styles.css')
 
 
@@ -221,26 +272,36 @@ def all_vaults():
 def obsidian_app_installed():
     if sys.platform == 'darwin':
         return Path('/Applications/Obsidian.app').exists() or (Path.home() / 'Applications' / 'Obsidian.app').exists()
+    if os.name == 'nt':  # before its first start Obsidian has no obsidian.json and is not on PATH
+        places = [Path(os.environ.get(v, '')) / sub for v, sub in (('LOCALAPPDATA', 'Programs/Obsidian/Obsidian.exe'),
+                                                                   ('ProgramFiles', 'Obsidian/Obsidian.exe'))]
+        if any(p.is_file() for p in places):
+            return True
     return obsidian_config().exists() or bool(shutil.which('obsidian'))
 
 
 def download_release(target):
     """Latest plugin release assets -> target folder. Returns the version."""
     import urllib.request
-    with urllib.request.urlopen(RELEASE_API, timeout=30) as response:
-        release = json.loads(response.read().decode('utf-8'))
-    urls = {a['name']: a['browser_download_url'] for a in release.get('assets', [])}
-    missing = [name for name in ASSETS if name not in urls]
-    if missing:
-        raise ValueError(f'release {release.get("tag_name")} lacks {", ".join(missing)}')
+    with urllib.request.urlopen(RELEASE_PAGE, timeout=30) as response:  # redirects to .../releases/tag/<tag>
+        tag = response.geturl().rstrip('/').rsplit('/', 1)[-1]
+    if not re.fullmatch(r'v?\d+\.\d+\.\d+', tag):
+        raise ValueError(f'could not tell the latest release from {RELEASE_PAGE}')
+    staged = {}
+    for name in ASSETS:  # one release for all three, all downloaded before any is written: no half or mixed plugin
+        with urllib.request.urlopen(f'{RELEASE_DOWNLOAD}{tag}/{name}', timeout=60) as response:
+            staged[name] = response.read()
+    try:
+        version = json.loads(staged['manifest.json'].decode('utf-8'))['version']
+    except (ValueError, KeyError, TypeError):
+        raise ValueError('the release manifest.json is not valid') from None
     target.mkdir(parents=True, exist_ok=True)
-    for name in ASSETS:
-        with urllib.request.urlopen(urls[name], timeout=60) as response:
-            (target / name).write_bytes(response.read())
-    return release.get('tag_name', '?')
+    for name in sorted(ASSETS, key=lambda n: n == 'manifest.json'):  # manifest.json (marks it installed) last
+        (target / name).write_bytes(staged[name])
+    return version
 
 
-def enable_plugin(vault, enable_mcp):
+def enable_plugin(vault, enable_mcp, email=None):
     listing = Path(vault) / '.obsidian' / 'community-plugins.json'
     enabled = read_json(listing)
     if enabled is None and listing.exists():
@@ -252,9 +313,15 @@ def enable_plugin(vault, enable_mcp):
         listing.parent.mkdir(parents=True, exist_ok=True)
         listing.write_text(json.dumps(enabled + [PLUGIN_ID], indent=2) + '\n', encoding='utf-8')
     settings_file = Path(vault) / '.obsidian' / 'plugins' / PLUGIN_ID / 'data.json'
-    if enable_mcp:
-        data = read_json(settings_file) or {}
-        data['mcpEnabled'] = True
+    if enable_mcp or email:
+        data = read_json(settings_file)
+        if data is None and settings_file.exists():
+            raise ValueError(f'{settings_file} is not valid JSON; not touching it')
+        data = data or {}
+        if enable_mcp:
+            data['mcpEnabled'] = True
+        if email:
+            data['openalexMailto'] = email  # RefWright "Contact e-mail": PubMed, OpenAlex, Unpaywall
         settings_file.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')
 
 
@@ -271,6 +338,52 @@ def ask(question, args):
         return False
 
 
+def library_vault(wanted, with_plugin):
+    """The one library the installer uses: the wanted folder if it already has the plugin, else the
+    first vault that has it (a rerun, or someone who already had a library), never a second one."""
+    same = [v for v in with_plugin if v.resolve() == wanted.resolve()]
+    return same[0] if same else with_plugin[0]
+
+
+def obsidian_running():
+    if sys.platform == 'darwin':
+        return subprocess.call(['pgrep', '-x', 'Obsidian'], stdout=subprocess.DEVNULL) == 0
+    if os.name == 'nt':
+        done = subprocess.run(['tasklist', '/FI', 'IMAGENAME eq Obsidian.exe'], capture_output=True, text=True)
+        return 'Obsidian.exe' in done.stdout
+    return subprocess.call(['pgrep', '-x', 'obsidian'], stdout=subprocess.DEVNULL) == 0
+
+
+def create_vault(path):
+    """Make a folder a vault Obsidian opens on its next start: listed in obsidian.json as the open one
+    (an existing entry is only marked open). Obsidian rewrites obsidian.json while it runs, so this
+    only happens while it is closed."""
+    path.mkdir(parents=True, exist_ok=True)
+    (path / '.obsidian').mkdir(exist_ok=True)
+    config = obsidian_config()
+    data = read_json(config)
+    if data is None and config.exists():
+        raise ValueError(f'{config} is not valid JSON; not touching it')
+    data = data or {}
+    vaults = data.setdefault('vaults', {})
+    mine = next((v for v in vaults.values() if Path(v.get('path', '')).resolve() == path.resolve()), None)
+    if mine is None or not mine.get('open'):
+        for v in vaults.values():
+            v.pop('open', None)
+        if mine is None:
+            import secrets
+            import time
+            vaults[secrets.token_hex(8)] = {'path': str(path), 'ts': int(time.time() * 1000), 'open': True}
+        else:
+            mine['open'] = True
+        if config.exists():
+            shutil.copy2(config, config.with_suffix('.json.manuwright.bak'))
+        config.parent.mkdir(parents=True, exist_ok=True)
+        staged = config.with_suffix('.json.manuwright.tmp')
+        staged.write_text(json.dumps(data) + '\n', encoding='utf-8')
+        os.replace(staged, config)
+
+
 def install(args):
     """Install the plugin into a vault from its latest GitHub release (asks first)."""
     if not obsidian_app_installed():
@@ -282,6 +395,20 @@ def install(args):
                 return 1
             print('Obsidian installed. Open it, create or open a vault, then run: manuwright obsidian install')
         return 1
+    if '--new-vault' in args and '--vault' not in args:
+        wanted = Path(args[args.index('--new-vault') + 1]).expanduser().resolve()
+        with_plugin = find_vaults()
+        chosen = library_vault(wanted, with_plugin) if with_plugin else wanted  # a rerun makes no second library
+        if obsidian_running():
+            print('Quit Obsidian first (it rewrites its vault list while open), then run this again.')
+            return 1
+        try:
+            create_vault(chosen)  # registers a new folder; marks an existing library as the one to open
+        except (OSError, ValueError) as exc:
+            print(f'Could not set up the vault: {exc}', file=sys.stderr)
+            return 1
+        print(f'Library vault: {chosen}')
+        args = args + ['--vault', str(chosen)]
     vaults = [Path(args[args.index('--vault') + 1]).expanduser().resolve()] if '--vault' in args else all_vaults()
     if not vaults:
         print('No Obsidian vault found. Open Obsidian, create or open a vault, then run: manuwright obsidian install')
@@ -299,8 +426,15 @@ def install(args):
         vaults = [vaults[int(choice) - 1]]
     vault = vaults[0]
     target = vault / '.obsidian' / 'plugins' / PLUGIN_ID
-    if (target / 'manifest.json').exists():
+    email = args[args.index('--email') + 1] if '--email' in args else None
+    if all((target / name).exists() for name in ASSETS):
         print(f'Plugin already installed in {vault}. Update it inside Obsidian (Community plugins).')
+        if '--enable-mcp' in args or email:  # a rerun of the installer finishes what an earlier run left
+            try:
+                enable_plugin(vault, '--enable-mcp' in args, email)
+            except (OSError, ValueError) as exc:
+                print(f'Could not update its settings: {exc}', file=sys.stderr)
+                return 1
         return 0
     enable_mcp = '--enable-mcp' in args
     if not ask(f'Install "RefWright" (latest release, github.com/grotyx/rag-obsidian) into {vault}?', args):
@@ -311,7 +445,7 @@ def install(args):
                          '(local server; Obsidian must be open)', args)
     try:
         version = download_release(target)
-        enable_plugin(vault, enable_mcp)
+        enable_plugin(vault, enable_mcp, email)
     except (OSError, ValueError) as exc:
         print(f'Install failed: {exc}', file=sys.stderr)
         return 1

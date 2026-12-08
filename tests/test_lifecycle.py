@@ -582,6 +582,7 @@ def test_update_refreshes_registered_papers_without_asking(fake_release, project
 def test_check_reports_each_item_with_a_fix(project, monkeypatch, capsys):
     monkeypatch.setattr(lifecycle, 'latest_release', lambda: __version__)
     monkeypatch.setattr(lifecycle.shutil, 'which', lambda name: '/bin/claude' if name == 'claude' else None)
+    monkeypatch.setattr(lifecycle, 'environment_checks', lambda setup=False: [])
     good = {('claude', 'plugin', 'marketplace', 'list', '--json'): json.dumps([{'name': 'manuwright', 'path': str(ENGINE)}]),
             ('claude', 'plugin', 'list', '--json'): json.dumps([{'id': 'manuwright@manuwright', 'version': __version__}])}
     monkeypatch.setattr(lifecycle, '_run_text', lambda argv: good[tuple(argv)])

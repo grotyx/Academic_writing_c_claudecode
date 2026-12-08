@@ -1,5 +1,9 @@
 # 変更履歴
 
+### v1.11.11 (261208)
+
+初めての人向けの 1 行インストール。`install/install.sh`(macOS、空のホームフォルダーで最初から最後まで検証)と `install/install.ps1`(Windows、実機では未実行)が uv、Node.js、Claude Code、ManuWright、VS Code と Claude Code 拡張、Obsidian と RefWright(新しいライブラリ vault、MCP オン)を入れて接続し、最初の論文フォルダーを VS Code で開く。macOS は管理者パスワード不要、再実行しても安全。エンジン: `obsidian install --new-vault PATH --email ADDR`、MCP bridge ファイルができる前でもプラグインを認識、登録は `node` の絶対パスを使い古い登録を修復、プラグインはリリースの直接リンクから取得(GitHub API の回数制限なし)、`check --setup`、ログインシェルなしで起動したエージェントでも hook が `manuwright` を見つける。
+
 ### v1.11.10 (261208)
 
 修正: リリース直後の `manuwright update`。v1.11.9 の `--refresh-package manuwright` では不十分だった(PyPI のパッケージ索引は JSON API より数分遅れることがある)。uv を `--refresh` で実行し、それでも PyPI からのインストールが失敗すれば同じリリースを git タグからインストールする。

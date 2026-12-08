@@ -155,10 +155,13 @@ def auto_blockers(project_api, current, new, manifests):
 
 
 def native(argv):
-    """argv with the program resolved on PATH. On Windows, npm-installed agent CLIs are .cmd
-    shims that shutil.which finds but CreateProcess does not, so a bare name fails with
-    FileNotFoundError [WinError 2]."""
-    return [shutil.which(argv[0]) or argv[0], *argv[1:]]
+    """argv with the program resolved on PATH (a Windows .cmd shim as one cmd.exe line): see obsidian.native."""
+    try:
+        from manuwright import obsidian
+    except ImportError:
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+        from manuwright import obsidian
+    return obsidian.native(argv)
 
 
 def on_windows():
@@ -1376,6 +1379,57 @@ def adapter_checks(engine, current):
     return rows
 
 
+def vscode_installed():
+    if shutil.which('code'):
+        return True
+    if sys.platform == 'darwin':
+        return any((d / 'Visual Studio Code.app').exists() for d in (Path('/Applications'), Path.home() / 'Applications'))
+    return os.name == 'nt' and any((Path(os.environ.get(v, '')) / sub).exists() for v, sub in (
+        ('LOCALAPPDATA', 'Programs/Microsoft VS Code'), ('ProgramFiles', 'Microsoft VS Code')))
+
+
+def environment_checks(setup=False):
+    """[(ok, label, detail, fix)] for what the one-line installer (install/install.sh|.ps1) sets up.
+    With setup (the installer's own check) the library and the VS Code extension are required."""
+    from manuwright import obsidian
+    installer = 'rerun the installer (docs/manual.md, "Install")'
+    missing = False if setup else None
+    rows = [] if any(shutil.which(a) for a in AGENTS) else [
+        (False, 'AI agent', 'none installed (Claude Code or Codex)', installer)]
+    node = obsidian.node_path()
+    rows += [(node != 'node', 'Node.js', node if node != 'node' else 'missing (the library connection runs on it)',
+             None if node != 'node' else installer)]
+    if vscode_installed():
+        extensions = Path.home() / '.vscode' / 'extensions'
+        has = extensions.is_dir() and any(p.name.startswith('anthropic.claude-code-') for p in extensions.iterdir())
+        code = shutil.which('code') or next((f'& "{p}"' if os.name == 'nt' else f'"{p}"' for p in (
+            Path(os.environ.get('LOCALAPPDATA', '')) / 'Programs/Microsoft VS Code/bin/code.cmd',
+            Path(os.environ.get('ProgramFiles', '')) / 'Microsoft VS Code/bin/code.cmd',
+            Path('/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code'),
+            Path.home() / 'Applications/Visual Studio Code.app/Contents/Resources/app/bin/code') if p.exists()), 'code')
+        rows.append((True if has else missing, 'VS Code', 'Claude Code extension installed' if has else
+                     'installed; Claude Code extension not found', None if has else
+                     f'{code} --install-extension anthropic.claude-code'))
+    else:
+        rows.append((missing, 'VS Code', 'not installed' + ('' if setup else ' (optional: the recommended window)'),
+                     installer if setup else None))
+    vaults = obsidian.find_vaults()
+    if not vaults:
+        rows.append((missing, 'Obsidian library', 'no vault with RefWright' + ('' if setup else ' (optional)'),
+                     'manuwright obsidian install'))
+        return rows
+    agents = [a for a in ('claude', 'codex') if shutil.which(a)]
+    # the library every installed agent is registered for (this vault's bridge, node given as a path)
+    linked = next((v for v in vaults if agents and all(obsidian.connected(a, v) for a in agents)), None)
+    vault = linked or vaults[0]
+    mcp = (obsidian.read_json(obsidian.bridge(vault).parent / 'data.json') or {}).get('mcpEnabled')
+    ok = bool(mcp) and linked is not None
+    rows.append((ok, 'Obsidian library', f'{vault}' + ('' if mcp else '; MCP access off')
+                 + ('' if linked or not agents else f'; not connected to {" and ".join(agents)}'),
+                 None if ok else ('turn on Settings > RefWright > External AI (MCP)' if not mcp else 'manuwright obsidian connect')))
+    return rows
+
+
 def check(engine, args):
     """manuwright check: one readable report of what an update or setup should have left in place."""
     from manuwright import models
@@ -1387,10 +1441,14 @@ def check(engine, args):
         rows.append((None, 'Version', f'{current} (could not reach GitHub to compare)', None))
     else:
         newer = tuple(map(int, latest.lstrip('v').split('.'))) > tuple(map(int, current.split('.')))
-        rows.append((not newer, 'Version', f'{current}' + (f', newer release {latest}' if newer else ' (latest)'),
-                     'manuwright update' if newer else None))
+        # a pinned installer (install/install.sh|.ps1) must not fail its own check once a newer release ships
+        rows.append((None if newer and '--setup' in args else not newer, 'Version',
+                     f'{current}' + (f', newer release {latest}' if newer else ' (latest)'), 'manuwright update' if newer else None))
     agents_fix = 'manuwright agents update'
     rows += [(ok, label, detail, agents_fix if ok is False else None) for ok, label, detail in adapter_checks(engine, current)]
+    rows += environment_checks(setup='--setup' in args)
+    if '--setup' in args:  # the installer's last screen: only what it set up, no optional preferences
+        return report(rows)
     main = data.get('main_model')
     if not main:
         rows.append((False, 'Main model', 'not set', 'manuwright setup'))
@@ -1443,6 +1501,10 @@ def check(engine, args):
     rows.append((not stale, 'Paper agent rules', 'all registered papers current' if not stale else
                  f'{len(stale)} out of date: ' + ', '.join(str(p) for p in stale),
                  None if not stale else 'manuwright init --refresh-rules --all --auto'))
+    return report(rows)
+
+
+def report(rows):
     marks = {True: '✓', False: '✗', None: '·'}
     for ok, label, detail, fix in rows:
         print(f'{marks[ok]} {label:<18} {detail}' + (f'\n    fix: {fix}' if fix else ''))

@@ -69,7 +69,8 @@ Standalone tools (same flags as scripts/*.py; project paths default to the curre
 Setup and updates:
   init [folder]              starter paper folder (never overwrites, never approves)
   init --refresh-rules [--all] [--auto]   in an existing paper (or --all registered papers): update only the agent rules (AGENTS/CLAUDE/GEMINI.md); --auto keeps files you wrote or edited
-  check                      one report: version, agent adapters, main model, key, auto-update, writing mode, papers
+  check [--setup]            one report: version, agent adapters, Node, VS Code, Obsidian library, main model, key,
+                             auto-update, writing mode, papers (--setup: only what the installer sets up)
 Writing and review (in chat you can simply ask: "서론 써줘", "과장 표현 검사해줘", "근거 다시 확인해줘"):
   mode [academic|strict|off] academic writing mode (default academic; strict blocks AI-style prose; or say "학술 모드 꺼줘")
   style card <section>       style card for a section (title, abstract, introduction, ... or 서론, 방법, 결과, 고찰 ...)
@@ -106,7 +107,7 @@ Writing and review (in chat you can simply ask: "서론 써줘", "과장 표현 
                              install/refresh plugins and skills for each agent
   hook session|gate|lint|style|subagent   entry point for agent plugin hooks
 Obsidian (RefWright plugin):
-  obsidian status | obsidian install [--vault PATH] [--enable-mcp] [--yes]
+  obsidian status | obsidian install [--vault PATH | --new-vault PATH] [--enable-mcp] [--email ADDR] [--yes]
   obsidian connect [--vault PATH] [--only a,b] [--dry-run] [--yes]
   evidence import-obsidian <citekey>... [--vault PATH]   vault note -> knowledge/evidence.md
   --version
@@ -114,7 +115,7 @@ Obsidian (RefWright plugin):
 
 
 HELP_FLAGS = {'-h', '--help'}
-VALUE_FLAGS = {'--to', '--only', '--vault', '--evidence', '--journal', '--name', '--project', '--import', '--kind'}
+VALUE_FLAGS = {'--to', '--only', '--vault', '--evidence', '--journal', '--name', '--project', '--import', '--kind', '--new-vault', '--email'}
 # Commands handled here, not by a script with its own argparse: `<command> --help` must print usage and
 # stop, never run (init --help created a "--help" paper folder; update --help ran an update).
 OWN_HELP = {'init', 'rules', 'guide', 'check', 'mode', 'update', 'config', 'setup', 'agents', 'target', 'project',
@@ -273,7 +274,7 @@ def main(argv=None):
             return getattr(obsidian, rest[0])(rest[1:])
         if command == 'evidence' and rest[:1] == ['import-obsidian']:
             return obsidian.import_evidence(rest[1:])
-        print('usage: manuwright obsidian status|install|connect [--vault PATH] [--only a,b] [--dry-run] [--yes]\n'
+        print('usage: manuwright obsidian status|install|connect [--vault PATH] [--new-vault PATH] [--email ADDR] [--only a,b] [--dry-run] [--yes]\n'
               '       manuwright evidence import-obsidian <citekey>... [--vault PATH]', file=sys.stderr)
         return 2
     if command in {'env', 'run'}:

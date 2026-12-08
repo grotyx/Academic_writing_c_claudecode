@@ -1,4 +1,4 @@
-# ManuWright 사용자 매뉴얼 (v2.9.6)
+# ManuWright 사용자 매뉴얼 (v2.9.7)
 
 빈 폴더에서 서명된 DOCX 패키지까지 논문 하나를 따라가는 매뉴얼이다. 합성 임상시험 데이터로 실제로 돌려 본 end-to-end 시험(2026-09-30)의 명령과 출력을 그대로 썼다. 학술 문체 모드(6절), 근거 강도와 참고문헌 재점검(3절), revision 블라인드 재검토(11절)는 v1.9.0 기능이다. 규칙은 [WORKFLOW.md](../WORKFLOW.md), 명령 세부는 [harness_guide.md](harness_guide.md), 영어판은 [manual.md](manual.md).
 
@@ -25,7 +25,7 @@
 
 ```sh
 uv tool install manuwright
-# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.10
+# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.11
 manuwright agents install                       # 에이전트별 plugin/skill. Obsidian 도 제안
 manuwright init my-paper && cd my-paper
 manuwright target                              # 이 논문: 목표 저널 + Word 스타일 (메뉴)
@@ -45,9 +45,23 @@ manuwright build --project project.json
 
 ## 1. 설치와 점검
 
+처음 쓰는 사람에게 가장 쉬운 방법은 한 줄 설치다. uv, Node.js, Claude Code, ManuWright, VS Code 와 Claude Code 확장, Obsidian 과 RefWright(새 라이브러리 vault)를 설치해 연결하고, 첫 논문 폴더(`~/Papers/first-paper`)를 만들어 VS Code 로 연다. 끝나면 Obsidian 에서 "작성자를 신뢰하고 플러그인 사용하기" 를 누르고 Obsidian 을 켜 둔다. VS Code 에서는 폴더를 신뢰하고 Claude 에 로그인한다. 마지막에 `manuwright check --setup` 이 설치한 것을 점검해 보여 준다. Windows 판은 아직 실제 PC 에서 시험하지 않았다.
+
+```sh
+# macOS: Terminal
+curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.11/install/install.sh | bash
+```
+
+```powershell
+# Windows: PowerShell (not as administrator)
+[Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.11/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
+```
+
+하나씩 설치하려면:
+
 ```sh
 uv tool install manuwright
-# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.10
+# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.11
 manuwright doctor                  # python_supported, hooks.ok, warnings 확인
 manuwright agents install --dry-run
 manuwright agents install          # Claude Code, Codex, Antigravity, opencode, Muse

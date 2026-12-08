@@ -112,11 +112,23 @@ reason: number not found in results CSV files
 git clone https://github.com/grotyx/Academic_writing_c_claudecode my-paper
 ```
 
+**最简单：一行安装全部。** 面向初次使用者。安装 uv、Node.js、Claude Code、ManuWright、VS Code 及 Claude Code 扩展、Obsidian 及 RefWright(新建文献库 vault，开启 MCP)，并全部连接，再创建第一个论文文件夹并用 VS Code 打开。macOS 无需管理员密码；可重复运行(已有的会跳过)。Windows 版尚未在实机上测试。
+
+```sh
+# macOS: Terminal
+curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.11/install/install.sh | bash
+```
+
+```powershell
+# Windows: PowerShell (not as administrator)
+[Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.11/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
+```
+
 **B. 安装式引擎。** 所有论文共用一个 CLI，外加每个智能体的适配器。
 
 ```sh
 uv tool install manuwright
-# 或: pip install manuwright  |  指定标签: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.10
+# 或: pip install manuwright  |  指定标签: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.11
 manuwright agents install --dry-run     # preview, then run without --dry-run
 manuwright setup                        # picks the main model and reviewers for you; updates, Obsidian
 manuwright init my-paper

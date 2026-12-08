@@ -112,11 +112,23 @@ reason: number not found in results CSV files
 git clone https://github.com/grotyx/Academic_writing_c_claudecode my-paper
 ```
 
+**가장 쉬운 방법: 한 줄로 모두 설치.** 처음 쓰는 사람용. uv, Node.js, Claude Code, ManuWright, VS Code 와 Claude Code 확장, Obsidian 과 RefWright(새 라이브러리 vault, MCP 켬)를 설치해 서로 연결하고, 첫 논문 폴더를 만들어 VS Code 로 연다. macOS 는 관리자 암호가 필요 없고, 다시 실행해도 안전하다(있는 것은 건너뜀). Windows 판은 아직 실제 PC 에서 시험하지 않았다.
+
+```sh
+# macOS: Terminal
+curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.11/install/install.sh | bash
+```
+
+```powershell
+# Windows: PowerShell (not as administrator)
+[Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.11/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
+```
+
 **B. 설치형 엔진.** 모든 논문에 CLI 하나, 그리고 에이전트별 어댑터.
 
 ```sh
 uv tool install manuwright
-# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.10
+# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.11
 manuwright agents install --dry-run     # preview, then run without --dry-run
 manuwright setup                        # picks the main model and reviewers for you; updates, Obsidian
 manuwright init my-paper

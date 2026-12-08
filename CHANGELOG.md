@@ -1,5 +1,9 @@
 # Changelog
 
+### v1.11.11 (261208)
+
+One-line install for first-time users. `install/install.sh` (macOS, tested end to end in an empty home folder) and `install/install.ps1` (Windows, not yet run on a real PC) install uv, Node.js, Claude Code, ManuWright, VS Code with the Claude Code extension, Obsidian with RefWright (a new library vault, MCP on), connect them, and open a first paper folder in VS Code; no administrator password on macOS, safe to rerun. Engine: `obsidian install --new-vault PATH --email ADDR`; the plugin is recognised before its MCP bridge exists; registrations use the absolute `node` and repair a stale one; plugin files come from direct release links (no GitHub API limit); `check --setup`; hooks find `manuwright` without a login shell.
+
 ### v1.11.10 (261208)
 
 Fix: `manuwright update` right after a release. v1.11.9's `--refresh-package manuwright` was not enough (PyPI's package index can lag its JSON API by minutes): uv now runs with `--refresh`, and when the PyPI install still fails, the same release is installed from its git tag.

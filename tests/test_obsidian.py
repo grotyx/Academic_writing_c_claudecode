@@ -72,7 +72,7 @@ def test_native_commands_and_json_entries(vault, tmp_path):
     path.write_text('{"plugin": ["x"]}', encoding='utf-8')
     obsidian.write_json_entry(path, keys, value)
     data = json.loads(path.read_text())
-    assert data['plugin'] == ['x'] and data['mcp']['rag-obsidian']['command'][0] == 'node'
+    assert data['plugin'] == ['x'] and Path(data['mcp']['rag-obsidian']['command'][0]).name.startswith('node')
     assert path.with_suffix('.json.manuwright.bak').read_text() == '{"plugin": ["x"]}'
     bad = tmp_path / 'bad.json'
     bad.write_text('{not json')
