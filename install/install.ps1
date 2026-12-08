@@ -1,6 +1,6 @@
 # ManuWright + RefWright: everything a paper needs, in one run (Windows 10/11).
 # Open PowerShell normally (Start menu > "PowerShell", NOT as administrator) and paste:
-#   [Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.11/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
+#   [Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.12/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
 # (The bytes are decoded as UTF-8 explicitly: Windows PowerShell 5.1 may otherwise misread the Korean text.)
 # Safe to run again: every step checks first and skips what is already there.
 # Installs into your user account: Git, uv, Node.js, Claude Code, ManuWright, VS Code + Claude Code
@@ -9,7 +9,7 @@ $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is many times slower with the progress bar
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$MwVersion = if ($env:MW_VERSION) { $env:MW_VERSION } else { '1.11.11' }
+$MwVersion = if ($env:MW_VERSION) { $env:MW_VERSION } else { '1.11.12' }
 $Vault = if ($env:MW_VAULT) { $env:MW_VAULT } else { Join-Path $env:USERPROFILE 'RefWright-Library' }
 $Paper = if ($env:MW_PAPER) { $env:MW_PAPER } else { Join-Path $env:USERPROFILE 'Papers\first-paper' }
 $env:UV_NATIVE_TLS = '1'; $env:UV_SYSTEM_CERTS = '1'; $env:NODE_USE_SYSTEM_CA = '1'   # hospital networks that inspect HTTPS use their own certificate
@@ -54,6 +54,8 @@ function RunInstaller($url) {  # their own PowerShell: an installer that sets $E
   RefreshPath
 }
 function FirstPath($paths) { foreach ($p in $paths) { if (Test-Path $p) { return $p } }; return $null }
+function VerGe($a, $b) { try { [version]$a -ge [version]$b } catch { $false } }   # version $a >= $b
+function NodeOk { if (-not (Have node)) { return $false }; VerGe ((node --version) -replace '^v', '') '18.0' }   # RefWright's bridge and Codex need Node.js 18+
 
 function Main {
   $admin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
@@ -82,7 +84,8 @@ function Main {
     if (-not (Have uv)) { $script:InstallerLog | Write-Host; Fail "uv 를 설치하지 못했습니다 (인터넷 연결 확인)." }; Ok "설치함" }
 
   Say "[3/9] Node.js (문헌 라이브러리 연결에 필요)"
-  if (Have node) { Ok "이미 있음 ($(node --version))" } else {
+  if (NodeOk) { Ok "이미 있음 ($(node --version))" } else {
+    if (Have node) { Write-Host "  $(node --version) 은(는) 오래되어 새 버전을 따로 설치합니다 (기존 것은 그대로 둡니다)." }
     $base = 'https://nodejs.org/dist/latest-v22.x'
     Download "$base/SHASUMS256.txt" "$Tmp\sums.txt"
     $line = Get-Content "$Tmp\sums.txt" | Where-Object { $_ -match 'win-x64\.zip$' } | Select-Object -First 1
@@ -118,7 +121,7 @@ function Main {
 
   Say "[5/9] ManuWright $MwVersion"
   $have = if (Have manuwright) { ((manuwright --version) -split ' ')[1] } else { '' }
-  if ($have -eq $MwVersion) { Ok "이미 있음" } else {
+  if ($have -and (VerGe $have $MwVersion)) { Ok "이미 있음 ($have)" } else {   # a newer one stays
     $source = if ($env:MW_SOURCE) { $env:MW_SOURCE } else { "manuwright==$MwVersion" }
     uv tool install --force --refresh $source 2>&1 | Out-Null
     if ($LASTEXITCODE) { uv tool install --force "git+https://github.com/grotyx/Academic_writing_c_claudecode@v$MwVersion" 2>&1 | Out-Null }

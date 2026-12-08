@@ -1,5 +1,9 @@
 # Changelog
 
+### v1.11.12 (261209)
+
+The one-line installers on a computer that already has some of the tools: a Node.js older than 18 (which cannot run RefWright's library bridge) is left in place and a current one is added beside it, and the MCP registration prefers that one (`manuwright obsidian connect`, and RefWright 0.11.11's Connect button); a ManuWright newer than the installer's is kept instead of being downgraded.
+
 ### v1.11.11 (261208)
 
 One-line install for first-time users. `install/install.sh` (macOS, tested end to end in an empty home folder) and `install/install.ps1` (Windows, not yet run on a real PC) install uv, Node.js, Claude Code, ManuWright, VS Code with the Claude Code extension, Obsidian with RefWright (a new library vault, MCP on), connect them, and open a first paper folder in VS Code; no administrator password on macOS, safe to rerun. Engine: `obsidian install --new-vault PATH --email ADDR`; the plugin is recognised before its MCP bridge exists; registrations use the absolute `node` and repair a stale one; plugin files come from direct release links (no GitHub API limit); `check --setup`; hooks find `manuwright` without a login shell.

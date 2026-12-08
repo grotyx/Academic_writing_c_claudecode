@@ -1,5 +1,9 @@
 # 变更记录
 
+### v1.11.12 (261209)
+
+在已装有部分工具的电脑上使用一行安装：Node.js 低于 18（无法运行 RefWright 的文献库 bridge）时保留原有版本，另装一个新版本，MCP 注册优先使用它（`manuwright obsidian connect` 和 RefWright 0.11.11 的连接按钮）。比安装程序更新的 ManuWright 保持不变，不会降级。
+
 ### v1.11.11 (261208)
 
 面向初次使用者的一行安装。`install/install.sh`(macOS，已在空的主目录中从头到尾测试)与 `install/install.ps1`(Windows，尚未在实机运行)安装 uv、Node.js、Claude Code、ManuWright、VS Code 及 Claude Code 扩展、Obsidian 及 RefWright(新建文献库 vault，开启 MCP)，并全部连接，再用 VS Code 打开第一个论文文件夹。macOS 无需管理员密码，可重复运行。引擎：`obsidian install --new-vault PATH --email ADDR`；MCP bridge 文件出现前即可识别插件；注册使用 `node` 绝对路径并修复旧注册；插件文件取自发布直链(无 GitHub API 次数限制)；新增 `check --setup`；不经登录 shell 启动的智能体中 hook 也能找到 `manuwright`。

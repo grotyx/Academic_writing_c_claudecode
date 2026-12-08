@@ -1,5 +1,9 @@
 # 변경 이력
 
+### v1.11.12 (261209)
+
+일부 도구가 이미 깔린 컴퓨터에서의 한 줄 설치. Node.js 가 18 보다 오래됐으면(RefWright 라이브러리 bridge 가 돌지 않음) 기존 것은 그대로 두고 새 버전을 따로 넣으며, MCP 등록은 그것을 먼저 쓴다(`manuwright obsidian connect`, RefWright 0.11.11 의 연결 버튼). 설치 도우미보다 더 새 ManuWright 는 낮추지 않고 그대로 둔다.
+
 ### v1.11.11 (261208)
 
 처음 쓰는 사람을 위한 한 줄 설치. `install/install.sh`(macOS, 빈 홈 폴더에서 처음부터 끝까지 시험함)와 `install/install.ps1`(Windows, 아직 실제 PC 에서 실행하지 않음)이 uv, Node.js, Claude Code, ManuWright, VS Code 와 Claude Code 확장, Obsidian 과 RefWright(새 라이브러리 vault, MCP 켬)를 설치해 연결하고 첫 논문 폴더를 VS Code 로 연다. macOS 는 관리자 암호가 필요 없고 다시 실행해도 안전하다. 엔진: `obsidian install --new-vault PATH --email ADDR`. MCP bridge 파일이 생기기 전에도 플러그인을 인식한다. 등록에 `node` 절대 경로를 쓰고 예전 등록은 고쳐 다시 한다. 플러그인 파일을 릴리스 직접 링크에서 받는다(GitHub API 횟수 제한 없음). `check --setup` 추가. 로그인 셸 없이 시작한 에이전트에서도 hook 이 `manuwright` 를 찾는다.

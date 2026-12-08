@@ -2,6 +2,7 @@
 registration with an absolute node, and the setup rows of `manuwright check`. Synthetic data."""
 import io
 import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -160,3 +161,38 @@ def test_a_newer_release_does_not_fail_the_installers_check(monkeypatch, capsys)
     monkeypatch.setattr(lifecycle, 'environment_checks', lambda setup=False: [])
     assert lifecycle.check(ENGINE, ['--setup']) == 0
     assert f'· Version            {__version__}, newer release v99.0.0' in capsys.readouterr().out
+
+
+def _shell_helper(name):
+    text = (ENGINE / 'install' / 'install.sh').read_text(encoding='utf-8')
+    return next(line for line in text.splitlines() if line.startswith(name + '()'))
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='install.sh is the macOS installer')
+def test_installer_keeps_a_newer_manuwright_and_replaces_an_old_node(tmp_path):
+    def run(script, path=None):
+        env = dict(os.environ, PATH=f'{path}:/usr/bin:/bin' if path else '/usr/bin:/bin')
+        return subprocess.run(['bash', '-c', script], env=env).returncode == 0
+    ver_ge = _shell_helper('ver_ge')
+    assert run(f'{ver_ge}\nver_ge 1.11.12 1.11.11') and run(f'{ver_ge}\nver_ge 1.11.11 1.11.11')
+    assert run(f'{ver_ge}\nver_ge 2.0.0 1.11.11') and not run(f'{ver_ge}\nver_ge 1.9.0 1.11.11')
+    assert not run(f'{ver_ge}\nver_ge "" 1.11.11')  # not installed: install
+    node_ok = _shell_helper('node_ok')
+    for version, good in (('v16.20.2', False), ('v18.0.0', True), ('v22.11.0', True)):
+        fake = tmp_path / version
+        fake.mkdir()
+        (fake / 'node').write_text(f'#!/bin/sh\necho {version}\n')
+        (fake / 'node').chmod(0o755)
+        assert run(f'{node_ok}\nnode_ok', fake) is good, version
+    assert not run(f'{node_ok}\nnode_ok', tmp_path / 'none')
+
+
+def test_registration_prefers_the_installers_own_node(tmp_path, monkeypatch):
+    monkeypatch.setattr(obsidian.Path, 'home', lambda: tmp_path)
+    monkeypatch.setenv('LOCALAPPDATA', str(tmp_path))
+    monkeypatch.setattr(obsidian.shutil, 'which', lambda exe: '/usr/local/bin/node')  # an old one on PATH
+    assert obsidian.node_path() == '/usr/local/bin/node'
+    own = tmp_path / 'manuwright' / 'node' / 'node.exe' if os.name == 'nt' else tmp_path / '.manuwright' / 'node' / 'bin' / 'node'
+    own.parent.mkdir(parents=True)
+    own.write_text('')
+    assert obsidian.node_path() == str(own)

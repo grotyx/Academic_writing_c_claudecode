@@ -1,12 +1,12 @@
 #!/bin/bash
 # ManuWright + RefWright: everything a paper needs, in one run (macOS).
 # Paste into Terminal (Applications > Utilities > Terminal):
-#   curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.11/install/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.12/install/install.sh | bash
 # Safe to run again: every step checks first and skips what is already there.
 # Installs into your user account only (no administrator password): uv, Node.js, Claude Code,
 # ManuWright, VS Code + Claude Code extension, Obsidian + RefWright, and connects them.
 set -u
-MW_VERSION="${MW_VERSION:-1.11.11}"
+MW_VERSION="${MW_VERSION:-1.11.12}"
 APPS="${MW_APPS_DIR:-/Applications}"
 VAULT="${MW_VAULT:-$HOME/RefWright-Library}"
 PAPER="${MW_PAPER:-$HOME/Papers/first-paper}"
@@ -24,6 +24,9 @@ fail() { printf '\n  \033[31m✗ %s\033[0m\n' "$1"
 ask()  {  # the question goes to the terminal itself: stdout is captured by $(...), stdin is the curl pipe
   local a=""; { printf '  %s ' "$1" >/dev/tty && read -r a </dev/tty; } 2>/dev/null || a=""; printf '%s' "$a"; }
 have() { command -v "$1" >/dev/null 2>&1; }
+node_ok() { local v; v="$(node --version 2>/dev/null)"; v="${v#v}"; [ "${v%%.*}" -ge 18 ] 2>/dev/null; }   # RefWright's bridge and Codex need Node.js 18+
+ver_ge()  { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | head -n1)" = "$2" ]; }   # version $1 >= $2
+mw_version() { manuwright --version 2>/dev/null | awk '{print $2}'; }
 app()  { [ -d "$APPS/$1.app" ] || [ -d "$HOME/Applications/$1.app" ]; }
 app_path() { for d in "$APPS" "$HOME/Applications"; do [ -d "$d/$1.app" ] && { printf '%s' "$d/$1.app"; return; }; done; }
 put_app() {  # copy an .app into /Applications, or ~/Applications when that is not writable
@@ -49,7 +52,8 @@ main() {
     have uv || fail "uv 를 설치했지만 찾지 못했습니다."; ok "설치함"; fi
 
   say "[2/9] Node.js (문헌 라이브러리 연결에 필요)"
-  if have node; then ok "이미 있음 ($(node --version))"; else
+  if node_ok; then ok "이미 있음 ($(node --version))"; else
+    have node && printf '  %s 은(는) 오래되어 새 버전을 따로 설치합니다 (기존 것은 그대로 둡니다).\n' "$(node --version)"
     BASE=https://nodejs.org/dist/latest-v22.x
     LINE="$(curl -fsSL "$BASE/SHASUMS256.txt" | grep "darwin-$ARCH.tar.gz$")" || fail "Node.js 목록을 받지 못했습니다."
     SUM="${LINE%% *}"; FILE="${LINE##* }"
@@ -58,6 +62,7 @@ main() {
     rm -rf "$HOME/.manuwright/node"; mkdir -p "$HOME/.manuwright/node" "$BIN"
     tar -xzf "$TMP/node.tgz" -C "$HOME/.manuwright/node" --strip-components 1 || fail "Node.js 압축을 풀지 못했습니다."
     for t in node npm npx; do ln -sf "$HOME/.manuwright/node/bin/$t" "$BIN/$t"; done
+    hash -r   # forget where an older node was found
     ok "설치함 ($(node --version))"; fi
 
   say "[3/9] Claude Code"
@@ -81,11 +86,11 @@ main() {
   PATH="/usr/bin:/bin" "$(command -v uv)" tool update-shell >/dev/null 2>&1
 
   say "[4/9] ManuWright $MW_VERSION"
-  if have manuwright && [ "$(manuwright --version 2>/dev/null | awk '{print $2}')" = "$MW_VERSION" ]; then ok "이미 있음"; else
+  if have manuwright && ver_ge "$(mw_version)" "$MW_VERSION"; then ok "이미 있음 ($(mw_version))"; else   # a newer one stays
     uv tool install --force --refresh "${MW_SOURCE:-manuwright==$MW_VERSION}" >/dev/null 2>&1 \
       || uv tool install --force "git+https://github.com/grotyx/Academic_writing_c_claudecode@v$MW_VERSION" >/dev/null 2>&1 \
       || fail "ManuWright 를 설치하지 못했습니다."
-    [ -n "${MW_SOURCE:-}" ] || [ "$(manuwright --version 2>/dev/null | awk '{print $2}')" = "$MW_VERSION" ] \
+    [ -n "${MW_SOURCE:-}" ] || [ "$(mw_version)" = "$MW_VERSION" ] \
       || fail "ManuWright $MW_VERSION 를 설치하지 못했습니다 (다른 버전이 남아 있음)."; ok "설치함"; fi
 
   say "[5/9] VS Code + Claude Code 확장"

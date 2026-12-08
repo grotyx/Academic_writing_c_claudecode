@@ -120,15 +120,17 @@ def connected(agent, vault=None):
 
 def node_path():
     """Absolute node: agents started from the Dock or VS Code do not see the shell's PATH. Besides
-    PATH, the places the installers (install/install.sh|.ps1) and the usual installers put it."""
+    PATH, the places the installers (install/install.sh|.ps1) and the usual installers put it. The
+    installers' own Node.js comes first: they add it only when the one on PATH is missing or too old."""
+    home, local = Path.home(), Path(os.environ.get('LOCALAPPDATA', ''))
+    own = local / 'manuwright' / 'node' / 'node.exe' if os.name == 'nt' else home / '.manuwright' / 'node' / 'bin' / 'node'
+    if own.is_file():
+        return str(own)
     found = shutil.which('node')
     if found:
         return found
-    home, local = Path.home(), Path(os.environ.get('LOCALAPPDATA', ''))
-    places = ([local / 'manuwright' / 'node' / 'node.exe', Path(os.environ.get('ProgramFiles', '')) / 'nodejs' / 'node.exe']
-              if os.name == 'nt' else
-              [home / '.manuwright' / 'node' / 'bin' / 'node', home / '.local' / 'bin' / 'node',
-               Path('/opt/homebrew/bin/node'), Path('/usr/local/bin/node')])
+    places = ([Path(os.environ.get('ProgramFiles', '')) / 'nodejs' / 'node.exe'] if os.name == 'nt' else
+              [home / '.local' / 'bin' / 'node', Path('/opt/homebrew/bin/node'), Path('/usr/local/bin/node')])
     return next((str(p) for p in places if p.is_file()), 'node')
 
 
