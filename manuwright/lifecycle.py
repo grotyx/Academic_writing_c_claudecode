@@ -179,8 +179,8 @@ def install_command(tag):
     # PyPI first: no git needed, and the same files as the tag. The git tag is the fallback while PyPI catches up.
     source = f'manuwright=={tag}' if on_pypi(tag) else f'git+{REPO_URL}@v{tag}'
     if shutil.which('uv') and 'uv' in Path(sys.prefix).parts:
-        # --refresh-package: right after a release uv's cached index does not list it yet ("no version of ...")
-        return ['uv', 'tool', 'install', '--force', '--refresh-package', 'manuwright', source]
+        # --refresh: right after a release a cached index does not list it yet ("no version of ...")
+        return ['uv', 'tool', 'install', '--force', '--refresh', source]
     return [sys.executable, '-m', 'pip', 'install', '--upgrade', source]
 
 
@@ -319,6 +319,11 @@ def update(engine, args):
         return 0
     print('running: ' + ' '.join(command))
     code = subprocess.call(command)
+    if code != 0 and command[-1] == f'manuwright=={target}':
+        # PyPI's package index can lag its JSON API for minutes after a release: the same version from its git tag
+        command = command[:-1] + [f'git+{REPO_URL}@v{target}']
+        print('PyPI did not serve it yet; the same release from its git tag: ' + ' '.join(command))
+        code = subprocess.call(command)
     with log.open('a', encoding='utf-8') as handle:
         handle.write(f'{datetime.now(timezone.utc).isoformat()} {current} -> {target} exit={code}'
                      f'{" auto" if auto else ""}\n')

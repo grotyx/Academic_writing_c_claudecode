@@ -1,9 +1,10 @@
-"""Regressions found by rehearsing the 12-step workshop paper end to end (v1.11.9). Synthetic data."""
+"""Regressions found by rehearsing the 12-step workshop paper end to end (v1.11.10). Synthetic data."""
 import json
 
 from harness.project import checker, verify
 from manuwright import cli
 from tests.test_harness import project, put, sign, isolated_home  # noqa: F401  (fixtures)
+from tests.test_lifecycle import fake_release  # noqa: F401  (fixture)
 
 AI = checker('ai_disclosure')
 ABBR = checker('check_abbreviations')
@@ -56,8 +57,21 @@ def test_update_refreshes_the_package_index(monkeypatch):
     monkeypatch.setattr(lifecycle.shutil, 'which', lambda name: '/usr/bin/uv')
     monkeypatch.setattr(lifecycle.sys, 'prefix', '/home/u/.local/share/uv/tools/manuwright')
     command = lifecycle.install_command('9.9.9')
-    assert command[:3] == ['uv', 'tool', 'install'] and '--refresh-package' in command
+    assert command[:3] == ['uv', 'tool', 'install'] and '--refresh' in command
     assert command[-1] == 'manuwright==9.9.9'
+
+
+def test_update_falls_back_to_the_git_tag_when_pypi_lags(fake_release, monkeypatch, capsys):
+    """PyPI's JSON API lists a release minutes before its package index does: the install falls back to the tag."""
+    from manuwright import lifecycle
+    engine, calls = fake_release
+    monkeypatch.setattr(lifecycle, 'install_command', lambda tag: ['uv', 'tool', 'install', f'manuwright=={tag}'])
+    monkeypatch.setattr(lifecycle.subprocess, 'call', lambda cmd: calls.append(cmd) or (1 if len(calls) == 1 else 0))
+    monkeypatch.setattr(lifecycle, 'on_windows', lambda: False)
+    target = lifecycle.latest_release()
+    assert lifecycle.update(engine, ['--no-agents']) == 0
+    assert calls[0][-1] == f'manuwright=={target}' and calls[1][-1].endswith(f'@v{target}')
+    assert 'git tag' in capsys.readouterr().out
 
 
 def test_blind_review_accepts_an_answer_that_points_to_unchanged_text(tmp_path):

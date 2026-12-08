@@ -1,5 +1,9 @@
 # 变更记录
 
+### v1.11.10 (261208)
+
+修复：发布后立即运行 `manuwright update`。v1.11.9 的 `--refresh-package manuwright` 不够(PyPI 的包索引可能比 JSON API 晚几分钟)：现在 uv 以 `--refresh` 运行，若从 PyPI 安装仍失败，则从同一版本的 git 标签安装。
+
 ### v1.11.9 (261208)
 
 工作坊演练中发现的更多修复。

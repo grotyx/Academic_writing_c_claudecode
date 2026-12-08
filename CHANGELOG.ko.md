@@ -1,5 +1,9 @@
 # 변경 이력
 
+### v1.11.10 (261208)
+
+수정: 릴리스 직후 `manuwright update`. v1.11.9 의 `--refresh-package manuwright` 로는 부족했다(PyPI 의 패키지 색인이 JSON API 보다 몇 분 늦을 수 있다). 이제 uv 를 `--refresh` 로 실행하고, 그래도 PyPI 설치가 실패하면 같은 릴리스를 git 태그에서 설치한다.
+
 ### v1.11.9 (261208)
 
 워크샵 리허설에서 찾은 추가 수정.

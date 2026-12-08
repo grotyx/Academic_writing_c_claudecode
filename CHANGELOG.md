@@ -1,5 +1,9 @@
 # Changelog
 
+### v1.11.10 (261208)
+
+Fix: `manuwright update` right after a release. v1.11.9's `--refresh-package manuwright` was not enough (PyPI's package index can lag its JSON API by minutes): uv now runs with `--refresh`, and when the PyPI install still fails, the same release is installed from its git tag.
+
 ### v1.11.9 (261208)
 
 More fixes from the workshop rehearsal.
