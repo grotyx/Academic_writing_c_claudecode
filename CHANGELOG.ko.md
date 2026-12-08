@@ -1,5 +1,15 @@
 # 변경 이력
 
+### v1.11.8 (261208)
+
+워크샵 실습 논문을 `init` 부터 revision 까지 리허설하며 찾은 수정.
+
+- `manuwright init` 으로 만든 논문에서 `verify --profile draft` 가 "No such file or directory: review/result_bindings.json" 으로 BLOCKED 되지 않는다. `manuwright bind --write` 로 파일을 만들기 전까지 `result_bindings` 는 draft 프로필에서 NOT_APPLICABLE, 나머지 프로필에서 BLOCKED 이고 그 명령을 알려 준다.
+- `manuwright abstract <본문>` 이 엔진 폴더의 파일이 아니라 논문의 초록(project.json 의 `abstract`, 없으면 `drafts/02_abstract.md`)을 검사한다.
+- `manuwright abbreviations` 가 `[EVID:id]` 태그의 `EVID` 를 정의 안 된 약어로 보고하지 않는다.
+- `manuwright disclose` 가 AI 사용 기록에 `disclosure` 가 아직 없어도 제안문을 보여 준다(제안문이 그 칸을 채우는 것이므로). `--check` 는 그런 기록을 여전히 실패로 본다.
+- Codex 에서 "hook returned invalid user prompt submit JSON output" 이 더 나오지 않는다. 프롬프트마다 붙는 학술 모드 안내가 `[` 대신 일반 글자로 시작한다.
+
 ### v1.11.7 (261207)
 
 수정: 새 논문 폴더에서 `manuwright status` 가 BLOCKED("declared artifacts are missing")로 끝나지 않는다. 아직 쓰지 않은 섹션을 `missing_artifacts` 로 보여 주고, 빠진 파일이 없을 때만 의존 파일 해시를 낸다. `verify`·`packet`·`build` 는 여전히 쓰지 않은 섹션이 있는 manifest 를 거부한다. Obsidian 플러그인을 현재 이름 RefWright 로 부른다(`--help`, `obsidian` 메시지, 매뉴얼, harness guide, README; README 에는 옛 이름 Academic Paper Citation Manager 를 병기).

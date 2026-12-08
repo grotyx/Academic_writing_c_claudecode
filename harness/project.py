@@ -149,7 +149,7 @@ def snapshot(path, config):
             record = inside(root, config[key])
             # Submission records are written late; before they exist a draft profile must still
             # run. The submission profile blocks on their absence separately.
-            if key in ('ai_usage', 'checklist') and not record.exists():
+            if key in ('ai_usage', 'checklist', 'result_bindings') and not record.exists():
                 continue
             files.update(declared(config[key]))
     reference = (config.get('docx') or {}).get('reference') if isinstance(config.get('docx'), dict) else None
@@ -171,7 +171,7 @@ def snapshot(path, config):
             raise ValueError('results directory not found')
         # the same CSV set check_numbers reads: regular files inside results/, never a link out of it
         files.update(paths.files(directory, '.csv'))
-    if config.get('result_bindings'):
+    if config.get('result_bindings') and inside(root, config['result_bindings']).exists():
         bindings = json.loads(inside(root, config['result_bindings']).read_text(encoding='utf-8'))
         files.update(inside(root, item['source']['file']) for item in bindings['results'])
     if config.get('response'):
@@ -438,7 +438,11 @@ def verify(path, profile='draft'):
     if numeric:
         run('number_tokens', lambda: explain(cn.check_numbers([inside(root, item) for item in numeric],
             results_dir=inside(root, config['results']))))
-        if config.get('result_bindings'):
+        if config.get('result_bindings') and not inside(root, config['result_bindings']).exists():
+            # manuwright init declares the file; `manuwright bind --write` writes it before submission
+            record('result_bindings', 'BLOCKED' if profile != 'draft' else 'NOT_APPLICABLE',
+                   f"{config['result_bindings']} not written yet: run `manuwright bind --write`.")
+        elif config.get('result_bindings'):
             def bound():
                 validate_bindings(root, inside(root, config['result_bindings']), config['paper_id'], numeric, cn,
                                   results_dir=inside(root, config['results']) if config.get('results') else None)

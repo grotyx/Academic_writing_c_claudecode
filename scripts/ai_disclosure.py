@@ -32,6 +32,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from harness.results import inside  # noqa: E402
 
 USES = ('writing', 'references', 'research', 'figure', 'grammar')
+NO_DISCLOSURE = 'ai_usage: disclosure required for non-grammar or unclassified use'
 DECLARATION_TITLE = 'Declaration of generative AI and AI-assisted technologies in the manuscript preparation process'
 
 
@@ -80,7 +81,7 @@ def record_problems(value) -> list[str]:
         elif use == 'figure':
             problems.append(f'{where}.figures: name the figure(s) the tool helped with')
     if not all(isinstance(t, dict) and t.get('use') == 'grammar' for t in tools) and not _text(value.get('disclosure')):
-        problems.append('ai_usage: disclosure required for non-grammar or unclassified use')
+        problems.append(NO_DISCLOSURE)
     return problems
 
 
@@ -232,10 +233,15 @@ def main(argv: list[str] | None = None) -> int:
         print('OK AI-use record checks passed; whether the disclosure is adequate needs the independent review and '
               'human signoff (not a journal-compliance check).')
         return 0
+    missing = [f for f in failures if f == NO_DISCLOSURE]  # the proposal is what fills it
+    failures = [f for f in failures if f != NO_DISCLOSURE]
     if blocked or failures:
         for line in failures + blocked:
             print(line, file=sys.stderr)
         return 1 if failures else 2
+    if missing:
+        print('Note: the record has no "disclosure" yet. After the authors review the wording below, put the '
+              f'declaration they adopt in "disclosure" of {config["ai_usage"]}.\n')
     print(preview(json.loads(inside(root, config['ai_usage']).read_text(encoding='utf-8'))))
     return 0
 

@@ -1,5 +1,15 @@
 # Changelog
 
+### v1.11.8 (261208)
+
+Fixes found by rehearsing the workshop paper from `init` to revision.
+
+- `verify --profile draft` on a paper from `manuwright init` no longer ends BLOCKED with "No such file or directory: review/result_bindings.json": until `manuwright bind --write` writes it, `result_bindings` is NOT_APPLICABLE in the draft profile and BLOCKED in the others, with that command named.
+- `manuwright abstract <body>` checks the paper's abstract (the `abstract` of project.json, else `drafts/02_abstract.md`), not a file of the engine.
+- `manuwright abbreviations` no longer reports `EVID` from `[EVID:id]` tags as an undefined abbreviation.
+- `manuwright disclose` prints its proposal while the AI-use record has no `disclosure` yet (the proposal is what fills it); `--check` still fails such a record.
+- Codex no longer reports "hook returned invalid user prompt submit JSON output": the per-prompt academic-mode reminder starts with plain text instead of `[`.
+
 ### v1.11.7 (261207)
 
 Fix: `manuwright status` on a new paper folder no longer ends BLOCKED ("declared artifacts are missing"); it lists the declared sections not written yet as `missing_artifacts` and hashes dependencies once none is missing. `verify`, `packet` and `build` still refuse a manifest with unwritten sections. The Obsidian plugin is called by its current name, RefWright, in `--help`, `obsidian` messages, the manual, the harness guide and the READMEs (the README notes the old name, Academic Paper Citation Manager).

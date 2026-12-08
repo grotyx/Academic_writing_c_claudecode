@@ -90,6 +90,7 @@ def blank_non_prose(text: str) -> str:
 
     text = re.sub(r"```.*?```", keep_newlines, text, flags=re.DOTALL)
     text = re.sub(r"<!--.*?-->", keep_newlines, text, flags=re.DOTALL)
+    text = re.sub(r"\[EVID:[^\]\n]*\]", "", text)  # citation tags are not abbreviations
     lines = [
         "" if line.lstrip().startswith(("#", "|")) else line
         for line in text.splitlines()

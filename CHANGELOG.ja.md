@@ -1,5 +1,15 @@
 # 変更履歴
 
+### v1.11.8 (261208)
+
+ワークショップの実習論文を `init` から revision までリハーサルして見つけた修正。
+
+- `manuwright init` で作った論文で `verify --profile draft` が "No such file or directory: review/result_bindings.json" により BLOCKED にならない。`manuwright bind --write` で作るまで `result_bindings` は draft プロファイルで NOT_APPLICABLE、他のプロファイルで BLOCKED となり、そのコマンドを示す。
+- `manuwright abstract <本文>` はエンジンのファイルではなく論文の抄録(project.json の `abstract`、なければ `drafts/02_abstract.md`)を検査する。
+- `manuwright abbreviations` は `[EVID:id]` タグの `EVID` を未定義の略語として報告しない。
+- `manuwright disclose` は AI 使用記録に `disclosure` がまだなくても提案を表示する(提案がその欄を埋めるため)。`--check` はその記録を引き続き失敗とする。
+- Codex で "hook returned invalid user prompt submit JSON output" が出なくなった。プロンプトごとの学術モードの案内が `[` ではなく通常の文字で始まる。
+
 ### v1.11.7 (261207)
 
 修正: 新しい論文フォルダで `manuwright status` が BLOCKED("declared artifacts are missing")で終わらなくなった。まだ書いていないセクションを `missing_artifacts` として表示し、欠けたファイルがないときだけ依存ファイルのハッシュを出す。`verify`・`packet`・`build` は未作成のセクションがある manifest を引き続き拒否する。Obsidian プラグインを現在の名前 RefWright で呼ぶ(`--help`、`obsidian` のメッセージ、マニュアル、harness guide、README。README には旧名 Academic Paper Citation Manager を併記)。

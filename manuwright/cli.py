@@ -34,7 +34,7 @@ TOOLS = {
     'citations': ('check_citations.py', {'--evidence': 'knowledge/evidence.md'}),
     'numbers': ('check_numbers.py', {'--results': 'results'}),
     'gate': ('check_gate.py', {'--base-dir': '.'}),
-    'abstract': ('check_abstract.py', {}),
+    'abstract': ('check_abstract.py', {'--abstract': 'drafts/02_abstract.md'}),
     'claim-strength': ('check_claim_strength.py', {'--evidence': 'knowledge/evidence.md'}),
     'coverage': ('check_coverage.py', {'--evidence': 'knowledge/evidence.md'}),
     'crossrefs': ('check_crossrefs.py', {}),
@@ -152,6 +152,9 @@ def version():
     return text.split("__version__ = '")[1].split("'")[0]
 
 
+PROJECT_KEYS = {'--terminology': 'terminology', '--abstract': 'abstract'}  # flag -> project.json key
+
+
 def project_defaults(args, defaults, cwd):
     """Add a default only when its flag is absent and, for files, the file exists here."""
     extra = []
@@ -159,9 +162,9 @@ def project_defaults(args, defaults, cwd):
         if any(a == flag or a.startswith(flag + '=') for a in args):
             continue
         target = cwd / relative
-        if flag == '--terminology':  # the registry the paper's project.json names comes first
+        if flag in PROJECT_KEYS:  # the file the paper's project.json names comes first
             try:
-                named = json.loads((cwd / 'project.json').read_text(encoding='utf-8')).get('terminology')
+                named = json.loads((cwd / 'project.json').read_text(encoding='utf-8')).get(PROJECT_KEYS[flag])
             except (OSError, ValueError, AttributeError):
                 named = None
             if isinstance(named, str) and named and (cwd / named).resolve().is_relative_to(cwd.resolve()):

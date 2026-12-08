@@ -834,7 +834,8 @@ def in_paper(folder: Path | None) -> bool:
 
 def reminder() -> str:
     """One line re-injected on every prompt in a paper folder so the register does not drift."""
-    return (f'[academic writing mode: {mode()}] Manuscript prose: plain exact clinical register; plain verbs (used, '
+    # never open with "[" or "{": Codex parses such hook output as JSON and reports the hook as failed
+    return (f'Academic writing mode ({mode()}): manuscript prose: plain exact clinical register; plain verbs (used, '
             'showed, found); estimate and 95% CI before p; claims sized to the design; no AI-register words or '
             '", highlighting ..." tails. Before drafting a section: manuwright style card <section>.')
 

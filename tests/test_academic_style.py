@@ -294,7 +294,7 @@ def test_chat_toggles_the_mode_and_paper_folders_get_a_per_turn_reminder(tmp_pat
     (tmp_path / 'paper' / 'drafts').mkdir(parents=True)
     assert intent.evaluate({'prompt': '커밋해줘', 'cwd': str(tmp_path / 'paper')}) == ''  # a bare drafts/ is not a paper
     (tmp_path / 'paper' / 'project.json').write_text('{"artifacts": []}', encoding='utf-8')
-    assert '[academic writing mode: academic]' in intent.evaluate({'prompt': '커밋해줘', 'cwd': str(tmp_path / 'paper')})
+    assert 'Academic writing mode (academic)' in intent.evaluate({'prompt': '커밋해줘', 'cwd': str(tmp_path / 'paper')})
     assert intent.evaluate({'prompt': '커밋해줘', 'cwd': str(tmp_path)}) == ''
     acad.set_mode('off')
     assert intent.evaluate({'prompt': '커밋해줘', 'cwd': str(tmp_path / 'paper')}) == ''

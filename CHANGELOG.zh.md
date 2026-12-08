@@ -1,5 +1,15 @@
 # 变更记录
 
+### v1.11.8 (261208)
+
+将工作坊练习论文从 `init` 演练到 revision 时发现的修复。
+
+- 由 `manuwright init` 创建的论文中，`verify --profile draft` 不再因 "No such file or directory: review/result_bindings.json" 而 BLOCKED。在 `manuwright bind --write` 写出该文件之前，`result_bindings` 在 draft 配置中为 NOT_APPLICABLE，在其他配置中为 BLOCKED，并提示该命令。
+- `manuwright abstract <正文>` 检查论文的摘要(project.json 的 `abstract`，否则 `drafts/02_abstract.md`)，而不是引擎中的文件。
+- `manuwright abbreviations` 不再把 `[EVID:id]` 标签中的 `EVID` 报告为未定义缩写。
+- AI 使用记录尚无 `disclosure` 时，`manuwright disclose` 仍显示建议文本(建议文本正是用来填写该项的)；`--check` 对这样的记录仍判为失败。
+- Codex 不再报告 "hook returned invalid user prompt submit JSON output"：每次提示附加的学术模式提醒以普通文字开头，而不是 `[`。
+
 ### v1.11.7 (261207)
 
 修复:在新论文文件夹中 `manuwright status` 不再以 BLOCKED("declared artifacts are missing")结束;它把尚未撰写的章节列为 `missing_artifacts`,只有在没有缺失文件时才输出依赖文件哈希。`verify`、`packet` 和 `build` 仍拒绝含未撰写章节的 manifest。Obsidian 插件改用现名 RefWright(`--help`、`obsidian` 提示、用户手册、harness guide、README;README 注明旧名 Academic Paper Citation Manager)。
