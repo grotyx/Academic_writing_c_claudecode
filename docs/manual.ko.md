@@ -1,4 +1,4 @@
-# ManuWright 사용자 매뉴얼 (v2.9.9)
+# ManuWright 사용자 매뉴얼 (v2.9.10)
 
 빈 폴더에서 서명된 DOCX 패키지까지 논문 하나를 따라가는 매뉴얼이다. 합성 임상시험 데이터로 실제로 돌려 본 end-to-end 시험(2026-09-30)의 명령과 출력을 그대로 썼다. 학술 문체 모드(6절), 근거 강도와 참고문헌 재점검(3절), revision 블라인드 재검토(11절)는 v1.9.0 기능이다. 규칙은 [WORKFLOW.md](../WORKFLOW.md), 명령 세부는 [harness_guide.md](harness_guide.md), 영어판은 [manual.md](manual.md).
 
@@ -45,7 +45,7 @@ manuwright build --project project.json
 
 ## 1. 설치와 점검
 
-처음 쓰는 사람에게 가장 쉬운 방법은 한 줄 설치다. 어떤 AI 를 구독하는지(1 Claude, 2 ChatGPT, 3 Google Gemini, 여러 개 가능) 묻고 그 도구(Claude Code, Codex, Antigravity)만 설치한다. 그 밖에 uv, Node.js, ManuWright, VS Code 와 해당 확장, Obsidian 과 RefWright(새 라이브러리 vault)를 설치해 연결하고, 첫 논문 폴더(`~/Papers/first-paper`)를 만들어 VS Code 로 연다. 끝나면 Obsidian 에서 "작성자를 신뢰하고 플러그인 사용하기" 를 누르고 Obsidian 을 켜 둔다. VS Code 에서는 폴더를 신뢰하고 Claude 에 로그인한다. 마지막에 `manuwright check --setup` 이 설치한 것을 점검해 보여 준다. 이미 설치된 것은 건너뛴다. 단 Node.js 가 18 보다 오래됐으면 기존 것은 그대로 두고 새 버전을 따로 넣고, 더 새 ManuWright 는 낮추지 않는다. Windows 판은 아직 실제 PC 에서 시험하지 않았다.
+처음 쓰는 사람에게 가장 쉬운 방법은 한 줄 설치다. 어떤 AI 를 구독하는지(1 Claude, 2 ChatGPT, 3 Google Gemini, 여러 개 가능) 묻고 그 도구(Claude Code, Codex, Antigravity)만 설치한다. 그 밖에 uv, Node.js, ManuWright, VS Code 와 해당 확장, Obsidian 과 RefWright(새 라이브러리 vault)를 설치해 연결하고, 첫 논문 폴더(`~/Papers/first-paper`)를 만들어 VS Code 로 연다. 끝나면 Obsidian 에서 "작성자를 신뢰하고 플러그인 사용하기" 를 누르고 Obsidian 을 켜 둔다. VS Code 에서는 폴더를 신뢰하고 고른 AI 에 로그인한다(Claude·Codex 는 아이콘, Antigravity 는 VS Code 터미널에서 `agy`). 마지막에 `manuwright check --setup` 이 설치한 것을 점검해 보여 준다. 이미 설치된 것은 건너뛴다. 단 Node.js 가 18 보다 오래됐으면 기존 것은 그대로 두고 새 버전을 따로 넣고, 더 새 ManuWright 는 낮추지 않는다. Windows 판은 아직 실제 PC 에서 시험하지 않았다.
 
 ```sh
 # macOS: Terminal
@@ -393,6 +393,17 @@ manuwright config set review.openrouter-models deepseek/deepseek-v4-pro,qwen/qwe
 manuwright critical-review --target drafts/05_results.md --out review/critical
 # 이번만 다른 조합:  --reviewers codex,agy:<모델>,openrouter:<모델 id>
 ```
+
+아무것도 설정하지 않으면 이 컴퓨터의 AI 도구 중 글을 쓰는 것이 아닌 도구가 검토한다. Codex 는 GPT-6.2-Sol, Antigravity 는 Gemini 4 Neon 이 기본이다(`review.codex-model`, `review.agy-model` 로 바꾼다). 하나뿐이면 같은 도구의 두 번째 모델(GPT-6.2-Astra, Gemini 4 Carbon)이 더해져 구독 하나로 API 키 없이 두 의견을 받는다. 같은 회사 모델끼리의 검토는 `run.json` 에 독립성이 약하다고 적힌다.
+
+섹션 게이트도 같은 방식으로 글쓴 모델이 아닌 모델이 검증할 수 있다. Claude 가 쓰고 Codex 가 검증한다:
+
+```sh
+manuwright critical-review --target drafts/05_results.md --role verifier --out review/verifier \
+  --context drafts/draft_plan.md --context knowledge/evidence.md --context results/table2.csv --context data/analysis_plan.md
+```
+
+네 Verifier(제약, 인용, 수치, 논리) 판정이 게이트 형식으로 돌아온다. 에이전트가 이를 `review/gates/` 에 `verifier_model: codex:gpt-6.2-sol` 로 옮기고, FAIL 을 고친 뒤 다시 돌린다. 한 문장짜리 합성 Results 문단으로 시험했을 때 Codex 와 Antigravity 모두 약 1분 30초 만에 네 판정을 돌려줬고, 같은 문제(연구 자체의 추정치에 붙은 인용, 시점 없는 "improved more")를 잡았다.
 
 로컬 검토자는 빈 임시 폴더에서 읽기 전용이나 plan 모드로 돌아 논문을 건드리지 않는다. main 모델과 같은 모델을 쓰는 검토자는 `not_independent` 로 표시된다. OpenRouter 모델로 보내는 글은 내 컴퓨터 밖으로 나가므로 저자의 동의를 먼저 받는다. 시험에서 검토자 8명이 모두 전체 검토를 돌려줬고, 모두 reject 였다. 합성 데이터로 만든 소프트웨어 시험 원고이니 올바른 판단이다.
 

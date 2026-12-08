@@ -2,7 +2,7 @@
 
 ### v1.11.13 (261209)
 
-ワンライン・インストールが契約中の AI を尋ねる(1 Claude、2 ChatGPT、3 Google Gemini、複数可、Enter = Claude)。選択に合わせて Claude Code、Codex、Antigravity(`agy`、公式インストーラー)だけを入れ、拡張があるツールは VS Code 拡張も入れる。最後の案内でインストールしたツールごとのログイン方法を示す。`manuwright check --setup` は常に Claude Code 拡張を求めていたのをやめ、インストール済みエージェントの拡張だけを確認し、Antigravity のライブラリ接続も確認する。
+ワンライン・インストールが契約中の AI を尋ねる(1 Claude、2 ChatGPT、3 Google Gemini、複数可、Enter = Claude、それ以外の答えは聞き直す)。選んだものだけを入れ(Claude Code、Codex、Antigravity `agy` の公式インストーラー)、VS Code 拡張とログイン案内もそれだけを示す。更新・接続・点検も選んだツールだけに行う(`--only`)ので、残っている古いエージェントがインストールを止めない。Codex は `~/.local` に入れ、Windows は Claude Code を選ばなければ Git を飛ばす。独立レビューは設定不要:レビュアーを選ばなければ、このコンピューターのサブスクリプション CLI のうち執筆モデルのもの以外がレビューし、既定モデルは Codex `gpt-6.2-sol`、Antigravity `gemini-4-neon-high`。CLI が一つだけなら同じ CLI の二つ目のモデル(`gpt-6.2-astra`、`gemini-4-carbon-high`)が加わる。同じ会社のレビュアーは `run.json` に記録される。`critical-review --role verifier` は `verifier_prompt_templates.md` の四つのゲート Verifier をそのモデルで実行する。Claude が書き、Codex や Antigravity が検証する(Rule 9、`verification_protocol.md` §4)。`check --setup` は VS Code 自身の拡張一覧を読み、対象エージェントの拡張を確認する。Antigravity のライブラリ登録は有効でこの vault を指すときだけ接続とみなす。
 
 ### v1.11.12 (261209)
 

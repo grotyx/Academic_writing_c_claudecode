@@ -35,7 +35,7 @@ provenance:               # sha256 of the state this PASS was earned against
   results: a14e...c8d2    # sha256 of the results CSV the numbers were traced to
 round: 2                  # max 2 fix/re-verify attempts
 blocking_failures: none
-verifier_model: opus
+verifier_model: opus       # the model that verified, e.g. codex:gpt-6.2-sol (critical-review --role verifier)
 timestamp: 2026-06-18T10:30:00+09:00
 ```
 

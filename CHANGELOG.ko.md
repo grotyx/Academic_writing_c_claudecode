@@ -2,7 +2,7 @@
 
 ### v1.11.13 (261209)
 
-한 줄 설치가 어떤 AI 를 구독하는지 묻는다(1 Claude, 2 ChatGPT, 3 Google Gemini, 여러 개 가능, Enter = Claude). 고른 것에 맞춰 Claude Code, Codex, Antigravity(`agy`, 공식 설치 스크립트)만 설치하고, 확장이 있는 도구는 VS Code 확장도 넣는다. 마지막 안내에 설치한 도구별 로그인 방법을 보여 준다. `manuwright check --setup` 은 늘 Claude Code 확장을 요구하던 것을 바꿔 설치된 에이전트의 확장만 확인하고, Antigravity 의 라이브러리 연결도 확인한다.
+한 줄 설치가 어떤 AI 를 구독하는지 묻는다(1 Claude, 2 ChatGPT, 3 Google Gemini, 여러 개 가능, Enter = Claude, 그 밖의 답은 다시 묻는다). 고른 것만 설치하고(Claude Code, Codex, Antigravity `agy` 공식 설치 스크립트) VS Code 확장과 로그인 안내도 그것만 보여 준다. 업데이트·연결·점검도 고른 도구만 한다(`--only`). 그래서 컴퓨터에 남은 예전 에이전트가 설치를 멈추지 못한다. Codex 는 `~/.local` 에 설치하고, Windows 는 Claude Code 를 고르지 않으면 Git 을 건너뛴다. 독립 검토는 설정이 필요 없다: 검토자를 고르지 않으면 이 컴퓨터의 구독 CLI 중 글쓴 모델의 것이 아닌 것이 검토하고, 기본 모델은 Codex `gpt-6.2-sol`, Antigravity `gemini-4-neon-high` 이다. CLI 가 하나뿐이면 같은 CLI 의 두 번째 모델(`gpt-6.2-astra`, `gemini-4-carbon-high`)이 더해진다. 같은 회사 검토자는 `run.json` 에 표시된다. `critical-review --role verifier` 는 `verifier_prompt_templates.md` 의 네 게이트 Verifier 를 그 모델로 돌린다. Claude 가 쓰고 Codex 나 Antigravity 가 검증한다(Rule 9, `verification_protocol.md` §4). `check --setup` 은 VS Code 자체 확장 목록을 읽어 점검 대상 에이전트의 확장을 확인하고, Antigravity 라이브러리 등록은 켜져 있고 이 vault 를 가리킬 때만 연결로 본다.
 
 ### v1.11.12 (261209)
 

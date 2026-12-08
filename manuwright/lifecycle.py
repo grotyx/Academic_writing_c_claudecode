@@ -1388,30 +1388,45 @@ def vscode_installed():
         ('LOCALAPPDATA', 'Programs/Microsoft VS Code'), ('ProgramFiles', 'Microsoft VS Code')))
 
 
-def environment_checks(setup=False):
+def vscode_extensions():
+    """Ids of the VS Code extensions installed now: VS Code's own list (extensions.json), else the
+    folders minus those it marked for removal (.obsolete), which stay on disk until it restarts."""
+    from manuwright.obsidian import read_json
+    folder = Path.home() / '.vscode' / 'extensions'
+    listed = read_json(folder / 'extensions.json')
+    if isinstance(listed, list):
+        return {str((e.get('identifier') or {}).get('id', '')).lower() for e in listed if isinstance(e, dict)}
+    removed = read_json(folder / '.obsolete') or {}
+    names = [p.name for p in folder.iterdir() if p.is_dir() and p.name not in removed] if folder.is_dir() else []
+    return {re.sub(r'-\d.*$', '', n).lower() for n in names}  # anthropic.claude-code-2.1.3-darwin-arm64
+
+
+def environment_checks(setup=False, only=None):
     """[(ok, label, detail, fix)] for what the one-line installer (install/install.sh|.ps1) sets up.
-    With setup (the installer's own check) the library and the VS Code extension are required."""
+    With setup (the installer's own check) the library and the VS Code extension are required.
+    only: the agents to check (the installer passes the ones the user chose); default all installed."""
     from manuwright import obsidian
     installer = 'rerun the installer (docs/manual.md, "Install")'
     missing = False if setup else None
-    rows = [] if any(shutil.which(a) for a in AGENTS) else [
+    mine = [a for a in ('claude', 'codex', 'agy') if shutil.which(a) and (only is None or a in only)]
+    rows = [] if mine or (only is None and any(shutil.which(a) for a in AGENTS)) else [
         (False, 'AI agent', 'none installed (Claude Code, Codex or Antigravity)', installer)]
     node = obsidian.node_path()
     rows += [(node != 'node', 'Node.js', node if node != 'node' else 'missing (the library connection runs on it)',
              None if node != 'node' else installer)]
     if vscode_installed():
-        extensions = Path.home() / '.vscode' / 'extensions'
-        present = [p.name for p in extensions.iterdir()] if extensions.is_dir() else []
-        # the extension of each installed agent that has one (Antigravity runs in VS Code's terminal)
+        present = vscode_extensions()
+        # the extension of each checked agent that has one (Antigravity runs in VS Code's terminal)
         wanted = [(name, ext) for agent, name, ext in (('claude', 'Claude Code', 'anthropic.claude-code'),
-                                                      ('codex', 'Codex', 'openai.chatgpt')) if shutil.which(agent)]
-        lacking = [(name, ext) for name, ext in wanted if not any(p.startswith(ext + '-') for p in present)]
+                                                      ('codex', 'Codex', 'openai.chatgpt')) if agent in mine]
+        lacking = [(name, ext) for name, ext in wanted if ext not in present]
         has = not lacking
-        code = shutil.which('code') or next((f'& "{p}"' if os.name == 'nt' else f'"{p}"' for p in (
+        found = shutil.which('code') or next((str(p) for p in (
             Path(os.environ.get('LOCALAPPDATA', '')) / 'Programs/Microsoft VS Code/bin/code.cmd',
             Path(os.environ.get('ProgramFiles', '')) / 'Microsoft VS Code/bin/code.cmd',
             Path('/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code'),
-            Path.home() / 'Applications/Visual Studio Code.app/Contents/Resources/app/bin/code') if p.exists()), 'code')
+            Path.home() / 'Applications/Visual Studio Code.app/Contents/Resources/app/bin/code') if p.exists()), None)
+        code = (f'& "{found}"' if os.name == 'nt' else f'"{found}"') if found else 'code'  # pastes whole, spaces included
         rows.append((True if has else missing, 'VS Code',
                      (' and '.join(n for n, _ in wanted) + ' extension installed' if wanted else 'installed') if has else
                      'installed; ' + ' and '.join(n for n, _ in lacking) + ' extension not found', None if has else
@@ -1424,8 +1439,8 @@ def environment_checks(setup=False):
         rows.append((missing, 'Obsidian library', 'no vault with RefWright' + ('' if setup else ' (optional)'),
                      'manuwright obsidian install'))
         return rows
-    agents = [a for a in ('claude', 'codex', 'agy') if shutil.which(a)]
-    # the library every installed agent is registered for (this vault's bridge, node given as a path)
+    agents = mine
+    # the library every checked agent is registered for (this vault's bridge, node given as a path)
     linked = next((v for v in vaults if agents and all(obsidian.connected(a, v) for a in agents)), None)
     vault = linked or vaults[0]
     mcp = (obsidian.read_json(obsidian.bridge(vault).parent / 'data.json') or {}).get('mcpEnabled')
@@ -1451,8 +1466,12 @@ def check(engine, args):
         rows.append((None if newer and '--setup' in args else not newer, 'Version',
                      f'{current}' + (f', newer release {latest}' if newer else ' (latest)'), 'manuwright update' if newer else None))
     agents_fix = 'manuwright agents update'
-    rows += [(ok, label, detail, agents_fix if ok is False else None) for ok, label, detail in adapter_checks(engine, current)]
-    rows += environment_checks(setup='--setup' in args)
+    # --only claude,codex: the installer checks the agents the user chose, not an older one left on the computer
+    only = args[args.index('--only') + 1].split(',') if '--only' in args and args.index('--only') + 1 < len(args) else None
+    label_agent = {'Claude Code': 'claude', 'Codex': 'codex', 'opencode': 'opencode', 'Antigravity': 'agy', 'Muse': 'muse'}
+    rows += [(ok, label, detail, agents_fix if ok is False else None) for ok, label, detail in adapter_checks(engine, current)
+             if only is None or label_agent.get(label) in only]
+    rows += environment_checks(setup='--setup' in args, only=only)
     if '--setup' in args:  # the installer's last screen: only what it set up, no optional preferences
         return report(rows)
     main = data.get('main_model')

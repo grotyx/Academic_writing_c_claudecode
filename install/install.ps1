@@ -55,6 +55,12 @@ function RunInstaller($url) {  # their own PowerShell: an installer that sets $E
   RefreshPath
 }
 function FirstPath($paths) { foreach ($p in $paths) { if (Test-Path $p) { return $p } }; return $null }
+function PickAI($a) {  # "1 3", "1,3", fullwidth digits; empty = 1; anything else = $null (ask again)
+  $t = @((($a -replace '１', '1' -replace '２', '2' -replace '３', '3' -replace ',', ' ').Trim() -split '\s+') | Where-Object { $_ })
+  if (-not $t) { return '1' }
+  if (@($t | Where-Object { $_ -notin '1', '2', '3' }).Count) { return $null }
+  return ($t -join ' ')
+}
 function VerGe($a, $b) { try { [version]$a -ge [version]$b } catch { $false } }   # version $a >= $b
 function NodeOk { if (-not (Have node)) { return $false }; VerGe ((node --version) -replace '^v', '') '18.0' }   # RefWright's bridge and Codex need Node.js 18+
 
@@ -70,11 +76,15 @@ function Main {
   Write-Host "    1) Claude (Pro, Max, Team)           -> Claude Code"
   Write-Host "    2) ChatGPT (Plus, Pro, Business)     -> Codex"
   Write-Host "    3) Google Gemini (Google AI Pro 등)  -> Antigravity"
-  $AI = Read-Host "  번호를 모두 띄어 쓰세요 (예: 1 2, Enter = 1)"
-  if ($AI -notmatch '[123]') { $AI = '1' }
+  $AI = $null
+  for ($i = 0; $i -lt 3 -and -not $AI; $i++) {
+    $AI = PickAI (Read-Host "  번호를 모두 띄어 쓰세요 (예: 1 2, Enter = 1)")
+    if (-not $AI) { Write-Host "  1, 2, 3 중에서 골라 번호만 쓰세요." } }
+  if (-not $AI) { Fail "구독한 AI 를 고르지 못했습니다." }
+  $Only = (@(@{ '1' = 'claude'; '2' = 'codex'; '3' = 'agy' }.GetEnumerator() | Where-Object { $AI -match $_.Key } | Sort-Object Key | ForEach-Object { $_.Value })) -join ','
 
   Say "[1/9] Git (Claude Code 가 사용)"
-  if (Have git) { Ok "이미 있음" } else {
+  if ($AI -notmatch '1') { Ok "필요 없음 (Claude Code 를 고르지 않음)" } elseif (Have git) { Ok "이미 있음" } else {
     if (-not (WingetInstall 'Git.Git')) {
       # Git for Windows tags look like v2.47.1.windows.1 (installer Git-2.47.1-64-bit.exe) or .windows.2 (Git-2.47.1.2-64-bit.exe)
       $tag = LatestTag 'git-for-windows/git'
@@ -136,7 +146,7 @@ function Main {
   if ($have -and (VerGe $have $MwVersion)) { Ok "이미 있음 ($have)" } else {   # a newer one stays
     $source = if ($env:MW_SOURCE) { $env:MW_SOURCE } else { "manuwright==$MwVersion" }
     uv tool install --force --refresh $source 2>&1 | Out-Null
-    if ($LASTEXITCODE) { uv tool install --force "git+https://github.com/grotyx/Academic_writing_c_claudecode@v$MwVersion" 2>&1 | Out-Null }
+    if ($LASTEXITCODE -and (Have git)) { uv tool install --force "git+https://github.com/grotyx/Academic_writing_c_claudecode@v$MwVersion" 2>&1 | Out-Null }
     RefreshPath
     $have = if (Have manuwright) { ((manuwright --version) -split ' ')[1] } else { '' }
     if (-not $env:MW_SOURCE -and $have -ne $MwVersion) { Fail "ManuWright $MwVersion 를 설치하지 못했습니다 (지금: $have)." }; Ok "설치함" }
@@ -150,10 +160,10 @@ function Main {
       Start-Process "$Tmp\vscode.exe" -ArgumentList '/VERYSILENT', '/NORESTART', '/MERGETASKS=!runcode' -Wait }
     $code = FirstPath $codePaths
     if (-not $code) { Fail "VS Code 를 설치하지 못했습니다." }; Ok "VS Code 설치함" }
-  if (Have claude) {
+  if ($Only -match 'claude') {
     & $code --install-extension anthropic.claude-code --force 2>&1 | Out-Null
     if ($LASTEXITCODE) { Fail "VS Code 에 Claude Code 확장을 넣지 못했습니다." }; Ok "Claude Code 확장" }
-  if (Have codex) {
+  if ($Only -match 'codex') {
     & $code --install-extension openai.chatgpt --force 2>&1 | Out-Null
     if ($LASTEXITCODE) { Fail "VS Code 에 Codex 확장을 넣지 못했습니다." }; Ok "Codex 확장" }
 
@@ -181,9 +191,9 @@ function Main {
   $lib = ($log | Where-Object { "$_" -like 'Library vault: *' } | Select-Object -First 1)
   $lib = if ($lib) { "$lib".Substring(15) } else { $Vault }   # an existing library is reused
   Ok "라이브러리 $lib"
-  $null | manuwright agents update 2>&1 | Out-Null   # update also refreshes an older plugin; stdin from $null: nothing waits for an answer
+  $null | manuwright agents update --only $Only 2>&1 | Out-Null   # update also refreshes an older plugin; stdin from $null: nothing waits for an answer
   if ($LASTEXITCODE) { Fail "에이전트에 ManuWright 를 넣지 못했습니다." }; Ok "ManuWright 플러그인"
-  $log = $null | manuwright obsidian connect --vault $lib --yes 2>&1
+  $log = $null | manuwright obsidian connect --vault $lib --only $Only --yes 2>&1
   if ($LASTEXITCODE) { $log | Write-Host; Fail "문헌 라이브러리를 연결하지 못했습니다." }; Ok "문헌 라이브러리"
 
   $null | manuwright config set auto-update on 2>&1 | Out-Null
@@ -193,7 +203,7 @@ function Main {
     New-Item -ItemType Directory -Force (Split-Path $Paper) | Out-Null
     $null | manuwright init $Paper 2>&1 | Out-Null
     if ($LASTEXITCODE) { Fail "첫 논문 폴더를 만들지 못했습니다." }; Ok "$Paper 만듦" }
-  $null | manuwright check --setup
+  $null | manuwright check --setup --only $Only
   if ($LASTEXITCODE) { Fail "위 점검에서 X 가 나온 항목이 있습니다." }
 
   # Obsidian first, alone: its trust question must be answered before VS Code starts the library connection
@@ -207,9 +217,9 @@ function Main {
   Say "설치가 끝났습니다. 남은 일:"
   Write-Host '  1. VS Code 가 첫 논문 폴더(Papers\first-paper)로 열립니다. "Yes, I trust the authors" 를 누르세요.'
   Write-Host '  2. 로그인:'
-  if (Have claude) { Write-Host '     - Claude Code: 오른쪽 위(또는 왼쪽)의 Claude 아이콘을 눌러 로그인' }
-  if (Have codex) { Write-Host '     - Codex: 왼쪽의 Codex(ChatGPT) 아이콘을 눌러 ChatGPT 계정으로 로그인' }
-  if (Have agy) { Write-Host '     - Antigravity: VS Code 메뉴 Terminal > New Terminal 에서 agy 를 입력하고 Google 계정으로 로그인' }
+  if ($Only -match 'claude') { Write-Host '     - Claude Code: 오른쪽 위(또는 왼쪽)의 Claude 아이콘을 눌러 로그인' }
+  if ($Only -match 'codex') { Write-Host '     - Codex: 왼쪽의 Codex(ChatGPT) 아이콘을 눌러 ChatGPT 계정으로 로그인' }
+  if ($Only -match 'agy') { Write-Host '     - Antigravity: VS Code 메뉴 Terminal > New Terminal 에서 agy 를 입력하고 Google 계정으로 로그인' }
   Write-Host '  3. AI 에게 말을 걸어 보세요: "내 라이브러리에서 문헌 하나 찾아줘"'
   Write-Host '  Obsidian 은 작업하는 동안 켜 두세요. 그래야 AI 가 라이브러리를 씁니다.'
   Remove-Item -Recurse -Force $Tmp -ErrorAction SilentlyContinue

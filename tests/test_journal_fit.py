@@ -99,11 +99,11 @@ def test_fit_runs_the_saved_reviewers_with_the_journal_prompt(tmp_path, monkeypa
     monkeypatch.setattr(cr, 'run_critical_review', fake_run)
     monkeypatch.setattr(cr, 'settings', lambda: {'review': {'reviewers': ['codex']}})
     assert jf.cmd_fit(fit_args(journal='Spine J', no_review=False), search=fake_search, fetch=fake_fetch) == 0
-    assert seen['role'] == 'journal' and seen['models'] == ['codex-cli']
+    assert seen['role'] == 'journal' and seen['models'] == ['codex:gpt-6.2-sol']
     assert 'handling editor of the journal' in seen['prompt'] and 'TARGET JOURNAL: Spine J' in seen['prompt']
     run = next((root / 'review' / 'journal').glob('spine-j_*'))
-    assert json.loads((run / 'run.json').read_text())['completed'] == ['codex-cli']
-    assert 'review by codex-cli' in capsys.readouterr().out
+    assert json.loads((run / 'run.json').read_text())['completed'] == ['codex:gpt-6.2-sol']
+    assert 'review by codex:gpt-6.2-sol' in capsys.readouterr().out
 
 
 def test_fit_without_reviewers_says_how_to_review(tmp_path, monkeypatch, capsys):

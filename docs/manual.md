@@ -1,4 +1,4 @@
-# ManuWright user manual (v2.9.9)
+# ManuWright user manual (v2.9.10)
 
 This manual walks through one paper from an empty folder to a signed DOCX package, using the commands and outputs of a real end-to-end run on synthetic trial data (2026-09-30). Academic writing mode (section 6), evidence strength and the reference audit (section 3) and the letter-blind revision re-review (section 11) are v1.9.0 features. Rules live in [WORKFLOW.md](../WORKFLOW.md); command details in [harness_guide.md](harness_guide.md). Korean: [manual.ko.md](manual.ko.md).
 
@@ -45,7 +45,7 @@ manuwright build --project project.json
 
 ## 1. Install and check
 
-The easiest way, for a first-time user, is the one-line installer: it asks which AI you subscribe to (1 Claude, 2 ChatGPT, 3 Google Gemini; several allowed) and installs only those tools (Claude Code, Codex, Antigravity), then installs and connects the rest (uv, Node.js, ManuWright, VS Code + the matching extensions, Obsidian + RefWright with a new library vault) and opens a first paper folder in VS Code. Afterwards: in Obsidian click "Trust author and enable plugins" and keep Obsidian open; in VS Code trust the folder and sign in to Claude. Anything already installed is skipped, except that a Node.js older than 18 is left in place and a current one is added beside it, and a newer ManuWright is never downgraded. Windows is written but not yet tested on a real PC.
+The easiest way, for a first-time user, is the one-line installer: it asks which AI you subscribe to (1 Claude, 2 ChatGPT, 3 Google Gemini; several allowed) and installs only those tools (Claude Code, Codex, Antigravity), then installs and connects the rest (uv, Node.js, ManuWright, VS Code + the matching extensions, Obsidian + RefWright with a new library vault) and opens a first paper folder in VS Code. Afterwards: in Obsidian click "Trust author and enable plugins" and keep Obsidian open; in VS Code trust the folder and sign in to each AI you chose (the Claude or Codex icon; for Antigravity, type `agy` in VS Code's terminal). Anything already installed is skipped, except that a Node.js older than 18 is left in place and a current one is added beside it, and a newer ManuWright is never downgraded. Windows is written but not yet tested on a real PC.
 
 ```sh
 # macOS: Terminal
@@ -385,6 +385,17 @@ manuwright config set review.openrouter-models deepseek/deepseek-v4-pro,qwen/qwe
 manuwright critical-review --target drafts/05_results.md --out review/critical
 # one-off mix:  --reviewers codex,agy:<model>,openrouter:<model id>
 ```
+
+With nothing configured, the AI tools on your computer other than the one that writes do the review: Codex with GPT-6.2-Sol and Antigravity with Gemini 4 Neon (change with `review.codex-model`, `review.agy-model`). With only one of them, a second model of it joins (GPT-6.2-Astra or Gemini 4 Carbon), so one subscription gives two opinions without an API key; reviewers from one company are noted as less independent in `run.json`.
+
+The section gates can be verified the same way, by a model other than the writer. Claude writes, Codex checks:
+
+```sh
+manuwright critical-review --target drafts/05_results.md --role verifier --out review/verifier \
+  --context drafts/draft_plan.md --context knowledge/evidence.md --context results/table2.csv --context data/analysis_plan.md
+```
+
+It returns the four verifier verdicts (constraint, citation, data, logic) in the gate format; the agent copies them into `review/gates/` with `verifier_model: codex:gpt-6.2-sol`, fixes what failed and runs it again. In a test on a one-sentence synthetic Results paragraph, Codex and Antigravity both returned the four verdicts in about a minute and a half and both caught the same faults (a citation attached to the study's own estimate, "improved more" without a time point).
 
 Local reviewers run in an empty temporary folder in read-only or plan modes, so they never touch the paper. A reviewer that uses the main writing model is marked `not_independent`. Text sent to OpenRouter models leaves your machine: get the author's consent first. In the demo, eight reviewers returned full reviews; all rejected the paper, correctly, because it is a software test with synthetic data.
 

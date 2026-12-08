@@ -26,7 +26,7 @@ ask()  {  # the question goes to the terminal itself: stdout is captured by $(..
   local a=""; { printf '  %s ' "$1" >/dev/tty && read -r a </dev/tty; } 2>/dev/null || a=""; printf '%s' "$a"; }
 have() { command -v "$1" >/dev/null 2>&1; }
 tell() { { printf '%s\n' "$1" >/dev/tty; } 2>/dev/null; }   # a line on the terminal itself (stdout may be captured)
-pick() { case "$1" in *[123]*) printf '%s' "$1" ;; *) printf 1 ;; esac; }   # the AI tools chosen: digits 1-3, default 1
+pick() { local a t out=""; a="$(printf '%s' "$1" | sed 's/１/1/g; s/２/2/g; s/３/3/g; s/,/ /g')"; for t in $a; do case "$t" in 1|2|3) out="$out $t" ;; *) return 1 ;; esac; done; printf '%s' "${out# }"; [ -n "$out" ] || printf 1; }   # "1 3", "1,3", "１ ３"; empty = 1; anything else fails
 node_ok() { local v; v="$(node --version 2>/dev/null)"; v="${v#v}"; [ "${v%%.*}" -ge 18 ] 2>/dev/null; }   # RefWright's bridge and Codex need Node.js 18+
 ver_ge()  { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | head -n1)" = "$2" ]; }   # version $1 >= $2
 mw_version() { manuwright --version 2>/dev/null | awk '{print $2}'; }
@@ -51,7 +51,13 @@ main() {
   tell "    1) Claude (Pro, Max, Team)           → Claude Code"
   tell "    2) ChatGPT (Plus, Pro, Business)     → Codex"
   tell "    3) Google Gemini (Google AI Pro 등)  → Antigravity"
-  AI="$(pick "$(ask '번호를 모두 띄어 쓰세요 (예: 1 2, Enter = 1):')")"
+  for _ in 1 2 3; do
+    AI="$(pick "$(ask '번호를 모두 띄어 쓰세요 (예: 1 2, Enter = 1):')")" && break
+    AI=""; tell "  1, 2, 3 중에서 골라 번호만 쓰세요."
+  done
+  [ -n "$AI" ] || fail "구독한 AI 를 고르지 못했습니다."
+  ONLY=""; [[ "$AI" == *1* ]] && ONLY="$ONLY,claude"; [[ "$AI" == *2* ]] && ONLY="$ONLY,codex"; [[ "$AI" == *3* ]] && ONLY="$ONLY,agy"
+  ONLY="${ONLY#,}"   # the agents the user chose: an older one already on the computer is left alone
 
   say "[1/9] uv (Python 도구 설치기)"
   if have uv; then ok "이미 있음"; else
@@ -80,8 +86,8 @@ main() {
   fi
   if [[ "$AI" == *2* ]]; then
     if have codex; then ok "Codex 이미 있음"; else
-      npm install -g @openai/codex >/dev/null 2>&1 || fail "Codex 를 설치하지 못했습니다."
-      [ -x "$HOME/.manuwright/node/bin/codex" ] && ln -sf "$HOME/.manuwright/node/bin/codex" "$BIN/codex"
+      # into ~/.local (already on PATH): a Node.js the IT department installed may own its global folder
+      npm install -g --prefix "$HOME/.local" @openai/codex >/dev/null 2>&1 || fail "Codex 를 설치하지 못했습니다."
       have codex || fail "Codex 를 설치했지만 찾지 못했습니다."; ok "Codex 설치함"; fi
   fi
   if [[ "$AI" == *3* ]]; then
@@ -111,9 +117,9 @@ main() {
     ditto -x -k "$TMP/vscode.zip" "$TMP/vscode" || fail "VS Code 압축을 풀지 못했습니다."
     put_app "$TMP/vscode/Visual Studio Code.app"; ok "VS Code 설치함"; fi
   CODE="$(app_path "Visual Studio Code")/Contents/Resources/app/bin/code"
-  if have claude; then
+  if [[ ",$ONLY," == *,claude,* ]]; then
     "$CODE" --install-extension anthropic.claude-code --force >/dev/null 2>&1 && ok "Claude Code 확장" || fail "VS Code 에 Claude Code 확장을 넣지 못했습니다."; fi
-  if have codex; then
+  if [[ ",$ONLY," == *,codex,* ]]; then
     "$CODE" --install-extension openai.chatgpt --force >/dev/null 2>&1 && ok "Codex 확장" || fail "VS Code 에 Codex 확장을 넣지 못했습니다."; fi
 
   say "[6/9] Obsidian (문헌 라이브러리 앱)"
@@ -140,8 +146,8 @@ main() {
 
   say "[8/9] Claude Code / Codex 에 ManuWright 와 라이브러리 연결"
   # update, not install: it also updates a plugin an older ManuWright left, and asks nothing
-  manuwright agents update </dev/null >/dev/null 2>&1 && ok "ManuWright 플러그인" || fail "에이전트에 ManuWright 를 넣지 못했습니다."
-  manuwright obsidian connect --vault "$LIB" --yes </dev/null >"$TMP/connect.log" 2>&1 && ok "문헌 라이브러리" \
+  manuwright agents update --only "$ONLY" </dev/null >/dev/null 2>&1 && ok "ManuWright 플러그인" || fail "에이전트에 ManuWright 를 넣지 못했습니다."
+  manuwright obsidian connect --vault "$LIB" --only "$ONLY" --yes </dev/null >"$TMP/connect.log" 2>&1 && ok "문헌 라이브러리" \
     || { cat "$TMP/connect.log"; fail "문헌 라이브러리를 연결하지 못했습니다."; }
 
   manuwright config set auto-update on </dev/null >/dev/null 2>&1
@@ -150,7 +156,7 @@ main() {
   if [ -f "$PAPER/project.json" ]; then ok "$PAPER 이미 있음"; else
     mkdir -p "$(dirname "$PAPER")"
     manuwright init "$PAPER" </dev/null >/dev/null 2>&1 && ok "$PAPER 만듦" || fail "첫 논문 폴더를 만들지 못했습니다."; fi
-  manuwright check --setup </dev/null || fail "위 점검에서 ✗ 가 나온 항목이 있습니다."
+  manuwright check --setup --only "$ONLY" </dev/null || fail "위 점검에서 ✗ 가 나온 항목이 있습니다."
 
   # Obsidian first, alone: its trust question must be answered before VS Code starts the library connection
   say "Obsidian 이 열립니다. \"작성자를 신뢰하고 플러그인 사용하기\"(Trust author and enable plugins) 를 누르세요."
@@ -163,9 +169,9 @@ main() {
   say "설치가 끝났습니다. 남은 일:"
   printf '    1. VS Code 가 첫 논문 폴더(Papers/first-paper)로 열립니다. "Yes, I trust the authors" 를 누르세요.\n'
   printf '    2. 로그인:\n'
-  have claude && printf '       - Claude Code: 오른쪽 위(또는 왼쪽)의 Claude 아이콘을 눌러 로그인\n'
-  have codex && printf '       - Codex: 왼쪽의 Codex(ChatGPT) 아이콘을 눌러 ChatGPT 계정으로 로그인\n'
-  have agy && printf '       - Antigravity: VS Code 메뉴 Terminal > New Terminal 에서 agy 를 입력하고 Google 계정으로 로그인\n'
+  [[ ",$ONLY," == *,claude,* ]] && printf '       - Claude Code: 오른쪽 위(또는 왼쪽)의 Claude 아이콘을 눌러 로그인\n'
+  [[ ",$ONLY," == *,codex,* ]] && printf '       - Codex: 왼쪽의 Codex(ChatGPT) 아이콘을 눌러 ChatGPT 계정으로 로그인\n'
+  [[ ",$ONLY," == *,agy,* ]] && printf '       - Antigravity: VS Code 메뉴 Terminal > New Terminal 에서 agy 를 입력하고 Google 계정으로 로그인\n'
   printf '    3. AI 에게 말을 걸어 보세요: "내 라이브러리에서 문헌 하나 찾아줘"\n'
   printf '    Obsidian 은 작업하는 동안 켜 두세요. 그래야 AI 가 라이브러리를 씁니다.\n'
 }

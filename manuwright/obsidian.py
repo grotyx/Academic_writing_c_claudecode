@@ -110,12 +110,19 @@ def connected(agent, vault=None):
                               errors='replace', timeout=20, **DETACHED)
     except (OSError, subprocess.TimeoutExpired):
         return False
-    found = SERVER in done.stdout if agent == 'agy' else done.returncode == 0
-    if not found or vault is None or agent == 'agy':
+    out = done.stdout
+    if agent == 'agy':  # one table row per server: NAME TYPE STATUS COMMAND/URL
+        out = next((line for line in out.splitlines() if line.split()[:1] == [SERVER]), '')
+        found = bool(out)
+        if found and vault is not None and out.split()[2:3] != ['enabled']:
+            return False  # disabled: `agy mcp add` turns it back on
+    else:
+        found = done.returncode == 0
+    if not found or vault is None:
         return found
     norm = lambda text: text.replace('\\\\', '\\').lower() if os.name == 'nt' else text  # codex may print C:\\\\...
     # this vault's bridge, run by a node given as a path (any install; a bare "node" breaks in GUI apps)
-    return norm(str(bridge(vault))) in norm(done.stdout) and bool(re.search(r'[/\\]node(\.exe)?\b', done.stdout, re.I))
+    return norm(str(bridge(vault))) in norm(out) and bool(re.search(r'[/\\]node(\.exe)?\b', out, re.I))
 
 
 def node_path():

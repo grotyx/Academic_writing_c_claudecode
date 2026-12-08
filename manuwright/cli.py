@@ -70,7 +70,8 @@ Setup and updates:
   init [folder]              starter paper folder (never overwrites, never approves)
   init --refresh-rules [--all] [--auto]   in an existing paper (or --all registered papers): update only the agent rules (AGENTS/CLAUDE/GEMINI.md); --auto keeps files you wrote or edited
   check [--setup]            one report: version, agent adapters, Node, VS Code, Obsidian library, main model, key,
-                             auto-update, writing mode, papers (--setup: only what the installer sets up)
+                             auto-update, writing mode, papers (--setup: only what the installer sets up;
+                             --only claude,codex,agy: only those agents)
 Writing and review (in chat you can simply ask: "서론 써줘", "과장 표현 검사해줘", "근거 다시 확인해줘"):
   mode [academic|strict|off] academic writing mode (default academic; strict blocks AI-style prose; or say "학술 모드 꺼줘")
   style card <section>       style card for a section (title, abstract, introduction, ... or 서론, 방법, 결과, 고찰 ...)

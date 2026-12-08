@@ -1,4 +1,4 @@
-# Verification Protocol (검증 하네스) (v0.4.4)
+# Verification Protocol (검증 하네스) (v0.4.5)
 
 > v1.7.0 update: Use `docs/harness_guide.md` for shared profiles. Artifact provenance and cross-check paths must resolve to the declared artifact. Missing required submission reviews are BLOCKED. Plan approvals bind exact content; checker and dependency changes invalidate reviews.
 
@@ -120,7 +120,7 @@ Draft 게이트는 네 개의 Verifier(Constraint / Citation / Data / Logic)를 
 1. **Produce** — 섹션(또는 claim 매핑, revision 응답)을 작성한다.
 2. **Freeze & Verify** — 산출물을 고정(스냅샷)한 뒤 Verifier를 투입한다. 순서:
    - **(a) Deterministic helpers 먼저** — `check_citations.py`, `check_numbers.py`(해당 시 `check_revision_claims.py`)를 실행한다.
-   - **(b) LLM Verifier 병렬** — Constraint / Citation / Data / Logic 네 Verifier는 서로 의존이 없으므로 **하나의 메시지에서 병렬 서브에이전트로 동시에** 투입한다. 각 Verifier에 **동일하게 고정된** 산출물 + 소스 오브 트루스를 전달한다. **검증이 끝날 때까지 산출물을 수정하지 않는다** — 수정은 모든 판정을 모은 뒤 한 번에 한다(병렬 검증 중 수정하면 일부 PASS가 낡은 상태 기준이 되어 무효해진다).
+   - **(b) LLM Verifier 병렬** — Constraint / Citation / Data / Logic 네 Verifier는 서로 의존이 없으므로 **하나의 메시지에서 병렬 서브에이전트로 동시에** 투입한다(다른 회사 CLI 가 있으면 §4 의 `critical-review --role verifier` 한 번이 네 Verifier 를 모두 돈다). 각 Verifier에 **동일하게 고정된** 산출물 + 소스 오브 트루스를 전달한다. **검증이 끝날 때까지 산출물을 수정하지 않는다** — 수정은 모든 판정을 모은 뒤 한 번에 한다(병렬 검증 중 수정하면 일부 PASS가 낡은 상태 기준이 되어 무효해진다).
 3. **판정 & 기록** — 모든 Verifier가 PASS면 게이트 원장에 `status: PASS`와 함께 **검증 시점 sha256를 `provenance:`에 기록**한다(§6 freshness). `artifact`는 필수; 인용 게이트는 `evidence`(`knowledge/evidence.md`), 수치 게이트는 `results`(해당 CSV)도 기록한다(revision 게이트는 evidence/results 필수). 이후 그 파일이 바뀌면 PASS는 stale(무효)이며 다음 `check_gate.py --verify-hash`에서 FAIL로 잡힌다.
 4. **Fix loop** — 하나라도 FAIL이면 산출물을 수정하고 2단계로 돌아간다.
    - **수정 우선순위: Constraint(명세) 위반 먼저.** 명세 위반을 고치면 섹션이 재작성되어 다른 지적이 무의미해질 수 있으므로, 품질·문체 손질보다 명세 적합을 먼저 맞춘다.
@@ -165,9 +165,17 @@ required_action: replace with 54.3 or remove
 
 ## 4. Verifier 모델 정책
 
-- **기본:** Opus.
-- **예외:** Opus 사용 불가 시, 또는 사용자가 명시적으로 요청할 때 다른 모델(예: GPT-5.5) 사용 가능.
-- 서브에이전트 dispatch 시 모델을 명시한다 (`model: opus` 기본).
+- **기본: 글을 쓴 모델과 다른 회사 모델.** Claude 가 쓴 원고를 Claude 서브에이전트가 검증하면 독립 검증이 아니다. Codex 나 Antigravity CLI 가 설치돼 있으면 그 CLI 가 네 Verifier(Constraint / Citation / Data / Logic)를 판정한다:
+
+  ```sh
+  manuwright critical-review --target drafts/05_results.md --role verifier --out review/verifier \
+    --context drafts/draft_plan.md --context knowledge/evidence.md --context results/table2.csv --context data/analysis_plan.md
+  ```
+
+  - 프롬프트와 출력 형식은 `docs/verifier_prompt_templates.md` 그대로다(네 YAML 블록, `gate_check_key` 포함). 각 Verifier 가 요구하는 소스를 `--context` 로 모두 넘긴다. 빠진 소스는 FAIL(NOT_ENOUGH_INFORMATION)로 돌아온다.
+  - 검토자를 고르지 않으면 이 컴퓨터의 구독 CLI 중 글쓴 모델의 것이 아닌 것을 쓴다. 기본 모델은 Codex `gpt-6.2-sol`, Antigravity `gemini-4-neon-high` 이다(`manuwright config set review.codex-model …` 로 바꾼다). CLI 가 하나뿐이면 같은 CLI 의 두 번째 모델(`gpt-6.2-astra`, `gemini-4-carbon-high`)을 더해 두 의견을 받는다. 같은 회사 모델끼리이거나 글쓴 모델과 같은 회사면 `run.json` 의 `provider_notes` 에 적힌다.
+  - 메인 에이전트는 판정을 모아 게이트 원장에 옮기고(`verifier_model: codex:gpt-6.2-sol` 처럼 실제 모델), 수정 루프(§3.1)를 돈다. 검토자는 빈 임시 폴더에서 읽기 전용으로 돌아 논문 폴더를 건드리지 않는다.
+- **다른 회사 CLI 가 없을 때:** 서브에이전트(`model: opus`) 또는 인간 검토자. 이 경우 같은 모델 계열의 검토임을 원장에 남긴다.
 
 ---
 

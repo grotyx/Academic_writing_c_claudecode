@@ -296,7 +296,7 @@ def test_reviewers_come_from_settings_with_models(monkeypatch):
     lifecycle.config(['set', 'review.openrouter-models', 'deepseek/a,qwen/b'])
     cfg = cr.settings()
     got = cr.expand_reviewers(['codex', 'opencode', 'muse:m1', 'openrouter', 'openrouter:z/c', 'claude-cli'], cfg)
-    assert got == [('codex', None), ('opencode', 'openai/gpt-x'), ('muse', 'm1'), ('openrouter', 'deepseek/a'),
+    assert got == [('codex', 'gpt-6.2-sol'), ('opencode', 'openai/gpt-x'), ('muse', 'm1'), ('openrouter', 'deepseek/a'),
                    ('openrouter', 'qwen/b'), ('openrouter', 'z/c'), ('claude', None)]
     assert cr.not_independent(got, cfg['main_model']) == ['deepseek/a']
     workdir, prompt = Path('/tmp/w'), Path('/tmp/p.md')
@@ -584,7 +584,7 @@ def test_update_refreshes_registered_papers_without_asking(fake_release, project
 def test_check_reports_each_item_with_a_fix(project, monkeypatch, capsys):
     monkeypatch.setattr(lifecycle, 'latest_release', lambda: __version__)
     monkeypatch.setattr(lifecycle.shutil, 'which', lambda name: '/bin/claude' if name == 'claude' else None)
-    monkeypatch.setattr(lifecycle, 'environment_checks', lambda setup=False: [])
+    monkeypatch.setattr(lifecycle, 'environment_checks', lambda setup=False, only=None: [])
     good = {('claude', 'plugin', 'marketplace', 'list', '--json'): json.dumps([{'name': 'manuwright', 'path': str(ENGINE)}]),
             ('claude', 'plugin', 'list', '--json'): json.dumps([{'id': 'manuwright@manuwright', 'version': __version__}])}
     monkeypatch.setattr(lifecycle, '_run_text', lambda argv: good[tuple(argv)])

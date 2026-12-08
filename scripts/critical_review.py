@@ -12,7 +12,13 @@ $MANUWRIGHT_HOME/config.json (default ~/.manuwright/config.json):
                              as not independent)
   review.reviewers           default reviewer specs, e.g. ["codex", "opencode", "openrouter"]
   review.openrouter_models   models used for a bare "openrouter" spec
-  review.<agent>_model       default model per local CLI (claude, codex, opencode, muse, agy)
+  review.<agent>_model       default model per local CLI (claude, codex, opencode, muse, agy);
+                             unset: Codex GPT-6.2-Sol, Antigravity Gemini 4 Neon (DEFAULT_MODELS)
+With no reviewers chosen anywhere, the subscription CLIs on this computer review (auto_reviewers):
+those other than the writing model's, each with its default model, and a second model of the same CLI
+when only one is installed, so one subscription still gives two opinions without an API key.
+Role "verifier" runs the gate verifiers of docs/verifier_prompt_templates.md (constraint, citation,
+data, logic) through these reviewers, for a gate verified by a model other than the writer.
 Local CLI reviewers run in an empty temporary folder with read-only or plan modes where the CLI
 offers one, so they cannot touch the paper.
 """
@@ -25,6 +31,7 @@ from datetime import datetime, timezone
 import argparse
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -42,7 +49,17 @@ PROMPT_DIR = Path(__file__).resolve().parent / "critical_prompts"
 # additional validation), a deliberately higher bar than the target journal;
 # journal = the editor of ONE named journal (or a candidate list), judging scope fit from
 # that journal's profile and PubMed record (scripts/journal_fit.py builds the packet).
-ROLES = ("manuscript", "response", "editor", "journal")
+# verifier = the four gate verifiers of docs/verifier_prompt_templates.md, read from that file.
+ROLES = ("manuscript", "response", "editor", "journal", "verifier")
+DOCS = Path(__file__).resolve().parent.parent / "docs"  # repository and installed engine alike
+VERIFIERS = ("Constraint-Compliance", "Semantic-Citation", "Data-Interpretation", "Logic-Redundancy")
+
+# Independent review defaults (the owner's choice, 2026-12-09); `manuwright config set review.<agent>-model` overrides.
+DEFAULT_MODELS = {"codex": "gpt-6.2-sol", "agy": "gemini-4-neon-high"}
+# The second opinion when the only reviewer CLI is one subscription: another model of the same CLI.
+SECOND_MODELS = {"codex": "gpt-6.2-astra", "agy": "gemini-4-carbon-high"}
+WRITER_AGENT = {"anthropic": "claude", "openai": "codex", "google": "agy"}
+PROVIDER = {"claude": "anthropic", "codex": "openai", "agy": "google"}
 
 # Pseudo model id routing to the local Claude Code CLI reviewer (claude -p).
 CLAUDE_MODEL_ID = "claude-cli"
@@ -81,6 +98,38 @@ def parse_reviewer(spec: str) -> tuple[str, str | None]:
     return "openrouter", spec
 
 
+def auto_reviewers(main_model: str | None) -> list[str]:
+    """Reviewer specs when none are chosen: subscription CLIs on this computer, not the writer's."""
+    installed = [a for a in ("codex", "agy", "claude") if shutil.which(a)]
+    writer = (WRITER_AGENT.get(main_model.split("/")[0]) if main_model else  # unset: the CLI that writes first
+              next((a for a in ("claude", "codex", "agy") if a in installed), None))
+    others = [a for a in installed if a != writer]
+    # only the writer's own CLI (e.g. ChatGPT only): its two models still give two opinions, flagged below
+    found = others or [a for a in installed if a == writer and a in SECOND_MODELS]
+    specs = [f"{a}:{DEFAULT_MODELS[a]}" if a in DEFAULT_MODELS else a for a in found]
+    if len(found) == 1 and found[0] in SECOND_MODELS:
+        specs.append(f"{found[0]}:{SECOND_MODELS[found[0]]}")
+    return specs
+
+
+def provider(agent: str, model: str | None) -> str:
+    if agent == "openrouter":
+        return (model or "").split("/")[0]
+    return PROVIDER.get(agent, agent)
+
+
+def provider_notes(reviewers: list[tuple[str, str | None]], main_model: str | None) -> list[str]:
+    """Plain warnings when the reviewers are less independent than they look."""
+    notes = []
+    providers = {provider(a, m) for a, m in reviewers}
+    if len(reviewers) > 1 and len(providers) == 1:
+        notes.append(f"all reviewers are {next(iter(providers))} models: they are less independent of each other")
+    writer = (main_model or "").split("/")[0]
+    if writer and writer in providers:
+        notes.append(f"a reviewer is from the writing model's company ({writer}): not an independent review")
+    return notes
+
+
 def expand_reviewers(specs: list[str], config: dict) -> list[tuple[str, str | None]]:
     """Apply per-agent default models and expand a bare 'openrouter' to the configured list."""
     review = config.get("review", {})
@@ -91,7 +140,7 @@ def expand_reviewers(specs: list[str], config: dict) -> list[tuple[str, str | No
             models = review.get("openrouter_models") or load_models(Path(__file__).with_name("critical_models.txt"))
             out += [("openrouter", m) for m in models]
             continue
-        out.append((agent, model or review.get(f"{agent}_model")))
+        out.append((agent, model or review.get(f"{agent}_model") or DEFAULT_MODELS.get(agent)))
     return list(dict.fromkeys(out))
 
 
@@ -121,11 +170,34 @@ def not_independent(reviewers: list[tuple[str, str | None]], main_model: str | N
     return [reviewer_id(a, m) for a, m in reviewers if same(a, m)]
 
 
+def verifier_template() -> str:
+    """The four gate verifiers in one prompt, taken from docs/verifier_prompt_templates.md (one source)."""
+    doc = (DOCS / "verifier_prompt_templates.md").read_text(encoding="utf-8")
+    def section(title: str) -> str:
+        found = re.search(rf"^## {re.escape(title)}\n(.*?)(?=^## |\Z)", doc, re.S | re.M)
+        if not found:
+            raise ValueError(f"verifier_prompt_templates.md has no section {title!r}")
+        return found.group(1).strip()
+    parts = ["You are an independent verifier of an academic manuscript, run as four verifiers in turn. "
+             "The artifact and every source file follow at the end.",
+             "## Rules\n" + section("Non-Negotiable Verifier Rules"),
+             "## Output schema\n" + section("Common Output Schema")]
+    for name in VERIFIERS:
+        prompt = re.search(r"```text\n(.*?)```", section(f"{name} Verifier"), re.S)
+        parts.append(f"## {name} verifier\n" + (prompt.group(1).strip() if prompt else section(f"{name} Verifier")))
+    parts.append("Answer with exactly four YAML blocks in the order above (" + ", ".join(VERIFIERS)
+                 + "), separated by a line containing only ---, and nothing else.\n\n---\n{target}")
+    return "\n\n".join(parts)
+
+
 def build_prompt(role: str, target_text: str) -> str:
-    prompt_file = PROMPT_DIR / f"{role}.txt"
-    if not prompt_file.exists():
-        raise ValueError(f"unknown role: {role}")
-    template = prompt_file.read_text(encoding="utf-8")
+    if role == "verifier":
+        template = verifier_template()
+    else:
+        prompt_file = PROMPT_DIR / f"{role}.txt"
+        if not prompt_file.exists():
+            raise ValueError(f"unknown role: {role}")
+        template = prompt_file.read_text(encoding="utf-8")
     # Use replace (not str.format) so literal braces in the prompt or target
     # text -- e.g. JSON or LaTeX examples -- never crash the substitution.
     return template.replace("{target}", target_text)
@@ -168,7 +240,7 @@ def call_claude_cli(prompt: str, timeout: int = 240, model: str | None = None) -
     return out
 
 
-def call_codex_cli(prompt: str, timeout: int = 240, model: str | None = None) -> str:
+def call_codex_cli(prompt: str, timeout: int = 900, model: str | None = None) -> str:
     with tempfile.TemporaryDirectory(prefix="review-") as tmp:
         proc = subprocess.run(["codex", "exec", "--sandbox", "read-only", "--skip-git-repo-check"]
                               + (["-m", model] if model else []) + ["-"], cwd=tmp,
@@ -291,22 +363,29 @@ def main() -> int:
     if args.include_codex:
         specs.append("codex")
     if not specs:
-        specs = config.get("review", {}).get("reviewers", [])
+        specs = config.get("review", {}).get("reviewers")
+        if specs is None:  # never chosen (a saved empty list is an opt-out): the CLIs on this computer
+            specs = auto_reviewers(config.get("main_model"))
     reviewers = expand_reviewers(specs, config)
     models = [reviewer_id(a, m) if a != "openrouter" else m for a, m in reviewers]
     if not models:
-        print("error: choose reviewers with --reviewers (or --models/--include-claude/--include-codex), "
-              "or set defaults: manuwright config set review.reviewers codex,opencode,openrouter", file=sys.stderr)
+        print("error: no reviewer: install Codex or Antigravity (a model other than the writer's), "
+              "choose with --reviewers, or set defaults: manuwright config set review.reviewers codex,agy", file=sys.stderr)
         return 2
     flagged = not_independent(reviewers, config.get("main_model"))
     for rid in flagged:
         print(f"warning: reviewer {rid} uses the main writing model ({config.get('main_model')}); "
               "its review is not independent", file=sys.stderr)
+    notes = provider_notes(reviewers, config.get("main_model"))
+    for note in notes:
+        print(f"warning: {note}", file=sys.stderr)
 
     api_key = os.environ.get("OPENROUTER_API_KEY") or saved_openrouter_key()
 
     target_bytes = args.target.read_bytes()
     target_text = target_bytes.decode("utf-8")
+    if args.role == "verifier":  # the schema's artifact field names the file
+        target_text = f"ARTIFACT: {args.target}\n{target_text}"
     sources = {str(args.target): hashlib.sha256(target_bytes).hexdigest()}
     for path in args.context:
         content_bytes = path.read_bytes()
@@ -321,7 +400,7 @@ def main() -> int:
     manifest = {"status": "complete" if len(results) == len(models) else "partial" if results else "failed",
                 "requested": models, "completed": list(results), "failures": failures,
                 "sources": sources, "role": args.role, "main_model": config.get("main_model"),
-                "not_independent": flagged,
+                "not_independent": flagged, "provider_notes": notes,
                 "created_at": datetime.now(timezone.utc).isoformat(),
                 "scope": "advisory; does not constitute a semantic gate PASS"}
 

@@ -1,7 +1,9 @@
 # Verifier Prompt Templates
 
 This file defines the constrained LLM verifier layer used after deterministic
-helpers. Run deterministic scripts first; use these prompts only for semantic
+helpers. `manuwright critical-review --role verifier` reads the rules, the schema and
+the four draft verifiers below (keep their headings) and runs them through Codex or
+Antigravity, so a model other than the writer verifies (`verification_protocol.md` §4). Run deterministic scripts first; use these prompts only for semantic
 checks that cannot be decided by exact matching.
 
 ## Non-Negotiable Verifier Rules

@@ -158,7 +158,7 @@ def test_a_newer_release_does_not_fail_the_installers_check(monkeypatch, capsys)
     from harness import __version__
     monkeypatch.setattr(lifecycle, 'latest_release', lambda: 'v99.0.0')
     monkeypatch.setattr(lifecycle, 'adapter_checks', lambda engine, current: [])
-    monkeypatch.setattr(lifecycle, 'environment_checks', lambda setup=False: [])
+    monkeypatch.setattr(lifecycle, 'environment_checks', lambda setup=False, only=None: [])
     assert lifecycle.check(ENGINE, ['--setup']) == 0
     assert f'· Version            {__version__}, newer release v99.0.0' in capsys.readouterr().out
 
@@ -202,9 +202,9 @@ def test_registration_prefers_the_installers_own_node(tmp_path, monkeypatch):
 def test_installer_asks_which_ai_the_user_subscribes_to():
     pick = _shell_helper('pick')
     answer = lambda text: subprocess.run(['bash', '-c', f'{pick}\npick "$1"', '_', text], capture_output=True, text=True).stdout
-    assert answer('') == '1' and answer('y') == '1'  # Enter or a stray answer: Claude Code
-    assert answer('2 3') == '2 3' and answer('1,2') == '1,2'
-    for name, checks in (('install.sh', ('*1*', '*2*', '*3*', 'antigravity.google/cli/install.sh')),
+    assert answer('') == '1'  # Enter: Claude Code (a stray answer is asked again: test_independent_review)
+    assert answer('2 3') == '2 3' and answer('1,2') == '1 2'
+    for name, checks in (('install.sh', ('*,claude,*', '*,codex,*', '*,agy,*', 'antigravity.google/cli/install.sh')),
                          ('install.ps1', ("-match '1'", "-match '2'", "-match '3'", 'antigravity.google/cli/install.ps1'))):
         text = (ENGINE / 'install' / name).read_text(encoding='utf-8')
         assert all(c in text for c in checks), name
