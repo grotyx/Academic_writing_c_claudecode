@@ -1,5 +1,9 @@
 # 变更记录
 
+### v1.11.13 (261209)
+
+一行安装会先询问订阅了哪种 AI(1 Claude、2 ChatGPT、3 Google Gemini，可多选，回车 = Claude)，按选择只安装 Claude Code、Codex 或 Antigravity(`agy`，官方安装脚本)，有扩展的工具同时安装 VS Code 扩展；最后的提示列出每个已安装工具的登录方法。`manuwright check --setup` 不再总是要求 Claude Code 扩展，只检查已安装代理的扩展，并检查 Antigravity 的文献库连接。
+
 ### v1.11.12 (261209)
 
 在已装有部分工具的电脑上使用一行安装：Node.js 低于 18（无法运行 RefWright 的文献库 bridge）时保留原有版本，另装一个新版本，MCP 注册优先使用它（`manuwright obsidian connect` 和 RefWright 0.11.11 的连接按钮）。比安装程序更新的 ManuWright 保持不变，不会降级。

@@ -1,5 +1,9 @@
 # 변경 이력
 
+### v1.11.13 (261209)
+
+한 줄 설치가 어떤 AI 를 구독하는지 묻는다(1 Claude, 2 ChatGPT, 3 Google Gemini, 여러 개 가능, Enter = Claude). 고른 것에 맞춰 Claude Code, Codex, Antigravity(`agy`, 공식 설치 스크립트)만 설치하고, 확장이 있는 도구는 VS Code 확장도 넣는다. 마지막 안내에 설치한 도구별 로그인 방법을 보여 준다. `manuwright check --setup` 은 늘 Claude Code 확장을 요구하던 것을 바꿔 설치된 에이전트의 확장만 확인하고, Antigravity 의 라이브러리 연결도 확인한다.
+
 ### v1.11.12 (261209)
 
 일부 도구가 이미 깔린 컴퓨터에서의 한 줄 설치. Node.js 가 18 보다 오래됐으면(RefWright 라이브러리 bridge 가 돌지 않음) 기존 것은 그대로 두고 새 버전을 따로 넣으며, MCP 등록은 그것을 먼저 쓴다(`manuwright obsidian connect`, RefWright 0.11.11 의 연결 버튼). 설치 도우미보다 더 새 ManuWright 는 낮추지 않고 그대로 둔다.

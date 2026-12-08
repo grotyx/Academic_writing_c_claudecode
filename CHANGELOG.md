@@ -1,5 +1,9 @@
 # Changelog
 
+### v1.11.13 (261209)
+
+The one-line installers ask which AI the user subscribes to (1 Claude, 2 ChatGPT, 3 Google Gemini; several allowed, Enter = Claude) and install only Claude Code, Codex or Antigravity (`agy`, its official installer) to match, with the VS Code extension of each that has one; the closing steps name the sign-in for each installed tool. `manuwright check --setup` asks for the VS Code extension of each installed agent instead of always Claude Code's, and checks the library connection of Antigravity too.
+
 ### v1.11.12 (261209)
 
 The one-line installers on a computer that already has some of the tools: a Node.js older than 18 (which cannot run RefWright's library bridge) is left in place and a current one is added beside it, and the MCP registration prefers that one (`manuwright obsidian connect`, and RefWright 0.11.11's Connect button); a ManuWright newer than the installer's is kept instead of being downgraded.

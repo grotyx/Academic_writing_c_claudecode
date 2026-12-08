@@ -1,12 +1,13 @@
 #!/bin/bash
 # ManuWright + RefWright: everything a paper needs, in one run (macOS).
 # Paste into Terminal (Applications > Utilities > Terminal):
-#   curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.12/install/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.13/install/install.sh | bash
 # Safe to run again: every step checks first and skips what is already there.
 # Installs into your user account only (no administrator password): uv, Node.js, Claude Code,
-# ManuWright, VS Code + Claude Code extension, Obsidian + RefWright, and connects them.
+# ManuWright, VS Code, Obsidian + RefWright, and the AI tools you subscribe to (Claude Code, Codex,
+# Antigravity), and connects them.
 set -u
-MW_VERSION="${MW_VERSION:-1.11.12}"
+MW_VERSION="${MW_VERSION:-1.11.13}"
 APPS="${MW_APPS_DIR:-/Applications}"
 VAULT="${MW_VAULT:-$HOME/RefWright-Library}"
 PAPER="${MW_PAPER:-$HOME/Papers/first-paper}"
@@ -24,6 +25,8 @@ fail() { printf '\n  \033[31m✗ %s\033[0m\n' "$1"
 ask()  {  # the question goes to the terminal itself: stdout is captured by $(...), stdin is the curl pipe
   local a=""; { printf '  %s ' "$1" >/dev/tty && read -r a </dev/tty; } 2>/dev/null || a=""; printf '%s' "$a"; }
 have() { command -v "$1" >/dev/null 2>&1; }
+tell() { { printf '%s\n' "$1" >/dev/tty; } 2>/dev/null; }   # a line on the terminal itself (stdout may be captured)
+pick() { case "$1" in *[123]*) printf '%s' "$1" ;; *) printf 1 ;; esac; }   # the AI tools chosen: digits 1-3, default 1
 node_ok() { local v; v="$(node --version 2>/dev/null)"; v="${v#v}"; [ "${v%%.*}" -ge 18 ] 2>/dev/null; }   # RefWright's bridge and Codex need Node.js 18+
 ver_ge()  { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | head -n1)" = "$2" ]; }   # version $1 >= $2
 mw_version() { manuwright --version 2>/dev/null | awk '{print $2}'; }
@@ -41,10 +44,14 @@ main() {
   ARCH=x64; [ "$(sysctl -n hw.optional.arm64 2>/dev/null)" = 1 ] && ARCH=arm64   # uname -m says x86_64 under Rosetta
 
   say "ManuWright + RefWright 설치 (macOS). 10분쯤 걸립니다. 중간에 질문이 두 번 나옵니다."
-  printf '  관리자 암호는 필요 없습니다. Claude Code 를 쓰려면 유료 Claude 계정(Pro 이상)이 필요합니다.\n'
+  printf '  관리자 암호는 필요 없습니다.\n'
   cd "$HOME" || fail "홈 폴더로 이동하지 못했습니다."
   EMAIL="$(ask '문헌 검색(PubMed·Unpaywall)에 쓸 이메일 주소 (Enter = 나중에):')"
-  CODEX="$(ask 'Codex 도 설치할까요? 독립 검토에 씁니다. ChatGPT 계정이 필요합니다. [y/N]:')"
+  tell "  어떤 AI 를 구독하고 있나요? 구독한 것만 설치합니다."
+  tell "    1) Claude (Pro, Max, Team)           → Claude Code"
+  tell "    2) ChatGPT (Plus, Pro, Business)     → Codex"
+  tell "    3) Google Gemini (Google AI Pro 등)  → Antigravity"
+  AI="$(pick "$(ask '번호를 모두 띄어 쓰세요 (예: 1 2, Enter = 1):')")"
 
   say "[1/9] uv (Python 도구 설치기)"
   if have uv; then ok "이미 있음"; else
@@ -65,17 +72,22 @@ main() {
     hash -r   # forget where an older node was found
     ok "설치함 ($(node --version))"; fi
 
-  say "[3/9] Claude Code"
-  if have claude; then ok "이미 있음"; else
-    curl -fsSL https://claude.ai/install.sh | bash >/dev/null || fail "Claude Code 를 설치하지 못했습니다."
-    have claude || fail "Claude Code 를 설치했지만 찾지 못했습니다."; ok "설치함"; fi
-
-  if [[ "$CODEX" =~ ^[yY] ]]; then
-    say "[3b] Codex"
-    if have codex; then ok "이미 있음"; else
+  say "[3/9] AI 도구 (구독한 것)"
+  if [[ "$AI" == *1* ]]; then
+    if have claude; then ok "Claude Code 이미 있음"; else
+      curl -fsSL https://claude.ai/install.sh | bash >/dev/null || fail "Claude Code 를 설치하지 못했습니다."
+      have claude || fail "Claude Code 를 설치했지만 찾지 못했습니다."; ok "Claude Code 설치함"; fi
+  fi
+  if [[ "$AI" == *2* ]]; then
+    if have codex; then ok "Codex 이미 있음"; else
       npm install -g @openai/codex >/dev/null 2>&1 || fail "Codex 를 설치하지 못했습니다."
       [ -x "$HOME/.manuwright/node/bin/codex" ] && ln -sf "$HOME/.manuwright/node/bin/codex" "$BIN/codex"
-      have codex || fail "Codex 를 설치했지만 찾지 못했습니다."; ok "설치함"; fi
+      have codex || fail "Codex 를 설치했지만 찾지 못했습니다."; ok "Codex 설치함"; fi
+  fi
+  if [[ "$AI" == *3* ]]; then
+    if have agy; then ok "Antigravity 이미 있음"; else
+      curl -fsSL https://antigravity.google/cli/install.sh | bash >/dev/null 2>&1 || fail "Antigravity 를 설치하지 못했습니다."
+      have agy || fail "Antigravity 를 설치했지만 찾지 못했습니다."; ok "Antigravity 설치함"; fi
   fi
 
   # uv's Python reads certificates from a file, not the Keychain: hand it the Keychain's, so a hospital
@@ -93,13 +105,14 @@ main() {
     [ -n "${MW_SOURCE:-}" ] || [ "$(mw_version)" = "$MW_VERSION" ] \
       || fail "ManuWright $MW_VERSION 를 설치하지 못했습니다 (다른 버전이 남아 있음)."; ok "설치함"; fi
 
-  say "[5/9] VS Code + Claude Code 확장"
+  say "[5/9] VS Code (+ AI 확장)"
   if app "Visual Studio Code"; then ok "VS Code 이미 있음"; else
     curl -fsSL "https://update.code.visualstudio.com/latest/darwin-universal/stable" -o "$TMP/vscode.zip" || fail "VS Code 를 받지 못했습니다."
     ditto -x -k "$TMP/vscode.zip" "$TMP/vscode" || fail "VS Code 압축을 풀지 못했습니다."
     put_app "$TMP/vscode/Visual Studio Code.app"; ok "VS Code 설치함"; fi
   CODE="$(app_path "Visual Studio Code")/Contents/Resources/app/bin/code"
-  "$CODE" --install-extension anthropic.claude-code --force >/dev/null 2>&1 && ok "Claude Code 확장" || fail "VS Code 에 Claude Code 확장을 넣지 못했습니다."
+  if have claude; then
+    "$CODE" --install-extension anthropic.claude-code --force >/dev/null 2>&1 && ok "Claude Code 확장" || fail "VS Code 에 Claude Code 확장을 넣지 못했습니다."; fi
   if have codex; then
     "$CODE" --install-extension openai.chatgpt --force >/dev/null 2>&1 && ok "Codex 확장" || fail "VS Code 에 Codex 확장을 넣지 못했습니다."; fi
 
@@ -148,12 +161,13 @@ main() {
   [ -f "$BRIDGE" ] && ok "라이브러리 연결 준비됨" || printf '  (아직 누르지 않았다면 지금 누르세요. Obsidian 은 작업하는 동안 켜 두세요.)\n'
   open -a "$(app_path "Visual Studio Code")" "$PAPER" 2>/dev/null
   say "설치가 끝났습니다. 남은 일:"
-  cat <<'EOF'
-    1. VS Code 가 첫 논문 폴더(Papers/first-paper)로 열립니다. "Yes, I trust the authors" 를 누르고,
-       오른쪽 위(또는 왼쪽)의 Claude 아이콘을 눌러 로그인하세요.
-    2. Claude 에게 말을 걸어 보세요: "내 라이브러리에서 문헌 하나 찾아줘"
-    Obsidian 은 작업하는 동안 켜 두세요. 그래야 AI 가 라이브러리를 씁니다.
-EOF
+  printf '    1. VS Code 가 첫 논문 폴더(Papers/first-paper)로 열립니다. "Yes, I trust the authors" 를 누르세요.\n'
+  printf '    2. 로그인:\n'
+  have claude && printf '       - Claude Code: 오른쪽 위(또는 왼쪽)의 Claude 아이콘을 눌러 로그인\n'
+  have codex && printf '       - Codex: 왼쪽의 Codex(ChatGPT) 아이콘을 눌러 ChatGPT 계정으로 로그인\n'
+  have agy && printf '       - Antigravity: VS Code 메뉴 Terminal > New Terminal 에서 agy 를 입력하고 Google 계정으로 로그인\n'
+  printf '    3. AI 에게 말을 걸어 보세요: "내 라이브러리에서 문헌 하나 찾아줘"\n'
+  printf '    Obsidian 은 작업하는 동안 켜 두세요. 그래야 AI 가 라이브러리를 씁니다.\n'
 }
 
 main "$@"

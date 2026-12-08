@@ -1395,21 +1395,27 @@ def environment_checks(setup=False):
     installer = 'rerun the installer (docs/manual.md, "Install")'
     missing = False if setup else None
     rows = [] if any(shutil.which(a) for a in AGENTS) else [
-        (False, 'AI agent', 'none installed (Claude Code or Codex)', installer)]
+        (False, 'AI agent', 'none installed (Claude Code, Codex or Antigravity)', installer)]
     node = obsidian.node_path()
     rows += [(node != 'node', 'Node.js', node if node != 'node' else 'missing (the library connection runs on it)',
              None if node != 'node' else installer)]
     if vscode_installed():
         extensions = Path.home() / '.vscode' / 'extensions'
-        has = extensions.is_dir() and any(p.name.startswith('anthropic.claude-code-') for p in extensions.iterdir())
+        present = [p.name for p in extensions.iterdir()] if extensions.is_dir() else []
+        # the extension of each installed agent that has one (Antigravity runs in VS Code's terminal)
+        wanted = [(name, ext) for agent, name, ext in (('claude', 'Claude Code', 'anthropic.claude-code'),
+                                                      ('codex', 'Codex', 'openai.chatgpt')) if shutil.which(agent)]
+        lacking = [(name, ext) for name, ext in wanted if not any(p.startswith(ext + '-') for p in present)]
+        has = not lacking
         code = shutil.which('code') or next((f'& "{p}"' if os.name == 'nt' else f'"{p}"' for p in (
             Path(os.environ.get('LOCALAPPDATA', '')) / 'Programs/Microsoft VS Code/bin/code.cmd',
             Path(os.environ.get('ProgramFiles', '')) / 'Microsoft VS Code/bin/code.cmd',
             Path('/Applications/Visual Studio Code.app/Contents/Resources/app/bin/code'),
             Path.home() / 'Applications/Visual Studio Code.app/Contents/Resources/app/bin/code') if p.exists()), 'code')
-        rows.append((True if has else missing, 'VS Code', 'Claude Code extension installed' if has else
-                     'installed; Claude Code extension not found', None if has else
-                     f'{code} --install-extension anthropic.claude-code'))
+        rows.append((True if has else missing, 'VS Code',
+                     (' and '.join(n for n, _ in wanted) + ' extension installed' if wanted else 'installed') if has else
+                     'installed; ' + ' and '.join(n for n, _ in lacking) + ' extension not found', None if has else
+                     '; '.join(f'{code} --install-extension {ext}' for _, ext in lacking)))
     else:
         rows.append((missing, 'VS Code', 'not installed' + ('' if setup else ' (optional: the recommended window)'),
                      installer if setup else None))
@@ -1418,7 +1424,7 @@ def environment_checks(setup=False):
         rows.append((missing, 'Obsidian library', 'no vault with RefWright' + ('' if setup else ' (optional)'),
                      'manuwright obsidian install'))
         return rows
-    agents = [a for a in ('claude', 'codex') if shutil.which(a)]
+    agents = [a for a in ('claude', 'codex', 'agy') if shutil.which(a)]
     # the library every installed agent is registered for (this vault's bridge, node given as a path)
     linked = next((v for v in vaults if agents and all(obsidian.connected(a, v) for a in agents)), None)
     vault = linked or vaults[0]

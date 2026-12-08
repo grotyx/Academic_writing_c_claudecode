@@ -112,23 +112,23 @@ reason: number not found in results CSV files
 git clone https://github.com/grotyx/Academic_writing_c_claudecode my-paper
 ```
 
-**いちばん簡単: 1 行ですべてインストール。** 初めての人向け。uv、Node.js、Claude Code、ManuWright、VS Code と Claude Code 拡張、Obsidian と RefWright(新しいライブラリ vault、MCP オン)を入れて接続し、最初の論文フォルダーを作って VS Code で開く。macOS は管理者パスワード不要、再実行しても安全(既にあるものは飛ばす)。Windows 版は実機で未検証。
+**いちばん簡単: 1 行ですべてインストール。** 初めての人向け。どの AI を契約しているか(Claude、ChatGPT、Google Gemini)を尋ね、そのツール(Claude Code、Codex、Antigravity)だけを入れる。uv、Node.js、ManuWright、VS Code と対応する拡張、Obsidian と RefWright(新しいライブラリ vault、MCP オン)を入れて接続し、最初の論文フォルダーを作って VS Code で開く。macOS は管理者パスワード不要、再実行しても安全(既にあるものは飛ばす)。Windows 版は実機で未検証。
 
 ```sh
 # macOS: Terminal
-curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.12/install/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.13/install/install.sh | bash
 ```
 
 ```powershell
 # Windows: PowerShell (not as administrator)
-[Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.12/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
+[Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.13/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
 ```
 
 **B. インストール型エンジン。** すべての論文で使う CLI 1 つと、エージェントごとのアダプター。
 
 ```sh
 uv tool install manuwright
-# または: pip install manuwright  |  特定のタグ: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.12
+# または: pip install manuwright  |  特定のタグ: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.13
 manuwright agents install --dry-run     # preview, then run without --dry-run
 manuwright setup                        # picks the main model and reviewers for you; updates, Obsidian
 manuwright init my-paper

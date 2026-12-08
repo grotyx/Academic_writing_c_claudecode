@@ -1,5 +1,9 @@
 # 変更履歴
 
+### v1.11.13 (261209)
+
+ワンライン・インストールが契約中の AI を尋ねる(1 Claude、2 ChatGPT、3 Google Gemini、複数可、Enter = Claude)。選択に合わせて Claude Code、Codex、Antigravity(`agy`、公式インストーラー)だけを入れ、拡張があるツールは VS Code 拡張も入れる。最後の案内でインストールしたツールごとのログイン方法を示す。`manuwright check --setup` は常に Claude Code 拡張を求めていたのをやめ、インストール済みエージェントの拡張だけを確認し、Antigravity のライブラリ接続も確認する。
+
 ### v1.11.12 (261209)
 
 一部のツールが既に入っているコンピューターでのワンライン・インストール。Node.js が 18 より古い場合(RefWright のライブラリ bridge が動かない)、既存のものはそのまま残して新しいものを別に入れ、MCP 登録はそちらを優先する(`manuwright obsidian connect` と RefWright 0.11.11 の接続ボタン)。インストーラーより新しい ManuWright はダウングレードせずそのまま残す。

@@ -196,3 +196,32 @@ def test_registration_prefers_the_installers_own_node(tmp_path, monkeypatch):
     own.parent.mkdir(parents=True)
     own.write_text('')
     assert obsidian.node_path() == str(own)
+
+
+@pytest.mark.skipif(os.name == 'nt', reason='install.sh is the macOS installer')
+def test_installer_asks_which_ai_the_user_subscribes_to():
+    pick = _shell_helper('pick')
+    answer = lambda text: subprocess.run(['bash', '-c', f'{pick}\npick "$1"', '_', text], capture_output=True, text=True).stdout
+    assert answer('') == '1' and answer('y') == '1'  # Enter or a stray answer: Claude Code
+    assert answer('2 3') == '2 3' and answer('1,2') == '1,2'
+    for name, checks in (('install.sh', ('*1*', '*2*', '*3*', 'antigravity.google/cli/install.sh')),
+                         ('install.ps1', ("-match '1'", "-match '2'", "-match '3'", 'antigravity.google/cli/install.ps1'))):
+        text = (ENGINE / 'install' / name).read_text(encoding='utf-8')
+        assert all(c in text for c in checks), name
+
+
+@pytest.mark.parametrize('agents, extensions, ok, needs', [
+    ({'codex'}, ['openai.chatgpt-1.0'], True, None),                 # ChatGPT only: no Claude Code extension asked for
+    ({'agy'}, [], True, None),                                        # Antigravity runs in the VS Code terminal
+    ({'claude', 'codex'}, ['openai.chatgpt-1.0'], False, 'anthropic.claude-code'),
+])
+def test_check_setup_wants_the_extension_of_each_installed_agent(agents, extensions, ok, needs, tmp_path, monkeypatch):
+    monkeypatch.setattr(lifecycle.Path, 'home', lambda: tmp_path)
+    for name in extensions:
+        (tmp_path / '.vscode' / 'extensions' / name).mkdir(parents=True)
+    monkeypatch.setattr(lifecycle.shutil, 'which', lambda name: f'/bin/{name}' if name in agents else None)
+    monkeypatch.setattr(lifecycle, 'vscode_installed', lambda: True)
+    monkeypatch.setattr(obsidian, 'node_path', lambda: '/bin/node')
+    monkeypatch.setattr(obsidian, 'find_vaults', lambda: [])
+    row = next(r for r in lifecycle.environment_checks(setup=True) if r[1] == 'VS Code')
+    assert row[0] is ok and (needs is None or needs in row[3]), row

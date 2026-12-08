@@ -1,15 +1,16 @@
 # ManuWright + RefWright: everything a paper needs, in one run (Windows 10/11).
 # Open PowerShell normally (Start menu > "PowerShell", NOT as administrator) and paste:
-#   [Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.12/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
+#   [Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.13/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
 # (The bytes are decoded as UTF-8 explicitly: Windows PowerShell 5.1 may otherwise misread the Korean text.)
 # Safe to run again: every step checks first and skips what is already there.
-# Installs into your user account: Git, uv, Node.js, Claude Code, ManuWright, VS Code + Claude Code
-# extension, Obsidian + RefWright, and connects them. No administrator rights are needed.
+# Installs into your user account: Git, uv, Node.js, the AI tools you subscribe to (Claude Code, Codex,
+# Antigravity), ManuWright, VS Code + their extensions
+# Obsidian + RefWright, and connects them. No administrator rights are needed.
 $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is many times slower with the progress bar
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$MwVersion = if ($env:MW_VERSION) { $env:MW_VERSION } else { '1.11.12' }
+$MwVersion = if ($env:MW_VERSION) { $env:MW_VERSION } else { '1.11.13' }
 $Vault = if ($env:MW_VAULT) { $env:MW_VAULT } else { Join-Path $env:USERPROFILE 'RefWright-Library' }
 $Paper = if ($env:MW_PAPER) { $env:MW_PAPER } else { Join-Path $env:USERPROFILE 'Papers\first-paper' }
 $env:UV_NATIVE_TLS = '1'; $env:UV_SYSTEM_CERTS = '1'; $env:NODE_USE_SYSTEM_CA = '1'   # hospital networks that inspect HTTPS use their own certificate
@@ -63,9 +64,14 @@ function Main {
   Set-Location $env:USERPROFILE
   RefreshPath
   Say "ManuWright + RefWright 설치 (Windows). 10-15분쯤 걸립니다. 중간에 질문이 두 번 나옵니다."
-  Write-Host "  관리자 권한은 필요 없습니다. Claude Code 를 쓰려면 유료 Claude 계정(Pro 이상)이 필요합니다."
+  Write-Host "  관리자 권한은 필요 없습니다."
   $Email = Read-Host "  문헌 검색(PubMed, Unpaywall)에 쓸 이메일 주소 (Enter = 나중에)"
-  $Codex = Read-Host "  Codex 도 설치할까요? 독립 검토에 씁니다. ChatGPT 계정이 필요합니다. [y/N]"
+  Write-Host "  어떤 AI 를 구독하고 있나요? 구독한 것만 설치합니다."
+  Write-Host "    1) Claude (Pro, Max, Team)           -> Claude Code"
+  Write-Host "    2) ChatGPT (Plus, Pro, Business)     -> Codex"
+  Write-Host "    3) Google Gemini (Google AI Pro 등)  -> Antigravity"
+  $AI = Read-Host "  번호를 모두 띄어 쓰세요 (예: 1 2, Enter = 1)"
+  if ($AI -notmatch '[123]') { $AI = '1' }
 
   Say "[1/9] Git (Claude Code 가 사용)"
   if (Have git) { Ok "이미 있음" } else {
@@ -104,19 +110,25 @@ function Main {
     AddUserPath $NodeDir
     Ok "설치함 ($(& "$NodeDir\node.exe" --version))" }
 
-  Say "[4/9] Claude Code"
-  if (Have claude) { Ok "이미 있음" } else {
-    RunInstaller 'https://claude.ai/install.ps1'
-    AddUserPath "$env:USERPROFILE\.local\bin"
-    if (-not (Have claude)) { $script:InstallerLog | Write-Host; Fail "Claude Code 를 설치하지 못했습니다." }; Ok "설치함" }
-
-  if ($Codex -match '^[yY]') {
-    Say "[4b] Codex"
-    if (Have codex) { Ok "이미 있음" } else {
+  Say "[4/9] AI 도구 (구독한 것)"
+  if ($AI -match '1') {
+    if (Have claude) { Ok "Claude Code 이미 있음" } else {
+      RunInstaller 'https://claude.ai/install.ps1'
+      AddUserPath "$env:USERPROFILE\.local\bin"
+      if (-not (Have claude)) { $script:InstallerLog | Write-Host; Fail "Claude Code 를 설치하지 못했습니다." }; Ok "Claude Code 설치함" }
+  }
+  if ($AI -match '2') {
+    if (Have codex) { Ok "Codex 이미 있음" } else {
       & npm.cmd install -g @openai/codex 2>&1 | Out-Null   # npm.cmd, not npm.ps1: no execution-policy change needed
       if (Test-Path "$env:APPDATA\npm\codex.cmd") { AddUserPath "$env:APPDATA\npm" }   # an IT-installed Node puts it here
       RefreshPath
-      if (-not (Have codex)) { Fail "Codex 를 설치하지 못했습니다." }; Ok "설치함" }
+      if (-not (Have codex)) { Fail "Codex 를 설치하지 못했습니다." }; Ok "Codex 설치함" }
+  }
+  if ($AI -match '3') {
+    if (Have agy) { Ok "Antigravity 이미 있음" } else {
+      RunInstaller 'https://antigravity.google/cli/install.ps1'
+      AddUserPath "$env:LOCALAPPDATA\agy\bin"   # where its installer puts agy.exe
+      if (-not (Have agy)) { $script:InstallerLog | Write-Host; Fail "Antigravity 를 설치하지 못했습니다." }; Ok "Antigravity 설치함" }
   }
 
   Say "[5/9] ManuWright $MwVersion"
@@ -129,7 +141,7 @@ function Main {
     $have = if (Have manuwright) { ((manuwright --version) -split ' ')[1] } else { '' }
     if (-not $env:MW_SOURCE -and $have -ne $MwVersion) { Fail "ManuWright $MwVersion 를 설치하지 못했습니다 (지금: $have)." }; Ok "설치함" }
 
-  Say "[6/9] VS Code + Claude Code 확장"
+  Say "[6/9] VS Code (+ AI 확장)"
   $codePaths = @("$env:LOCALAPPDATA\Programs\Microsoft VS Code\bin\code.cmd", "$env:ProgramFiles\Microsoft VS Code\bin\code.cmd")
   $code = FirstPath $codePaths
   if ($code) { Ok "VS Code 이미 있음" } else {
@@ -138,8 +150,9 @@ function Main {
       Start-Process "$Tmp\vscode.exe" -ArgumentList '/VERYSILENT', '/NORESTART', '/MERGETASKS=!runcode' -Wait }
     $code = FirstPath $codePaths
     if (-not $code) { Fail "VS Code 를 설치하지 못했습니다." }; Ok "VS Code 설치함" }
-  & $code --install-extension anthropic.claude-code --force 2>&1 | Out-Null
-  if ($LASTEXITCODE) { Fail "VS Code 에 Claude Code 확장을 넣지 못했습니다." }; Ok "Claude Code 확장"
+  if (Have claude) {
+    & $code --install-extension anthropic.claude-code --force 2>&1 | Out-Null
+    if ($LASTEXITCODE) { Fail "VS Code 에 Claude Code 확장을 넣지 못했습니다." }; Ok "Claude Code 확장" }
   if (Have codex) {
     & $code --install-extension openai.chatgpt --force 2>&1 | Out-Null
     if ($LASTEXITCODE) { Fail "VS Code 에 Codex 확장을 넣지 못했습니다." }; Ok "Codex 확장" }
@@ -192,9 +205,12 @@ function Main {
   if (Test-Path $bridge) { Ok "라이브러리 연결 준비됨" } else { Write-Host "  (아직 누르지 않았다면 지금 누르세요. Obsidian 은 작업하는 동안 켜 두세요.)" }
   Start-Process (Join-Path (Split-Path (Split-Path $code)) 'Code.exe') -ArgumentList "`"$Paper`""
   Say "설치가 끝났습니다. 남은 일:"
-  Write-Host '  1. VS Code 가 첫 논문 폴더(Papers\first-paper)로 열립니다. "Yes, I trust the authors" 를 누르고,'
-  Write-Host '     오른쪽 위(또는 왼쪽)의 Claude 아이콘을 눌러 로그인하세요.'
-  Write-Host '  2. Claude 에게 말을 걸어 보세요: "내 라이브러리에서 문헌 하나 찾아줘"'
+  Write-Host '  1. VS Code 가 첫 논문 폴더(Papers\first-paper)로 열립니다. "Yes, I trust the authors" 를 누르세요.'
+  Write-Host '  2. 로그인:'
+  if (Have claude) { Write-Host '     - Claude Code: 오른쪽 위(또는 왼쪽)의 Claude 아이콘을 눌러 로그인' }
+  if (Have codex) { Write-Host '     - Codex: 왼쪽의 Codex(ChatGPT) 아이콘을 눌러 ChatGPT 계정으로 로그인' }
+  if (Have agy) { Write-Host '     - Antigravity: VS Code 메뉴 Terminal > New Terminal 에서 agy 를 입력하고 Google 계정으로 로그인' }
+  Write-Host '  3. AI 에게 말을 걸어 보세요: "내 라이브러리에서 문헌 하나 찾아줘"'
   Write-Host '  Obsidian 은 작업하는 동안 켜 두세요. 그래야 AI 가 라이브러리를 씁니다.'
   Remove-Item -Recurse -Force $Tmp -ErrorAction SilentlyContinue
 }
