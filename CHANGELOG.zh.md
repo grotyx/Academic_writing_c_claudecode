@@ -1,5 +1,12 @@
 # 变更记录
 
+### v1.11.9 (261208)
+
+工作坊演练中发现的更多修复。
+
+- 隐藏回复信的复审：指向稿件中已有文字的回复("已在 Results 中报告，无需修改")现在也能通过。数据包的 `original/` 还包含本次修订未改动的章节，依据可以引用为 `original/05_results.md: "..."`；有修订版的章节仍须从 `revised/` 引用。
+- 发布后立即运行 `manuwright update` 不再因 "no version of manuwright==X.Y.Z" 失败：uv 会刷新 manuwright 的包索引缓存。
+
 ### v1.11.8 (261208)
 
 将工作坊练习论文从 `init` 演练到 revision 时发现的修复。

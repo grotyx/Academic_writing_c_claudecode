@@ -1,4 +1,4 @@
-# Revision & Reviewer Response Guide (v0.6.7)
+# Revision & Reviewer Response Guide (v0.6.8)
 
 > v1.7.0 update: REVn now compares each section with its latest earlier revision, falling back to the initial draft only if unchanged in all previous revisions. Keep previous submissions immutable. The shared manifest explicitly lists the effective revised manuscript in publication order; see `docs/harness_guide.md`.
 
@@ -117,6 +117,8 @@ manuwright blind-review packet --comments review/reviewer_comments_REV1.md --ori
 #        판정이 올라가면(PARTIALLY→FULLY 포함) final_anchor (수정 원고의 위치와 인용) 필수: 편지에만 있는 변경은 ghost revision
 #        (v1.10.11) `파일.md: "인용"` 형식의 anchor 는 packet 의 revised/ 에 그 파일과 그 문장이 있어야 통과.
 #        packet 은 표(table_*.md)·보충자료(supp*.md)도 담고, REV2 는 REV1 위에 겹친 원본과 비교한다
+#        이번 수정에서 바뀌지 않은 섹션도 original/ 에 들어간다. "이미 Results 에 보고함, 수정 없음" 같은 답은
+#        final_anchor 를 `original/05_results.md: "인용"` 으로 적는다(수정본이 있는 섹션은 revised/ 에서만 인용)
 # 새 문제는 new_issue: regression: ... (수정이 만든 문제) 또는 previously_missed: ... (결정을 바꾸지 못함)
 manuwright blind-review check review/blind_REV1/verdicts.md
 ```

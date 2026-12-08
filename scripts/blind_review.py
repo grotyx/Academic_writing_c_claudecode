@@ -150,6 +150,10 @@ def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
             old.read_text(encoding='utf-8').splitlines(), new.read_text(encoding='utf-8').splitlines(),
             fromfile=old.name, tofile=new.name, lineterm='')) + '\n'
         planned.append((new.name, new.read_bytes(), old and old.name, old and old.read_bytes(), section_key(new), diff))
+    # sections the revision left unchanged, so an answer that points to text already in the manuscript can be
+    # checked ("reported in the Results; no change needed")
+    revised_keys = {section_key(p) for p in manuscript_files(revised) if not is_letter(p)}
+    unchanged = [(p.name, p.read_bytes()) for key, p in sorted(originals.items()) if key not in revised_keys]
     previous = out / 'packet.json'
     old_digests = json.loads(previous.read_text(encoding='utf-8')).get('sha256', {}) if previous.is_file() else None
     built = {k.replace('\\', '/') for k in old_digests or {}}
@@ -172,15 +176,18 @@ def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
             (out / 'diffs').mkdir(exist_ok=True)
             (out / 'diffs' / f'{key}.diff').write_text(diff, encoding='utf-8')
         files.append(name)
+    for name, data in unchanged:
+        (out / 'original').mkdir(exist_ok=True)
+        (out / 'original' / name).write_bytes(data)
     blocks = [f'## {cid}\nexpectation: \nblind_verdict: \nanchor: \nfinal_verdict: \nfinal_anchor: \nbasis: \nnew_issue: none\n'
               for cid in ids]
     template = ('# Letter-blind re-review record\n\n'
                 'Phase 1: fill every `expectation` before opening revised/ or diffs/.\n'
                 'Phase 2A: fill `blind_verdict` (' + ' | '.join(VERDICTS) + ') and `anchor` (file: "quoted text") '
-                'from original/, revised/ and diffs/ only.\n'
+                'from original/, revised/ and diffs/ only (original/ also holds the sections the revision left unchanged).\n'
                 'Phase 2B: then read the response letter and fill `final_verdict`; if it differs from the blind '
                 'verdict, `basis` must be one of ' + ', '.join(BASES) + ', and an upgraded verdict needs `final_anchor` '
-                '(where in the revised text the change is).\n'
+                '(where in the revised text the change is; for a section the revision left unchanged, original/<file>: "quoted text").\n'
                 '`new_issue`: none, or "regression: ..." / "previously_missed: ...".\n\n' + '\n'.join(blocks))
     verdicts = out / 'verdicts.md'
     now = digests(out)
@@ -195,7 +202,8 @@ def packet(comments: Path, original: Path, revised: Path, out: Path) -> dict:
         verdicts.rename(target)
     if not verdicts.exists():
         verdicts.write_text(template, encoding='utf-8')
-    manifest = {'comments': ids, 'revised_sections': files, 'sha256': now}
+    manifest = {'comments': ids, 'revised_sections': files, 'unchanged_sections': [n for n, _ in unchanged],
+                'sha256': now}
     (out / 'packet.json').write_text(json.dumps(manifest, indent=1), encoding='utf-8')
     return manifest
 
@@ -209,7 +217,7 @@ def parse_record(text: str) -> dict:
     return record
 
 
-ANCHOR_RE = re.compile(r'\s*(?:revised/)?([^\s:"\']+\.(?i:md))\s*(?:\((?:line|lines|l\.)\s*[\d\s,-]+\))?\s*:\s*'
+ANCHOR_RE = re.compile(r'\s*(revised/|original/)?([^\s:"\']+\.(?i:md))\s*(?:\((?:line|lines|l\.)\s*[\d\s,-]+\))?\s*:\s*'
                        r'(?:"(.+?)"|\u201c(.+?)\u201d|\'(.+?)\')\s*')
 
 
@@ -220,14 +228,25 @@ def quote_problem(folder: Path, anchor: str, required: bool = False) -> str | No
     if not match:
         return ('must name a revised file and quote it (05_results_REV1.md: "quoted text")'
                 if required and (anchor or '').strip() else None)
+    name = match.group(2)
     revised = (folder / 'revised').resolve()
-    target = (revised / match.group(1)).resolve()
-    if target.parent != revised or not target.is_file():
-        return f'names {match.group(1)}, which is not in revised/'
-    quote = next(g for g in match.groups()[1:] if g)
+    target = (revised / name).resolve()
+    where = 'revised/'
+    if match.group(1) != 'revised/' and not (target.parent == revised and target.is_file()):
+        # a section the revision left unchanged is quoted from original/; a revised one never is
+        original = (folder / 'original').resolve()
+        candidate = (original / name).resolve()
+        changed = {section_key(p) for p in manuscript_files(folder / 'revised')}
+        if candidate.parent == original and candidate.is_file() and section_key(candidate) not in changed:
+            target, where = candidate, 'original/'
+        elif match.group(1) == 'original/':
+            return f'names original/{name}, which is not an unchanged section of the packet (quote revised/)'
+    if where == 'revised/' and (target.parent != revised or not target.is_file()):
+        return f'names {name}, which is not in revised/ (nor an unchanged section in original/)'
+    quote = next(g for g in match.groups()[2:] if g)
     flat = lambda t: ' '.join(re.sub(r'[*_`]', '', t).split()).casefold()  # noqa: E731  (emphasis is formatting)
     if flat(quote) not in flat(target.read_text(encoding='utf-8')):
-        return f'quotes text that is not in revised/{match.group(1)}'
+        return f'quotes text that is not in {where}{name}'
     return None
 
 

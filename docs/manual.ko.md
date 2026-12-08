@@ -25,7 +25,7 @@
 
 ```sh
 uv tool install manuwright
-# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.8
+# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.9
 manuwright agents install                       # 에이전트별 plugin/skill. Obsidian 도 제안
 manuwright init my-paper && cd my-paper
 manuwright target                              # 이 논문: 목표 저널 + Word 스타일 (메뉴)
@@ -47,7 +47,7 @@ manuwright build --project project.json
 
 ```sh
 uv tool install manuwright
-# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.8
+# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.9
 manuwright doctor                  # python_supported, hooks.ok, warnings 확인
 manuwright agents install --dry-run
 manuwright agents install          # Claude Code, Codex, Antigravity, opencode, Muse
@@ -472,7 +472,7 @@ manuwright blind-review packet --comments review/reviewer_comments_REV1.md \
   --revised drafts/revision/REV1 --out review/blind_REV1
 ```
 
-packet 에는 코멘트, 원본과 수정본 섹션, diff 가 들어가고 응답 편지는 빠진다. 검토자(다른 모델이나 사람)는 `review/blind_REV1/verdicts.md` 를 단계 순서대로 채운다.
+packet 에는 코멘트, 원본과 수정본 섹션, diff 가 들어가고 응답 편지는 빠진다. 이번에 바뀌지 않은 섹션도 `original/` 에 들어가므로, "Results 에 이미 보고함, 수정 없음" 같은 답은 `final_anchor: original/05_results.md: "인용"` 으로 확인한다. 검토자(다른 모델이나 사람)는 `review/blind_REV1/verdicts.md` 를 단계 순서대로 채운다.
 
 | 단계 | 보는 것 | 적는 것 |
 |---|---|---|

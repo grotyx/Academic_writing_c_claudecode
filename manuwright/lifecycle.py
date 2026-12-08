@@ -179,7 +179,8 @@ def install_command(tag):
     # PyPI first: no git needed, and the same files as the tag. The git tag is the fallback while PyPI catches up.
     source = f'manuwright=={tag}' if on_pypi(tag) else f'git+{REPO_URL}@v{tag}'
     if shutil.which('uv') and 'uv' in Path(sys.prefix).parts:
-        return ['uv', 'tool', 'install', '--force', source]
+        # --refresh-package: right after a release uv's cached index does not list it yet ("no version of ...")
+        return ['uv', 'tool', 'install', '--force', '--refresh-package', 'manuwright', source]
     return [sys.executable, '-m', 'pip', 'install', '--upgrade', source]
 
 

@@ -1,4 +1,4 @@
-"""Regressions found by rehearsing the 12-step workshop paper end to end (v1.11.8). Synthetic data."""
+"""Regressions found by rehearsing the 12-step workshop paper end to end (v1.11.9). Synthetic data."""
 import json
 
 from harness.project import checker, verify
@@ -47,3 +47,35 @@ def test_disclose_proposes_before_the_disclosure_exists(project, capsys):  # noq
 
 def test_prompt_reminder_is_not_read_as_json_by_codex():
     assert ACADEMIC.reminder().lstrip()[0] not in '[{'
+
+
+def test_update_refreshes_the_package_index(monkeypatch):
+    """Right after a release uv's cached index lacks the new version; update must not fail on it."""
+    from manuwright import lifecycle
+    monkeypatch.setattr(lifecycle, 'on_pypi', lambda tag: True)
+    monkeypatch.setattr(lifecycle.shutil, 'which', lambda name: '/usr/bin/uv')
+    monkeypatch.setattr(lifecycle.sys, 'prefix', '/home/u/.local/share/uv/tools/manuwright')
+    command = lifecycle.install_command('9.9.9')
+    assert command[:3] == ['uv', 'tool', 'install'] and '--refresh-package' in command
+    assert command[-1] == 'manuwright==9.9.9'
+
+
+def test_blind_review_accepts_an_answer_that_points_to_unchanged_text(tmp_path):
+    """'Already reported in the Results; no change' can pass, quoting the unchanged section; a revised one cannot."""
+    blind = checker('blind_review')
+    comments = put(tmp_path / 'review/comments.md', 'Reviewer #1:\nComment 1) Report follow-up.\nComment 2) Define pain.\n')
+    put(tmp_path / 'drafts/04_methods.md', '# Methods\nPain was rated.\n')
+    put(tmp_path / 'drafts/05_results.md', '# Results\nFollow-up was 95.8%.\n')
+    put(tmp_path / 'drafts/revision/REV1/04_methods_REV1.md', '# Methods\nPain was rated on a 0-10 VAS.\n')
+    out = tmp_path / 'review/blind'
+    manifest = blind.packet(comments, tmp_path / 'drafts', tmp_path / 'drafts/revision/REV1', out)
+    assert manifest['unchanged_sections'] == ['05_results.md'] and (out / 'original/05_results.md').is_file()
+    record = ('## R1-C1\nexpectation: rate given\nblind_verdict: CANNOT_VERIFY\nanchor: \nfinal_verdict: FULLY\n'
+              'final_anchor: original/05_results.md: "Follow-up was 95.8%."\nbasis: author_pointer\nnew_issue: none\n\n'
+              '## R1-C2\nexpectation: scale named\nblind_verdict: FULLY\nanchor: 04_methods_REV1.md: "0-10 VAS"\n'
+              'final_verdict: FULLY\nfinal_anchor: \nbasis: \nnew_issue: none\n')
+    (out / 'verdicts.md').write_text(record, encoding='utf-8')
+    assert blind.check(out / 'verdicts.md') == []
+    (out / 'verdicts.md').write_text(record.replace('04_methods_REV1.md: "0-10 VAS"', 'original/04_methods.md: "Pain was rated"'),
+                                     encoding='utf-8')
+    assert any('not an unchanged section' in p for p in blind.check(out / 'verdicts.md'))

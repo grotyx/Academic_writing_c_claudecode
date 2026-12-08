@@ -1,5 +1,12 @@
 # Changelog
 
+### v1.11.9 (261208)
+
+More fixes from the workshop rehearsal.
+
+- Blind re-review: an answer that points to text already in the manuscript ("reported in the Results; no change needed") can now pass. The packet's `original/` also holds the sections the revision left unchanged, and an anchor may quote them as `original/05_results.md: "..."`; a section that has a revised version must still be quoted from `revised/`.
+- `manuwright update` right after a release no longer fails with "no version of manuwright==X.Y.Z": uv refreshes its cached package index for manuwright.
+
 ### v1.11.8 (261208)
 
 Fixes found by rehearsing the workshop paper from `init` to revision.

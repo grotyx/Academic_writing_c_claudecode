@@ -25,7 +25,7 @@ Screenshots are renders of the terminals' text captured during that run (the ses
 
 ```sh
 uv tool install manuwright
-# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.8
+# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.9
 manuwright agents install                       # plugins/skills for your agents; offers Obsidian
 manuwright init my-paper && cd my-paper
 manuwright target                              # this paper: target journal + Word style (menus)
@@ -47,7 +47,7 @@ manuwright build --project project.json
 
 ```sh
 uv tool install manuwright
-# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.8
+# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.9
 manuwright doctor                  # python_supported, hooks.ok, warnings
 manuwright agents install --dry-run
 manuwright agents install          # Claude Code, Codex, Antigravity, opencode, Muse
@@ -474,7 +474,7 @@ manuwright blind-review packet --comments review/reviewer_comments_REV1.md \
   --revised drafts/revision/REV1 --out review/blind_REV1
 ```
 
-The packet holds the comments, the original and revised sections and their diffs, and no response letter. The reviewer (another model or a person) fills `review/blind_REV1/verdicts.md` phase by phase.
+The packet holds the comments, the original and revised sections and their diffs, and no response letter. Sections the revision left unchanged are in `original/` too, so an answer such as "already reported in the Results; no change" is confirmed with `final_anchor: original/05_results.md: "quoted text"`. The reviewer (another model or a person) fills `review/blind_REV1/verdicts.md` phase by phase.
 
 | Phase | Sees | Records |
 |---|---|---|
