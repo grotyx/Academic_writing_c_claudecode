@@ -2,7 +2,7 @@
 
 ### v1.11.13 (261209)
 
-一行安装会询问订阅了哪种 AI(1 Claude、2 ChatGPT、3 Google Gemini，可多选，回车 = Claude，其他回答会重新询问)，只安装所选工具(Claude Code、Codex、Antigravity `agy` 官方安装脚本)，VS Code 扩展和登录提示也只针对所选工具。更新、连接和检查也只针对所选工具(`--only`)，因此电脑上遗留的旧代理不会中断安装。Codex 安装到 `~/.local`，Windows 未选 Claude Code 时跳过 Git。独立审稿无需设置：未选择审稿人时，由本机订阅 CLI 中不属于写作模型的那些审稿，默认模型为 Codex `gpt-6.2-sol`、Antigravity `gemini-4-neon-high`；只有一个 CLI 时加入同一 CLI 的第二个模型(`gpt-6.2-astra`、`gemini-4-carbon-high`)，同一公司的审稿人会记录在 `run.json`。`critical-review --role verifier` 用这些模型运行 `verifier_prompt_templates.md` 的四个门控 Verifier：Claude 写作，Codex 或 Antigravity 验证(Rule 9、`verification_protocol.md` §4)。`check --setup` 读取 VS Code 自身的扩展列表并检查所查代理的扩展；Antigravity 文献库登记只有在启用且指向此 vault 时才算已连接。
+一行安装会询问订阅了哪种 AI(1 Claude、2 ChatGPT、3 Google Gemini，可多选，回车 = Claude，其他回答会重新询问)，只安装所选工具(Claude Code、Codex、Antigravity `agy` 官方安装脚本)，VS Code 扩展和登录提示也只针对所选工具。更新、连接和检查也只针对所选工具(`--only`)，因此电脑上遗留的旧代理不会中断安装。Codex 安装到 `~/.local`，Windows 未选 Claude Code 时跳过 Git。独立审稿无需设置：未选择审稿人时，由本机订阅 CLI 中不属于写作模型的那些审稿，默认模型为 Codex `gpt-6.2-sol`、Antigravity `gemini-4-neon-high`；只有一个 CLI 时加入同一 CLI 的第二个模型(`gpt-6.2-astra`、`gemini-4-carbon-high`)，同一公司的审稿人会记录在 `run.json`。`critical-review --role verifier` 用这些模型运行 `verifier_prompt_templates.md` 的四个门控 Verifier：Claude 写作，Codex 或 Antigravity 验证(Rule 9、`verification_protocol.md` §4，仅 Draft 门控)。无人选择的审稿人会先列出名称并等待作者的 `--yes`；`--writer` 指明写作方，审稿人所属公司按模型名称判断；verifier 缺少计划、分析计划、证据和结果 CSV 时不会启动，项目规则自动附上，未给出全部四个判定的回复视为失败。Windows 上审稿 CLI 以完整路径(npm `.cmd`)调用，Antigravity 从文件读取提示(命令行长度限制)。`check --setup` 读取 VS Code 自身的扩展列表并检查所查代理的扩展；Antigravity 文献库登记只有在启用且指向此 vault 时才算已连接。
 
 ### v1.11.12 (261209)
 

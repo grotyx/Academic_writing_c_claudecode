@@ -1328,10 +1328,12 @@ def _same_path(a, b):
         return False
 
 
-def adapter_checks(engine, current):
-    """[(ok, label, detail)] for each installed agent: marketplace points at this engine, plugin version."""
+def adapter_checks(engine, current, only=None):
+    """[(ok, label, detail)] for each installed agent: marketplace points at this engine, plugin version.
+    only: probe just these agents (an unchosen older CLI may hang or answer in another format)."""
     rows = []
-    if shutil.which('claude'):
+    which = lambda agent: (only is None or agent in only) and shutil.which(agent)
+    if which('claude'):
         markets = _run_text(['claude', 'plugin', 'marketplace', 'list', '--json'])
         plugins = _run_text(['claude', 'plugin', 'list', '--json'])
         try:
@@ -1350,7 +1352,7 @@ def adapter_checks(engine, current):
         else:
             rows.append((True, 'Claude Code', f'plugin {current}' + (' (restart Claude Code if it was open)'
                                                                       if plugin.get('errors') else '')))
-    if shutil.which('codex'):
+    if which('codex'):
         markets = _run_text(['codex', 'plugin', 'marketplace', 'list'])
         plugins = _run_text(['codex', 'plugin', 'list'])
         root = next((line.split(None, 1)[1].strip() for line in (markets or '').splitlines()
@@ -1368,13 +1370,13 @@ def adapter_checks(engine, current):
             rows.append((False, 'Codex', f'plugin {version} != CLI {current}'))
         else:
             rows.append((True, 'Codex', f'plugin {current}'))
-    if shutil.which('opencode'):
+    if which('opencode'):
         stale = [s.name for _, s, target in agent_steps(engine, 'opencode', 'update')
                  if not (target / 'SKILL.md').is_file()
                  or (target / 'SKILL.md').read_bytes() != (s / 'SKILL.md').read_bytes()]
         rows.append((not stale, 'opencode', 'skills current' if not stale else 'skills out of date: ' + ', '.join(stale)))
     for agent, label in (('agy', 'Antigravity'), ('muse', 'Muse')):
-        if shutil.which(agent):
+        if which(agent):
             rows.append((None, label, 'installed (version not queryable; `manuwright agents update` refreshes it)'))
     return rows
 
@@ -1408,8 +1410,8 @@ def environment_checks(setup=False, only=None):
     from manuwright import obsidian
     installer = 'rerun the installer (docs/manual.md, "Install")'
     missing = False if setup else None
-    mine = [a for a in ('claude', 'codex', 'agy') if shutil.which(a) and (only is None or a in only)]
-    rows = [] if mine or (only is None and any(shutil.which(a) for a in AGENTS)) else [
+    mine = [a for a in AGENTS if shutil.which(a) and (only is None or a in only)]
+    rows = [] if mine else [
         (False, 'AI agent', 'none installed (Claude Code, Codex or Antigravity)', installer)]
     node = obsidian.node_path()
     rows += [(node != 'node', 'Node.js', node if node != 'node' else 'missing (the library connection runs on it)',
@@ -1468,9 +1470,7 @@ def check(engine, args):
     agents_fix = 'manuwright agents update'
     # --only claude,codex: the installer checks the agents the user chose, not an older one left on the computer
     only = args[args.index('--only') + 1].split(',') if '--only' in args and args.index('--only') + 1 < len(args) else None
-    label_agent = {'Claude Code': 'claude', 'Codex': 'codex', 'opencode': 'opencode', 'Antigravity': 'agy', 'Muse': 'muse'}
-    rows += [(ok, label, detail, agents_fix if ok is False else None) for ok, label, detail in adapter_checks(engine, current)
-             if only is None or label_agent.get(label) in only]
+    rows += [(ok, label, detail, agents_fix if ok is False else None) for ok, label, detail in adapter_checks(engine, current, only)]
     rows += environment_checks(setup='--setup' in args, only=only)
     if '--setup' in args:  # the installer's last screen: only what it set up, no optional preferences
         return report(rows)

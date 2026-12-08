@@ -112,7 +112,7 @@ class CallClaudeCliTests(unittest.TestCase):
             out = m.call_claude_cli("attack this")
         self.assertEqual(out, "findings")
         args, kwargs = run.call_args
-        self.assertEqual(list(args[0])[:2], ["claude", "-p"])
+        self.assertEqual([Path(args[0][0]).stem, args[0][1]], ["claude", "-p"])  # full path (Windows .cmd shims)
         self.assertEqual(kwargs["input"], "attack this")
 
     def test_raises_on_nonzero_exit(self) -> None:

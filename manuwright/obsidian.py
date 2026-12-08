@@ -122,7 +122,8 @@ def connected(agent, vault=None):
         return found
     norm = lambda text: text.replace('\\\\', '\\').lower() if os.name == 'nt' else text  # codex may print C:\\\\...
     # this vault's bridge, run by a node given as a path (any install; a bare "node" breaks in GUI apps)
-    return norm(str(bridge(vault))) in norm(out) and bool(re.search(r'[/\\]node(\.exe)?\b', out, re.I))
+    vault_arg = agent != 'agy' or norm(out).rstrip().endswith(norm(f'--vault {vault}'))  # one agy row: bridge AND vault
+    return vault_arg and norm(str(bridge(vault))) in norm(out) and bool(re.search(r'[/\\]node(\.exe)?\b', out, re.I))
 
 
 def node_path():

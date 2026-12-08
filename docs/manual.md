@@ -386,16 +386,16 @@ manuwright critical-review --target drafts/05_results.md --out review/critical
 # one-off mix:  --reviewers codex,agy:<model>,openrouter:<model id>
 ```
 
-With nothing configured, the AI tools on your computer other than the one that writes do the review: Codex with GPT-6.2-Sol and Antigravity with Gemini 4 Neon (change with `review.codex-model`, `review.agy-model`). With only one of them, a second model of it joins (GPT-6.2-Astra or Gemini 4 Carbon), so one subscription gives two opinions without an API key; reviewers from one company are noted as less independent in `run.json`.
+With nothing configured, Codex and Antigravity on your computer do the review, except one from the company of the AI that writes; the first run names where the text would go and waits for your yes (`--yes`). Codex uses GPT-6.2-Sol and Antigravity Gemini 4 Neon (change with `review.codex-model`, `review.agy-model`). With only one of them, a second model of it joins (GPT-6.2-Astra or Gemini 4 Carbon), so one subscription gives two opinions without an API key; reviewers from one company are noted as less independent in `run.json`.
 
 The section gates can be verified the same way, by a model other than the writer. Claude writes, Codex checks:
 
 ```sh
-manuwright critical-review --target drafts/05_results.md --role verifier --out review/verifier \
-  --context drafts/draft_plan.md --context knowledge/evidence.md --context results/table2.csv --context data/analysis_plan.md
+manuwright critical-review --target drafts/05_results.md --role verifier --writer claude --out review/verifier \
+  --context drafts/draft_plan.md --context data/analysis_plan.md --context knowledge/evidence.md --context results/table2.csv --context drafts/table_2.md --context Style/terminology.md --context CLAUDE.md
 ```
 
-It returns the four verifier verdicts (constraint, citation, data, logic) in the gate format; the agent copies them into `review/gates/` with `verifier_model: codex:gpt-6.2-sol`, fixes what failed and runs it again. In a test on a one-sentence synthetic Results paragraph, Codex and Antigravity both returned the four verdicts in about a minute and a half and both caught the same faults (a citation attached to the study's own estimate, "improved more" without a time point).
+It returns the four verifier verdicts (constraint, citation, data, logic) in the gate format; the agent copies them into `review/gates/` with `verifier_model: codex:gpt-6.2-sol`, fixes what failed and runs it again. In a test on a one-sentence synthetic Results paragraph, Codex and Antigravity both returned the four verdicts in 1.5 to 2.5 minutes and both caught the same faults (a citation attached to the study's own estimate, "improved more" without a time point).
 
 Local reviewers run in an empty temporary folder in read-only or plan modes, so they never touch the paper. A reviewer that uses the main writing model is marked `not_independent`. Text sent to OpenRouter models leaves your machine: get the author's consent first. In the demo, eight reviewers returned full reviews; all rejected the paper, correctly, because it is a software test with synthetic data.
 

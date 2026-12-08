@@ -168,12 +168,15 @@ required_action: replace with 54.3 or remove
 - **기본: 글을 쓴 모델과 다른 회사 모델.** Claude 가 쓴 원고를 Claude 서브에이전트가 검증하면 독립 검증이 아니다. Codex 나 Antigravity CLI 가 설치돼 있으면 그 CLI 가 네 Verifier(Constraint / Citation / Data / Logic)를 판정한다:
 
   ```sh
-  manuwright critical-review --target drafts/05_results.md --role verifier --out review/verifier \
-    --context drafts/draft_plan.md --context knowledge/evidence.md --context results/table2.csv --context data/analysis_plan.md
+  manuwright critical-review --target drafts/05_results.md --role verifier --writer claude --out review/verifier \
+    --context drafts/draft_plan.md --context data/analysis_plan.md --context knowledge/evidence.md --context results/table2.csv --context drafts/table_2.md --context Style/terminology.md --context CLAUDE.md
   ```
 
-  - 프롬프트와 출력 형식은 `docs/verifier_prompt_templates.md` 그대로다(네 YAML 블록, `gate_check_key` 포함). 각 Verifier 가 요구하는 소스를 `--context` 로 모두 넘긴다. 빠진 소스는 FAIL(NOT_ENOUGH_INFORMATION)로 돌아온다.
-  - 검토자를 고르지 않으면 이 컴퓨터의 구독 CLI 중 글쓴 모델의 것이 아닌 것을 쓴다. 기본 모델은 Codex `gpt-6.2-sol`, Antigravity `gemini-4-neon-high` 이다(`manuwright config set review.codex-model …` 로 바꾼다). CLI 가 하나뿐이면 같은 CLI 의 두 번째 모델(`gpt-6.2-astra`, `gemini-4-carbon-high`)을 더해 두 의견을 받는다. 같은 회사 모델끼리이거나 글쓴 모델과 같은 회사면 `run.json` 의 `provider_notes` 에 적힌다.
+  - Draft 게이트의 네 Verifier 만 돈다. Revision 게이트(Revision-claims, Response-alignment)는 서브에이전트나 인간 검토자로 한다.
+  - 프롬프트와 출력 형식은 `docs/verifier_prompt_templates.md` 의 각 Verifier 절 전체(용도, 필수 입력, 프롬프트)다. 한 번의 호출이 네 Verifier 를 차례로 돌아 네 YAML 블록(`gate_check_key` constraint, citation, numbers, logic)을 돌려준다. 프로젝트 규칙(엔진의 `WORKFLOW.md`, `drafting_protocol.md`, `section_templates.md`)은 자동으로 붙는다. `draft_plan.md`, `analysis_plan.md`, `evidence.md`, 결과 CSV 가 `--context` 에 없으면 보내기 전에 멈춘다. 나머지 입력(`drafts/table_*.md`, `Style/terminology.md`, 인접 섹션)이 빠지면 FAIL(NOT_ENOUGH_INFORMATION)로 돌아온다.
+  - 네 판정이 모두 없는 답(형식이 다르거나 빠짐)은 실패로 친다. 요청한 검토자가 모두 네 판정을 돌려줘야 exit 0 이다. FAIL 판정도 완료된 판정이다.
+  - `--writer` 는 글을 쓴 에이전트(claude, codex, agy) 또는 모델 id 다. 없으면 `main-model` 을 쓰고, 둘 다 없으면 `run.json` 에 "독립성 확인 안 됨" 이 적힌다.
+  - 검토자를 고르지 않으면(저장된 `review.reviewers` 도 없으면) 이 컴퓨터의 Codex·Antigravity CLI 중 글쓴 모델의 회사가 아닌 것을 쓴다. 이때는 원고가 어디로 갈지 출력하고 멈춘다(exit 3). 저자가 동의하면 `--yes` 를 붙여 다시 돌린다. 기본 모델은 Codex `gpt-6.2-sol`, Antigravity `gemini-4-neon-high` 이다(`manuwright config set review.codex-model …` 로 바꾼다). 저장된 `review.codex-model` 이 있으면 그것이 먼저다. CLI 가 하나뿐이면 같은 CLI 의 다른 모델(`gpt-6.2-astra`, `gemini-4-carbon-high`)을 더해 두 의견을 받는다. 같은 회사 모델끼리이거나 글쓴 모델과 같은 회사면(회사는 CLI 가 아니라 모델 이름으로 판단한다. agy 도 Claude 모델을 돌린다) `run.json` 의 `provider_notes` 에 적힌다. Windows 에서는 npm `.cmd` 실행 파일을 전체 경로로 부르고, agy 에는 프롬프트를 작업 폴더의 파일로 넘긴다(명령줄 길이 제한).
   - 메인 에이전트는 판정을 모아 게이트 원장에 옮기고(`verifier_model: codex:gpt-6.2-sol` 처럼 실제 모델), 수정 루프(§3.1)를 돈다. 검토자는 빈 임시 폴더에서 읽기 전용으로 돌아 논문 폴더를 건드리지 않는다.
 - **다른 회사 CLI 가 없을 때:** 서브에이전트(`model: opus`) 또는 인간 검토자. 이 경우 같은 모델 계열의 검토임을 원장에 남긴다.
 

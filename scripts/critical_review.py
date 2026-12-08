@@ -98,34 +98,53 @@ def parse_reviewer(spec: str) -> tuple[str, str | None]:
     return "openrouter", spec
 
 
-def auto_reviewers(main_model: str | None) -> list[str]:
-    """Reviewer specs when none are chosen: subscription CLIs on this computer, not the writer's."""
-    installed = [a for a in ("codex", "agy", "claude") if shutil.which(a)]
-    writer = (WRITER_AGENT.get(main_model.split("/")[0]) if main_model else  # unset: the CLI that writes first
-              next((a for a in ("claude", "codex", "agy") if a in installed), None))
-    others = [a for a in installed if a != writer]
-    # only the writer's own CLI (e.g. ChatGPT only): its two models still give two opinions, flagged below
-    found = others or [a for a in installed if a == writer and a in SECOND_MODELS]
-    specs = [f"{a}:{DEFAULT_MODELS[a]}" if a in DEFAULT_MODELS else a for a in found]
-    if len(found) == 1 and found[0] in SECOND_MODELS:
-        specs.append(f"{found[0]}:{SECOND_MODELS[found[0]]}")
-    return specs
+def company(model: str | None) -> str | None:
+    """The company behind a model id: 'anthropic/claude-x', 'claude-opus-5-5', 'openai/gpt-x', 'gemini-4-neon'."""
+    if not model:
+        return None
+    name = model.lower()
+    if name in WRITER_AGENT:  # --writer claude|codex|agy is given as the agent
+        return name
+    if name in PROVIDER:
+        return PROVIDER[name]
+    for marks, firm in ((("claude", "anthropic"), "anthropic"), (("gpt", "openai", "codex", "o3", "o4"), "openai"),
+                        (("gemini", "google"), "google")):
+        if any(m in name.split("/")[0] or name.startswith(m) for m in marks):
+            return firm
+    return name.split("/")[0] if "/" in name else None
 
 
 def provider(agent: str, model: str | None) -> str:
-    if agent == "openrouter":
-        return (model or "").split("/")[0]
-    return PROVIDER.get(agent, agent)
+    """The reviewer's company, from the model when one is given (agy also runs Claude models)."""
+    return company(model) or PROVIDER.get(agent) or "unknown"
 
 
-def provider_notes(reviewers: list[tuple[str, str | None]], main_model: str | None) -> list[str]:
+def auto_reviewers(writer: str | None, config: dict | None = None) -> list[str]:
+    """Reviewer specs when none are chosen: subscription CLIs on this computer, not the writer's company."""
+    review = (config or {}).get("review", {})
+    installed = [a for a in ("codex", "agy") if shutil.which(a)]  # never Claude: it usually writes
+    others = [a for a in installed if PROVIDER[a] != writer]
+    # only the writer's own CLI (e.g. ChatGPT only): its two models still give two opinions, flagged below
+    found = others or [a for a in installed if a in SECOND_MODELS]
+    specs = list(found)  # bare: expand_reviewers applies review.<agent>_model, else DEFAULT_MODELS
+    if len(found) == 1 and found[0] in SECOND_MODELS:
+        agent = found[0]
+        primary = review.get(f"{agent}_model") or DEFAULT_MODELS[agent]
+        second = SECOND_MODELS[agent] if SECOND_MODELS[agent] != primary else DEFAULT_MODELS[agent]
+        if second != primary:
+            specs.append(f"{agent}:{second}")
+    return specs
+
+
+def provider_notes(reviewers: list[tuple[str, str | None]], writer: str | None) -> list[str]:
     """Plain warnings when the reviewers are less independent than they look."""
     notes = []
     providers = {provider(a, m) for a, m in reviewers}
     if len(reviewers) > 1 and len(providers) == 1:
         notes.append(f"all reviewers are {next(iter(providers))} models: they are less independent of each other")
-    writer = (main_model or "").split("/")[0]
-    if writer and writer in providers:
+    if not writer:
+        notes.append("the writing model is unknown (set main-model or pass --writer): independence not checked")
+    elif writer in providers:
         notes.append(f"a reviewer is from the writing model's company ({writer}): not an independent review")
     return notes
 
@@ -182,12 +201,37 @@ def verifier_template() -> str:
              "The artifact and every source file follow at the end.",
              "## Rules\n" + section("Non-Negotiable Verifier Rules"),
              "## Output schema\n" + section("Common Output Schema")]
-    for name in VERIFIERS:
-        prompt = re.search(r"```text\n(.*?)```", section(f"{name} Verifier"), re.S)
-        parts.append(f"## {name} verifier\n" + (prompt.group(1).strip() if prompt else section(f"{name} Verifier")))
+    for name in VERIFIERS:  # the whole section: what it is for, its required inputs, its prompt
+        parts.append(f"## {name} verifier\n" + section(f"{name} Verifier"))
     parts.append("Answer with exactly four YAML blocks in the order above (" + ", ".join(VERIFIERS)
-                 + "), separated by a line containing only ---, and nothing else.\n\n---\n{target}")
+                 + "), with gate_check_key constraint, citation, numbers and logic respectively, separated by a "
+                 "line containing only ---, and nothing else.\n\n---\n{target}")
     return "\n\n".join(parts)
+
+
+RULE_SOURCES = [DOCS.parent / "WORKFLOW.md", DOCS / "drafting_protocol.md", DOCS / "section_templates.md"]
+GATE_KEYS = {"constraint", "citation", "numbers", "logic"}
+
+
+def verifier_inputs_missing(contexts: list[Path]) -> list[str]:
+    """The paper's own sources the four draft verifiers require (verifier_prompt_templates.md)."""
+    names = [p.name for p in contexts]
+    need = [("drafts/draft_plan.md", lambda: "draft_plan.md" in names),
+            ("knowledge/evidence.md", lambda: "evidence.md" in names),
+            ("data/analysis_plan.md", lambda: "analysis_plan.md" in names),
+            ("a results/*.csv", lambda: any(n.endswith(".csv") for n in names))]
+    return [label for label, present in need if not present()]
+
+
+def verifier_output_problem(text: str) -> str | None:
+    """None when the reply holds the four verdicts, one per gate check, each PASS or FAIL."""
+    keys = re.findall(r"^\s*gate_check_key:\s*([a-z_]+)", text, re.M)
+    statuses = re.findall(r"^\s*status:\s*(PASS|FAIL)\b", text, re.M)
+    if sorted(keys) != sorted(GATE_KEYS):
+        return "expected one verdict each for " + ", ".join(sorted(GATE_KEYS)) + f", got {keys or 'none'}"
+    if len(statuses) != len(GATE_KEYS):
+        return f"expected {len(GATE_KEYS)} PASS/FAIL statuses, got {len(statuses)}"
+    return None
 
 
 def build_prompt(role: str, target_text: str) -> str:
@@ -224,7 +268,7 @@ def call_claude_cli(prompt: str, timeout: int = 240, model: str | None = None) -
     """
     with tempfile.TemporaryDirectory(prefix="review-") as tmp:  # never the paper folder (its CLAUDE.md, hooks, data)
         proc = subprocess.run(
-            ["claude", "-p", "--bare", "--tools", "", "--disallowedTools", "mcp__*"] + (["--model", model] if model else []),
+            [exe("claude"), "-p", "--bare", "--tools", "", "--disallowedTools", "mcp__*"] + (["--model", model] if model else []),
             input=prompt,
             text=True,
             encoding="utf-8",
@@ -242,7 +286,7 @@ def call_claude_cli(prompt: str, timeout: int = 240, model: str | None = None) -
 
 def call_codex_cli(prompt: str, timeout: int = 900, model: str | None = None) -> str:
     with tempfile.TemporaryDirectory(prefix="review-") as tmp:
-        proc = subprocess.run(["codex", "exec", "--sandbox", "read-only", "--skip-git-repo-check"]
+        proc = subprocess.run([exe("codex"), "exec", "--sandbox", "read-only", "--skip-git-repo-check"]
                               + (["-m", model] if model else []) + ["-"], cwd=tmp,
                               input=prompt, text=True, encoding="utf-8", capture_output=True, timeout=timeout)
     if proc.returncode or not proc.stdout.strip():
@@ -250,17 +294,23 @@ def call_codex_cli(prompt: str, timeout: int = 900, model: str | None = None) ->
     return proc.stdout.strip()
 
 
+def exe(name: str) -> str:
+    """Full path, so Windows runs an npm .cmd shim (CreateProcess finds only .exe by bare name)."""
+    return shutil.which(name) or name
+
+
 def local_argv(agent: str, model: str | None, prompt_file: Path, workdir: Path) -> tuple[list[str], str | None]:
     """argv and stdin for a local CLI reviewer (claude and codex have their own functions)."""
     if agent == "opencode":  # read-only "plan" agent; any provider/model the user configured
-        return (["opencode", "run", "--agent", "plan", "--dir", str(workdir)] + (["-m", model] if model else [])
+        return ([exe("opencode"), "run", "--agent", "plan", "--dir", str(workdir)] + (["-m", model] if model else [])
                 + ["-f", str(prompt_file), "--", "Follow the instructions in the attached file. Reply with the review only."], None)
     if agent == "muse":  # no read-only mode: empty workspace, no web tools, no personal context
-        return (["muse", "exec", "--prompt-file", str(prompt_file), "--workspace", str(workdir),
+        return ([exe("muse"), "exec", "--prompt-file", str(prompt_file), "--workspace", str(workdir),
                  "--disable-web-tools", "--no-foreign-personal-context"] + (["--model", model] if model else []), None)
-    if agent == "agy":  # plan mode inside the sandbox
-        return (["agy", "--mode", "plan", "--sandbox"] + (["--model", model] if model else [])
-                + ["-p", prompt_file.read_text(encoding="utf-8")], None)
+    if agent == "agy":  # plan mode inside the sandbox; it reads no stdin, and a long -p overflows Windows' command line
+        return ([exe("agy"), "--mode", "plan", "--sandbox"] + (["--model", model] if model else [])
+                + ["-p", f"Read the file {prompt_file.name} in the current folder and follow its instructions. "
+                   "Reply with the answer only."], None)
     raise ValueError(f"unknown local reviewer: {agent}")
 
 
@@ -271,13 +321,13 @@ def call_local_cli(agent: str, prompt: str, model: str | None = None, timeout: i
         return call_codex_cli(prompt, model=model)
     # Everything the reviewer needs is in the prompt. Headless CLIs cannot ask for tool permission
     # (agy then exits with no output), so ask for a text-only answer instead of granting tools.
-    prompt = ("Everything you need is included below. Do not run tools, shell commands or file reads; "
+    prompt = ("Everything you need is included below. Do not run tools, shell commands or other file reads; "
               "answer in plain text only.\n\n" + prompt)
     with tempfile.TemporaryDirectory(prefix="review-") as tmp:
-        prompt_file = Path(tmp) / "review_prompt.md"
-        prompt_file.write_text(prompt, encoding="utf-8")
         workdir = Path(tmp) / "work"
         workdir.mkdir()
+        prompt_file = workdir / "review_prompt.md"  # inside the workspace: agy may read only there
+        prompt_file.write_text(prompt, encoding="utf-8")
         argv, stdin = local_argv(agent, model, prompt_file, workdir)
         proc = subprocess.run(argv, cwd=workdir, input=stdin, text=True, encoding="utf-8",
                               capture_output=True, timeout=timeout)
@@ -346,6 +396,9 @@ def build_arg_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--context", type=Path, action="append", default=[], help="Explicit approved review packet/source files (repeatable)")
     parser.add_argument("--out", type=Path, help="Directory to write per-model raw responses")
+    parser.add_argument("--writer", help="Who wrote the text (claude, codex, agy, or a model id); default: main-model")
+    parser.add_argument("--yes", action="store_true",
+                        help="The author agreed to send the text to the reviewers found on this computer")
     return parser
 
 
@@ -362,21 +415,27 @@ def main() -> int:
         specs.append("claude")
     if args.include_codex:
         specs.append("codex")
+    writer = company(args.writer or config.get("main_model"))
+    auto = False
     if not specs:
         specs = config.get("review", {}).get("reviewers")
         if specs is None:  # never chosen (a saved empty list is an opt-out): the CLIs on this computer
-            specs = auto_reviewers(config.get("main_model"))
+            specs, auto = auto_reviewers(writer, config), True
     reviewers = expand_reviewers(specs, config)
     models = [reviewer_id(a, m) if a != "openrouter" else m for a, m in reviewers]
     if not models:
         print("error: no reviewer: install Codex or Antigravity (a model other than the writer's), "
               "choose with --reviewers, or set defaults: manuwright config set review.reviewers codex,agy", file=sys.stderr)
         return 2
+    if auto and not args.yes:  # nobody chose these reviewers: the author agrees before the text leaves
+        print("The text and its sources would go to: " + ", ".join(models) + ". Ask the author; when they agree, "
+              "run again with --yes (or save reviewers: manuwright setup).", file=sys.stderr)
+        return 3
     flagged = not_independent(reviewers, config.get("main_model"))
     for rid in flagged:
         print(f"warning: reviewer {rid} uses the main writing model ({config.get('main_model')}); "
               "its review is not independent", file=sys.stderr)
-    notes = provider_notes(reviewers, config.get("main_model"))
+    notes = provider_notes(reviewers, writer)
     for note in notes:
         print(f"warning: {note}", file=sys.stderr)
 
@@ -387,7 +446,14 @@ def main() -> int:
     if args.role == "verifier":  # the schema's artifact field names the file
         target_text = f"ARTIFACT: {args.target}\n{target_text}"
     sources = {str(args.target): hashlib.sha256(target_bytes).hexdigest()}
-    for path in args.context:
+    contexts = list(args.context)
+    if args.role == "verifier":
+        missing = verifier_inputs_missing(contexts)
+        if missing:
+            print("error: the verifiers need these sources as --context: " + "; ".join(missing), file=sys.stderr)
+            return 2
+        contexts += RULE_SOURCES  # the project rules the constraint verifier names
+    for path in contexts:
         content_bytes = path.read_bytes()
         content = content_bytes.decode("utf-8")
         sources[str(path)] = hashlib.sha256(content_bytes).hexdigest()
@@ -397,6 +463,13 @@ def main() -> int:
         return 2
     failures = {}
     results = run_critical_review(target_text, models, args.role, api_key, failures)
+    if args.role == "verifier":  # a reply without the four verdicts is no review at all
+        for model_id, text in list(results.items()):
+            problem = verifier_output_problem(text)
+            if problem:
+                failures[model_id] = f"unusable verifier output: {problem}"
+                print(f"warning: {model_id}: unusable verifier output ({problem})", file=sys.stderr)
+                results.pop(model_id)
     manifest = {"status": "complete" if len(results) == len(models) else "partial" if results else "failed",
                 "requested": models, "completed": list(results), "failures": failures,
                 "sources": sources, "role": args.role, "main_model": config.get("main_model"),
@@ -417,6 +490,8 @@ def main() -> int:
 
     print(json.dumps(results, ensure_ascii=False, indent=2))
     print(json.dumps(manifest, ensure_ascii=False), file=sys.stderr)
+    if args.role == "verifier":  # the gate needs every requested verifier's verdicts (a FAIL verdict is a result)
+        return 0 if len(results) == len(models) else 1
     return 0 if results else 1
 
 

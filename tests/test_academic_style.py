@@ -236,7 +236,7 @@ def test_cli_style_commands_and_check_row(tmp_path, capsys, monkeypatch):
     assert acad.main(['check', str(bad)]) == 1
     from manuwright import lifecycle
     monkeypatch.setattr(lifecycle, 'latest_release', lambda: None)
-    monkeypatch.setattr(lifecycle, 'adapter_checks', lambda engine, current: [])
+    monkeypatch.setattr(lifecycle, 'adapter_checks', lambda engine, current, only=None: [])
     lifecycle.check(lifecycle.Path(ROOT), [])
     report = capsys.readouterr().out
     assert '✓ Writing mode' in report and '· Learned style' in report

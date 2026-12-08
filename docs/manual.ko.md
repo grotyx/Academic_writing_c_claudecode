@@ -394,16 +394,16 @@ manuwright critical-review --target drafts/05_results.md --out review/critical
 # 이번만 다른 조합:  --reviewers codex,agy:<모델>,openrouter:<모델 id>
 ```
 
-아무것도 설정하지 않으면 이 컴퓨터의 AI 도구 중 글을 쓰는 것이 아닌 도구가 검토한다. Codex 는 GPT-6.2-Sol, Antigravity 는 Gemini 4 Neon 이 기본이다(`review.codex-model`, `review.agy-model` 로 바꾼다). 하나뿐이면 같은 도구의 두 번째 모델(GPT-6.2-Astra, Gemini 4 Carbon)이 더해져 구독 하나로 API 키 없이 두 의견을 받는다. 같은 회사 모델끼리의 검토는 `run.json` 에 독립성이 약하다고 적힌다.
+아무것도 설정하지 않으면 이 컴퓨터의 Codex 와 Antigravity 중 글을 쓰는 AI 와 다른 회사의 것이 검토한다. 처음에는 원고가 어디로 가는지 알려 주고 저자의 동의(`--yes`)를 기다린다. Codex 는 GPT-6.2-Sol, Antigravity 는 Gemini 4 Neon 이 기본이다(`review.codex-model`, `review.agy-model` 로 바꾼다). 하나뿐이면 같은 도구의 두 번째 모델(GPT-6.2-Astra, Gemini 4 Carbon)이 더해져 구독 하나로 API 키 없이 두 의견을 받는다. 같은 회사 모델끼리의 검토는 `run.json` 에 독립성이 약하다고 적힌다.
 
 섹션 게이트도 같은 방식으로 글쓴 모델이 아닌 모델이 검증할 수 있다. Claude 가 쓰고 Codex 가 검증한다:
 
 ```sh
-manuwright critical-review --target drafts/05_results.md --role verifier --out review/verifier \
-  --context drafts/draft_plan.md --context knowledge/evidence.md --context results/table2.csv --context data/analysis_plan.md
+manuwright critical-review --target drafts/05_results.md --role verifier --writer claude --out review/verifier \
+  --context drafts/draft_plan.md --context data/analysis_plan.md --context knowledge/evidence.md --context results/table2.csv --context drafts/table_2.md --context Style/terminology.md --context CLAUDE.md
 ```
 
-네 Verifier(제약, 인용, 수치, 논리) 판정이 게이트 형식으로 돌아온다. 에이전트가 이를 `review/gates/` 에 `verifier_model: codex:gpt-6.2-sol` 로 옮기고, FAIL 을 고친 뒤 다시 돌린다. 한 문장짜리 합성 Results 문단으로 시험했을 때 Codex 와 Antigravity 모두 약 1분 30초 만에 네 판정을 돌려줬고, 같은 문제(연구 자체의 추정치에 붙은 인용, 시점 없는 "improved more")를 잡았다.
+네 Verifier(제약, 인용, 수치, 논리) 판정이 게이트 형식으로 돌아온다. 에이전트가 이를 `review/gates/` 에 `verifier_model: codex:gpt-6.2-sol` 로 옮기고, FAIL 을 고친 뒤 다시 돌린다. 한 문장짜리 합성 Results 문단으로 시험했을 때 Codex 와 Antigravity 모두 1분 30초에서 2분 30초 사이에 네 판정을 돌려줬고, 같은 문제(연구 자체의 추정치에 붙은 인용, 시점 없는 "improved more")를 잡았다.
 
 로컬 검토자는 빈 임시 폴더에서 읽기 전용이나 plan 모드로 돌아 논문을 건드리지 않는다. main 모델과 같은 모델을 쓰는 검토자는 `not_independent` 로 표시된다. OpenRouter 모델로 보내는 글은 내 컴퓨터 밖으로 나가므로 저자의 동의를 먼저 받는다. 시험에서 검토자 8명이 모두 전체 검토를 돌려줬고, 모두 reject 였다. 합성 데이터로 만든 소프트웨어 시험 원고이니 올바른 판단이다.
 

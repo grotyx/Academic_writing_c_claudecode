@@ -26,7 +26,7 @@ ask()  {  # the question goes to the terminal itself: stdout is captured by $(..
   local a=""; { printf '  %s ' "$1" >/dev/tty && read -r a </dev/tty; } 2>/dev/null || a=""; printf '%s' "$a"; }
 have() { command -v "$1" >/dev/null 2>&1; }
 tell() { { printf '%s\n' "$1" >/dev/tty; } 2>/dev/null; }   # a line on the terminal itself (stdout may be captured)
-pick() { local a t out=""; a="$(printf '%s' "$1" | sed 's/１/1/g; s/２/2/g; s/３/3/g; s/,/ /g')"; for t in $a; do case "$t" in 1|2|3) out="$out $t" ;; *) return 1 ;; esac; done; printf '%s' "${out# }"; [ -n "$out" ] || printf 1; }   # "1 3", "1,3", "１ ３"; empty = 1; anything else fails
+pick() { local a t out=""; a="$(printf '%s' "$1" | sed 's/１/1/g; s/２/2/g; s/３/3/g; s/,/ /g')"; for t in $a; do case "$t" in 1|2|3) out="$out $t" ;; *) return 1 ;; esac; done; [ -n "$out" ] || { [ -z "${1// /}" ] && out=1 || return 1; }; printf '%s' "${out# }"; }   # "1 3", "1,3", "１ ３"; empty = 1; anything else fails
 node_ok() { local v; v="$(node --version 2>/dev/null)"; v="${v#v}"; [ "${v%%.*}" -ge 18 ] 2>/dev/null; }   # RefWright's bridge and Codex need Node.js 18+
 ver_ge()  { [ "$(printf '%s\n%s\n' "$1" "$2" | sort -t. -k1,1n -k2,2n -k3,3n | head -n1)" = "$2" ]; }   # version $1 >= $2
 mw_version() { manuwright --version 2>/dev/null | awk '{print $2}'; }
@@ -144,7 +144,7 @@ main() {
   LIB="$(sed -n 's/^Library vault: //p' "$TMP/obsidian.log")"; LIB="${LIB:-$VAULT}"   # an existing library is reused
   ok "라이브러리 $LIB"
 
-  say "[8/9] Claude Code / Codex 에 ManuWright 와 라이브러리 연결"
+  say "[8/9] AI 도구에 ManuWright 와 라이브러리 연결"
   # update, not install: it also updates a plugin an older ManuWright left, and asks nothing
   manuwright agents update --only "$ONLY" </dev/null >/dev/null 2>&1 && ok "ManuWright 플러그인" || fail "에이전트에 ManuWright 를 넣지 못했습니다."
   manuwright obsidian connect --vault "$LIB" --only "$ONLY" --yes </dev/null >"$TMP/connect.log" 2>&1 && ok "문헌 라이브러리" \

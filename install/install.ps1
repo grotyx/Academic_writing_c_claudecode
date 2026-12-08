@@ -56,8 +56,9 @@ function RunInstaller($url) {  # their own PowerShell: an installer that sets $E
 }
 function FirstPath($paths) { foreach ($p in $paths) { if (Test-Path $p) { return $p } }; return $null }
 function PickAI($a) {  # "1 3", "1,3", fullwidth digits; empty = 1; anything else = $null (ask again)
+  if (-not "$a".Trim()) { return '1' }   # Enter
   $t = @((($a -replace '１', '1' -replace '２', '2' -replace '３', '3' -replace ',', ' ').Trim() -split '\s+') | Where-Object { $_ })
-  if (-not $t) { return '1' }
+  if (-not $t) { return $null }
   if (@($t | Where-Object { $_ -notin '1', '2', '3' }).Count) { return $null }
   return ($t -join ' ')
 }
@@ -150,6 +151,7 @@ function Main {
     RefreshPath
     $have = if (Have manuwright) { ((manuwright --version) -split ' ')[1] } else { '' }
     if (-not $env:MW_SOURCE -and $have -ne $MwVersion) { Fail "ManuWright $MwVersion 를 설치하지 못했습니다 (지금: $have)." }; Ok "설치함" }
+  AddUserPath "$env:USERPROFILE\.local\bin"   # manuwright (and uv's tools) for new windows, whichever AI was chosen
 
   Say "[6/9] VS Code (+ AI 확장)"
   $codePaths = @("$env:LOCALAPPDATA\Programs\Microsoft VS Code\bin\code.cmd", "$env:ProgramFiles\Microsoft VS Code\bin\code.cmd")
@@ -213,13 +215,15 @@ function Main {
   Start-Process $obsidian
   for ($i = 0; $i -lt 90 -and -not (Test-Path $bridge); $i++) { Start-Sleep 2 }
   if (Test-Path $bridge) { Ok "라이브러리 연결 준비됨" } else { Write-Host "  (아직 누르지 않았다면 지금 누르세요. Obsidian 은 작업하는 동안 켜 두세요.)" }
+  $codeWasOpen = [bool](Get-Process Code -ErrorAction SilentlyContinue)   # an open VS Code keeps its old PATH
   Start-Process (Join-Path (Split-Path (Split-Path $code)) 'Code.exe') -ArgumentList "`"$Paper`""
   Say "설치가 끝났습니다. 남은 일:"
   Write-Host '  1. VS Code 가 첫 논문 폴더(Papers\first-paper)로 열립니다. "Yes, I trust the authors" 를 누르세요.'
   Write-Host '  2. 로그인:'
   if ($Only -match 'claude') { Write-Host '     - Claude Code: 오른쪽 위(또는 왼쪽)의 Claude 아이콘을 눌러 로그인' }
   if ($Only -match 'codex') { Write-Host '     - Codex: 왼쪽의 Codex(ChatGPT) 아이콘을 눌러 ChatGPT 계정으로 로그인' }
-  if ($Only -match 'agy') { Write-Host '     - Antigravity: VS Code 메뉴 Terminal > New Terminal 에서 agy 를 입력하고 Google 계정으로 로그인' }
+  if ($Only -match 'agy') { Write-Host '     - Antigravity: VS Code 메뉴 Terminal > New Terminal 에서 agy 를 입력하고 Google 계정으로 로그인'
+    if ($codeWasOpen) { Write-Host '       (VS Code 가 이미 열려 있었다면 모두 닫았다가 다시 열어야 agy 를 찾습니다.)' } }
   Write-Host '  3. AI 에게 말을 걸어 보세요: "내 라이브러리에서 문헌 하나 찾아줘"'
   Write-Host '  Obsidian 은 작업하는 동안 켜 두세요. 그래야 AI 가 라이브러리를 씁니다.'
   Remove-Item -Recurse -Force $Tmp -ErrorAction SilentlyContinue

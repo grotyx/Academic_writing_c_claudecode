@@ -121,7 +121,7 @@ def test_registration_uses_absolute_node_and_repairs_a_stale_entry(tmp_path, mon
 
 def test_check_setup_lists_only_what_the_installer_sets_up(monkeypatch, capsys):
     monkeypatch.setattr(lifecycle, 'latest_release', lambda: None)
-    monkeypatch.setattr(lifecycle, 'adapter_checks', lambda engine, current: [])
+    monkeypatch.setattr(lifecycle, 'adapter_checks', lambda engine, current, only=None: [])
     monkeypatch.setattr(lifecycle.shutil, 'which', lambda name: None)
     monkeypatch.setattr(lifecycle, 'vscode_installed', lambda: False)
     monkeypatch.setattr(obsidian, 'node_path', lambda: 'node')
@@ -157,7 +157,7 @@ def test_cmd_line_keeps_an_ampersand_path_whole(monkeypatch):
 def test_a_newer_release_does_not_fail_the_installers_check(monkeypatch, capsys):
     from harness import __version__
     monkeypatch.setattr(lifecycle, 'latest_release', lambda: 'v99.0.0')
-    monkeypatch.setattr(lifecycle, 'adapter_checks', lambda engine, current: [])
+    monkeypatch.setattr(lifecycle, 'adapter_checks', lambda engine, current, only=None: [])
     monkeypatch.setattr(lifecycle, 'environment_checks', lambda setup=False, only=None: [])
     assert lifecycle.check(ENGINE, ['--setup']) == 0
     assert f'· Version            {__version__}, newer release v99.0.0' in capsys.readouterr().out
