@@ -1,5 +1,6 @@
 """manuwright init / update / auto-update safety rules (distribution phase 3)."""
 import json
+import re
 import os
 from pathlib import Path
 
@@ -211,15 +212,16 @@ def test_agents_run_resolved_paths_and_survive_a_missing_program(monkeypatch, ca
     # missing program must not abort the remaining agents with a traceback.
     monkeypatch.setattr(lifecycle.shutil, 'which', lambda name: f'C:/npm/{name}.cmd')
     calls = []
+    program = lambda cmd: re.search(r'[^\s"]+\.cmd', cmd).group() if isinstance(cmd, str) else cmd[0]  # Windows: one cmd.exe line
     def fake_call(cmd):
-        calls.append(cmd)
-        if cmd[0].endswith('muse.cmd'):
+        calls.append(program(cmd))
+        if calls[-1].endswith('muse.cmd'):
             raise FileNotFoundError(2, 'The system cannot find the file specified')
         return 0
     monkeypatch.setattr(lifecycle.subprocess, 'call', fake_call)
     assert lifecycle.agents(ENGINE, ['update', '--only', 'claude,muse,agy']) == 1
-    assert calls and all(cmd[0].endswith('.cmd') for cmd in calls)
-    assert any(cmd[0].endswith('agy.cmd') for cmd in calls)  # agents after the failure still run
+    assert calls and all(name.endswith('.cmd') for name in calls)
+    assert any(name.endswith('agy.cmd') for name in calls)  # agents after the failure still run
     assert '[muse] exit FileNotFoundError' in capsys.readouterr().out
 
 
