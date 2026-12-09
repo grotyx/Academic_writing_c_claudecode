@@ -129,3 +129,11 @@ def test_the_abstract_check_reads_the_tables_of_a_drafts_folder(tmp_path):
     run = subprocess.run([sys.executable, str(ENGINE / 'scripts/check_abstract.py'), '--abstract',
                           str(tmp_path / 'drafts/02_abstract.md'), str(tmp_path / 'drafts')], capture_output=True, text=True)
     assert run.returncode == 0, run.stdout
+
+
+def test_refreshing_rules_never_creates_a_paper(tmp_path):
+    sys.path.insert(0, str(ENGINE))
+    from manuwright import lifecycle
+    put(tmp_path / 'CLAUDE.md', '# Academic Paper Writing Project (v1.6.3)\n')
+    assert lifecycle.init(ENGINE, [str(tmp_path), '--refresh-rules']) == 1
+    assert sorted(p.name for p in tmp_path.iterdir()) == ['CLAUDE.md']

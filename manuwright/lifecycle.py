@@ -1127,6 +1127,12 @@ def init(engine, args):
               f'`manuwright init --refresh-rules` brings this paper\'s agent rules (AGENTS.md, CLAUDE.md, '
               'GEMINI.md) up to date.', file=sys.stderr)
         return 1
+    if refresh:  # refreshing rules never turns a folder into a new paper
+        print(f'manuwright: {root} has no project.json, so it is not a ManuWright paper folder; nothing changed. '
+              'A copied template folder (its own scripts/ and CLAUDE.md) moves to the installed engine as in '
+              'docs/migration_guide.md; `manuwright init` without --refresh-rules starts a new paper here.',
+              file=sys.stderr)
+        return 1
     system = system_folder(root)
     if system:
         why = ' (PowerShell started as administrator opens in C:\\Windows\\System32)' if on_windows() else ''

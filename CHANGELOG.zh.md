@@ -1,5 +1,9 @@
 # 变更记录
 
+### v1.11.19 (261209)
+
+- 修复在没有 `project.json` 的文件夹(复制模板使用的旧论文)中 `manuwright init --refresh-rules` 会新建论文(生成 project.json、空白写作计划、.gitignore、GEMINI.md)的问题。现在不做任何更改,并指向迁移指南。
+
 ### v1.11.18 (261209)
 
 第三次端到端测试(v1.11.17,写作 Claude Sonnet,验证 Codex gpt-6.1-terra 和 Antigravity gemini-4-neon-low)发现的修复。

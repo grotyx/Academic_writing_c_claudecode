@@ -1,5 +1,9 @@
 # 変更履歴
 
+### v1.11.19 (261209)
+
+- `project.json` のないフォルダ(テンプレートをコピーして使っていた以前の論文)で `manuwright init --refresh-rules` が新しい論文を作っていた問題(project.json、空の原稿計画、.gitignore、GEMINI.md の作成)を修正。今は何も変えず、移行ガイドを案内する。
+
 ### v1.11.18 (261209)
 
 3 回目のエンドツーエンド試験(v1.11.17、執筆 Claude Sonnet、検証 Codex gpt-6.1-terra と Antigravity gemini-4-neon-low)で見つかった修正。

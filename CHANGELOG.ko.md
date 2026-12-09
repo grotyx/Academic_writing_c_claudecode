@@ -1,5 +1,9 @@
 # 변경 이력
 
+### v1.11.19 (261209)
+
+- `project.json` 이 없는 폴더(템플릿을 복사해 쓰던 예전 논문)에서 `manuwright init --refresh-rules` 가 새 논문을 만들던 문제(project.json, 빈 원고 계획, .gitignore, GEMINI.md 생성)를 고쳤다. 이제 아무것도 바꾸지 않고 이전 가이드를 알려 준다.
+
 ### v1.11.18 (261209)
 
 세 번째 끝-대-끝 시험(v1.11.17, 작성 Claude Sonnet, 검증 Codex gpt-6.1-terra 와 Antigravity gemini-4-neon-low)에서 나온 수정.

@@ -1,5 +1,9 @@
 # Changelog
 
+### v1.11.19 (261209)
+
+- `manuwright init --refresh-rules` in a folder without project.json (an older paper that copied the template) no longer creates a new paper there (project.json, a blank draft plan, .gitignore, GEMINI.md); it changes nothing and points to the migration guide.
+
 ### v1.11.18 (261209)
 
 Fixes from the third end-to-end run (v1.11.17, Claude Sonnet writing, Codex gpt-6.1-terra and Antigravity gemini-4-neon-low verifying).
