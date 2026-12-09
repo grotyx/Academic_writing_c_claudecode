@@ -25,6 +25,12 @@ A gate verifies the artifact's text against the supplied sources, nothing else:
 - Process records are checked by deterministic tools and by the author, not here: plan approval
   ticks and receipts, the Step 0 brainstorm, earlier gate records, when scripts were written or run.
   Their absence from the bundle is not a finding.
+- Facts only the author can supply (names, affiliations, ORCID, funding, ethics approval number,
+  conflicts of interest) left as a marked placeholder such as `[AUTHOR TO SUPPLY]` are not a finding;
+  the submission profile blocks them. A placeholder standing in for a result or a citation is a finding.
+- An analysis the manuscript itself labels as not in the plan (post hoc, exploratory, a deviation from
+  the analysis plan) is not a constraint finding; its numbers and wording are still checked. An
+  unplanned analysis presented as planned is a finding.
 - A finding names a sentence of the artifact and the source it contradicts or exceeds.
 
 ## Common Output Schema

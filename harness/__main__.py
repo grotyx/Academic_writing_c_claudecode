@@ -149,7 +149,7 @@ def main():
             data={'version':__version__,'python':sys.version.split()[0],
                   'python_supported':sys.version_info>=(3,10),
                   'dependencies':{name:importlib.util.find_spec(name) is not None for name in ['docx','requests','pytest']},
-                  'executables':{name:bool(shutil.which(name)) for name in ['claude','codex','gemini','sh','pandoc']},
+                  'executables':{name:bool(shutil.which(name)) for name in ['claude','codex','agy','gemini','sh','pandoc']},
                   'openrouter_key_present':bool(os.environ.get('OPENROUTER_API_KEY') or saved_key()),
                   'hooks':hook_health(),
                   'note':'Presence does not verify authentication, model access or CLI flags. No network calls made.'}

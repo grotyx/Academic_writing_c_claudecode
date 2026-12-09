@@ -333,10 +333,18 @@ def build_arg_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def section_files(items: list[Path]) -> list[Path]:
+    """A folder means its numbered sections in manuscript order (drafts/ -> 01_title.md ... 07_conclusion.md)."""
+    out: list[Path] = []
+    for item in items:
+        out += sorted(p for p in item.glob("[0-9][0-9]_*.md") if p.is_file()) if item.is_dir() else [item]
+    return out
+
+
 def main() -> int:
     parser = build_arg_parser()
     args = parser.parse_args()
-    artifacts = [*args.artifacts, *args.section]
+    artifacts = section_files([*args.artifacts, *args.section])
     if not artifacts:
         parser.error("at least one artifact path is required")
     if not args.evidence.exists():

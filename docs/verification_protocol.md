@@ -1,4 +1,4 @@
-# Verification Protocol (검증 하네스) (v0.4.6)
+# Verification Protocol (검증 하네스) (v0.4.7)
 
 > v1.7.0 update: Use `docs/harness_guide.md` for shared profiles. Artifact provenance and cross-check paths must resolve to the declared artifact. Missing required submission reviews are BLOCKED. Plan approvals bind exact content; checker and dependency changes invalidate reviews.
 
@@ -173,7 +173,7 @@ required_action: replace with 54.3 or remove
   ```
 
   - 대상이 `drafts/draft_plan.md` 면 Phase 3 게이트(Claim→Citation 사전검증)로 보고 Semantic-Citation Verifier 하나만 돈다(`--context knowledge/evidence.md` 필수, 판정 하나). 계획서의 승인 체크는 이 게이트 뒤에 하므로 판정하지 않고, 게이트 해시도 승인 체크를 무시한다.
-  - 각 Verifier 에는 `verifier_prompt_templates.md` 의 "Scope Of A Gate Run" 이 붙는다: 아직 안 쓴 섹션, 승인 기록, Step 0, 이전 게이트 기록은 판정 사유가 아니다(결정적 도구와 저자가 본다).
+  - 각 Verifier 에는 `verifier_prompt_templates.md` 의 "Scope Of A Gate Run" 이 붙는다: 아직 안 쓴 섹션, 승인 기록, Step 0, 이전 게이트 기록, 저자만 채울 수 있는 자리표시자(`[AUTHOR TO SUPPLY]`: 저자·소속·연구비 등)는 판정 사유가 아니다(결정적 도구와 저자가 본다). 원고가 스스로 계획 밖(post hoc·탐색적)이라고 밝힌 분석은 constraint 위반이 아니다(수치와 문구는 그대로 검사).
   - 형식이 맞지 않는 답은 실패로 치되 원문을 `<모델>.unusable.md` 로 남긴다.
   - `manuwright verify` 는 게이트 원장도 읽어, 어떤 산출물의 마지막 기록이 PASS 가 아니거나 PASS 뒤에 바뀌었으면 `gates` FAIL 을 낸다.
   - Draft 게이트의 네 Verifier 만 돈다. Revision 게이트(Revision-claims, Response-alignment)는 서브에이전트나 인간 검토자로 한다.

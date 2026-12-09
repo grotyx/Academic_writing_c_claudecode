@@ -161,3 +161,61 @@ def test_a_background_notification_is_not_the_authors_request():
     note = ('[SYSTEM NOTIFICATION - NOT USER INPUT] <task-notification> 4.9 Discussion 스타일 카드 + 작성; '
             '저자 정보 기억해; academic mode strict </task-notification>')
     assert hook.evaluate({'prompt': note, 'cwd': '/tmp'}) == ''
+
+
+def test_imported_evidence_says_what_the_obsidian_summary_was_made_from(tmp_path):
+    from manuwright import obsidian
+    vault = tmp_path / 'vault'
+    (vault / 'References').mkdir(parents=True)
+    (vault / 'References' / 'a.md').write_text(
+        '---\ncitekey: kim2024x\ntitle: X\nauthor:\n  - family: Kim\n    given: A\nissued:\n  date-parts:\n    - - 2024\n'
+        'PMID: "1"\nsummary_source: pmc-fulltext\n---\n\n## Summary\n\n**Results**\nShorter stay.\n', encoding='utf-8')
+    (vault / '.obsidian').mkdir()
+    evidence = tmp_path / 'evidence.md'
+    assert obsidian.import_evidence(['kim2024x', '--vault', str(vault), '--evidence', str(evidence)]) == 0
+    text = evidence.read_text(encoding='utf-8')
+    assert 'AI summary of the PMC full text' in text and '**Claim Strength:** [TODO' in text
+
+
+def test_library_row_names_only_the_agents_that_are_not_connected(tmp_path, monkeypatch):
+    from manuwright import lifecycle, obsidian
+    vault = tmp_path / 'lib'
+    obsidian.bridge(vault).parent.mkdir(parents=True)
+    (obsidian.bridge(vault).parent / 'data.json').write_text('{"mcpEnabled": true}', encoding='utf-8')
+    monkeypatch.setattr(lifecycle.shutil, 'which', lambda name: f'/bin/{name}' if name in ('claude', 'codex', 'agy') else None)
+    monkeypatch.setattr(lifecycle, 'vscode_installed', lambda: False)
+    monkeypatch.setattr(obsidian, 'node_path', lambda: '/bin/node')
+    monkeypatch.setattr(obsidian, 'find_vaults', lambda: [vault])
+    monkeypatch.setattr(obsidian, 'connected', lambda agent, v=None: agent != 'agy')
+    row = next(r for r in lifecycle.environment_checks(setup=True) if r[1] == 'Obsidian library')
+    assert row[0] is not True and row[2].endswith('not connected to agy'), row
+
+
+def test_qualified_p_value_columns_are_p_columns():
+    numbers = load('check_numbers')
+    for name in ('p_raw', 'p_value_holm', 'p_holm_secondary', 'P (Holm)', 'pvalue_adj', 'adjusted_p_value'):
+        assert numbers.is_p_column(name), name
+    for name in ('n', 'p50', 'group', 'or'):
+        assert not numbers.is_p_column(name), name
+
+
+def test_verifiers_are_told_author_placeholders_are_not_findings():
+    cr = load('critical_review')
+    assert '[AUTHOR TO SUPPLY]` are not a finding' in cr.verifier_template()
+
+
+def test_citations_and_coverage_take_a_drafts_folder(tmp_path):
+    import subprocess
+    drafts = tmp_path / 'drafts'; drafts.mkdir()
+    (drafts / '03_introduction.md').write_text('# Introduction\n\nShown before [EVID:a2020].\n', encoding='utf-8')
+    (drafts / 'draft_plan.md').write_text('# plan\n', encoding='utf-8')
+    evidence = tmp_path / 'evidence.md'
+    evidence.write_text('### A et al., 2020\n- **Evidence ID:** a2020\n- **PMID:** 1\n- **Source Status:** verified\n', encoding='utf-8')
+    for script in ('check_citations.py', 'check_coverage.py'):
+        done = subprocess.run([sys.executable, str(ENGINE / 'scripts' / script), str(drafts), '--evidence', str(evidence)],
+                              capture_output=True, text=True)
+        assert 'IsADirectoryError' not in done.stderr and 'Traceback' not in done.stderr, (script, done.stderr[-400:])
+
+
+def test_verifiers_accept_a_labelled_unplanned_analysis():
+    assert 'labels as not in the plan' in load('critical_review').verifier_template()

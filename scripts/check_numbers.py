@@ -106,13 +106,16 @@ def column_key(name: str) -> str:
     return name.replace("*", "").replace("_", " ").strip().casefold()
 
 
+P_QUALIFIER = r"raw|adj|adjusted|unadjusted|corrected|holm|bonferroni|fdr|bh|sidak|hochberg|primary|secondary|value"
 P_COLUMN_RE = re.compile(r"^(?:[a-z-]+\s+)*p(?:[\s-]*val(?:ue)?s?)?"
-                         r"(?:\s+for\s+[a-z-]+|\s+(?:trend|interaction|heterogeneity))?$")  # p_trend, p interaction
+                         r"(?:\s+for\s+[a-z-]+|\s+(?:trend|interaction|heterogeneity))?"
+                         rf"(?:\s+(?:{P_QUALIFIER}))*$")  # p_trend, p interaction, p_raw, p_value_holm, p (Holm)
 
 
 def is_p_column(name: str) -> bool:
     """'P', '*P*-value', 'Adjusted P value', 'P value\u2020', 'P for trend' (footnote marks dropped)."""
     key = re.sub(r"[\u2020\u2021\u00a7\u00b6#\^]+|\s*\[[a-z]\]$", "", column_key(name)).strip()
+    key = re.sub(r"\s*\(([a-z\s-]+)\)", r" \1", key).strip()  # 'p (holm)' -> 'p holm'
     return bool(P_COLUMN_RE.match(key))
 
 

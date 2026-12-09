@@ -1,5 +1,9 @@
 # 变更记录
 
+### v1.11.15 (261209)
+
+修复第二次端到端测试(一行安装、在 Obsidian 中新建 RefWright 文献库、用文献库工具检索文献，再一直写到合著者用 DOCX)中发现的问题。`evidence import-obsidian` 注明摘要来自 PMC 全文还是 PubMed 摘要，并把 Claim Strength 和 Limitations 留作 TODO，不再写"未审阅全文"(验证器曾把这句话读成证据不足)。`manuwright check` 只列出未连接文献库的代理。`p_raw`、`p_value_holm`、`pvalue_adj`、`P (Holm)` 等结果列也视为 p 值列。`manuwright citations`・`coverage` 接受 drafts 文件夹。`doctor` 显示 `agy`。告知 Verifier: 只有作者能填写的占位符(`[AUTHOR TO SUPPLY]`: 姓名、单位、资助)不是判定理由；稿件自己标明为事后或计划外的分析不算 constraint 违规(数字照常检查)。
+
 ### v1.11.14 (261209)
 
 修复端到端测试(一行安装后，用合成队列论文从文献检索走到 DOCX；Claude Code 写作，Codex・Antigravity 验证)中发现的问题。`manuwright verify` 现在读取门控台账: 任一产出物的最新记录不是 PASS，或 PASS 之后文件有改动，即为 `gates` FAIL(此前 7 个门控 FAIL 的稿件仍判为 PASS)。draft 配置可检查尚未写完章节的论文(计划、表格)并列出缺失章节。计划门控(对 `drafts/draft_plan.md` 运行 `critical-review --role verifier`)只运行引用 Verifier；所有 Verifier 都被告知未写章节、批准记录、Step 0 和之前的门控记录不是判定理由；格式不符的回复保存为 `<model>.unusable.md`。门控哈希忽略计划的批准勾选，门控后再批准不会使记录过期。新命令 `manuwright build --draft`(供合著者传阅的预览，`_DRAFT_` 文件，非投稿版)和 `manuwright target --journal <id>`。`manuwright bind` 可分别绑定 `均值 (SD)` 单元格中的数字。清单条目可记为 FAIL 或 BLOCKED(显示为未满足，而非无效)。`abbreviations`・`crossrefs` 接受文件夹，且不把结构化摘要的标题当作缩写。术语表不再一律禁止 "equivalence trial"、"non-inferiority trial" 和 "equivalent"。`manuwright init` 把术语表和门控台账模板复制到论文文件夹，论文文件夹的代理规则改为提示 `manuwright` 命令而非 `python -m harness`。提示钩子不再响应后台任务通知。

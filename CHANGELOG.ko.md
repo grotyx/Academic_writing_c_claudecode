@@ -1,5 +1,9 @@
 # 변경 이력
 
+### v1.11.15 (261209)
+
+두 번째 끝-대-끝 시험(한 줄 설치, Obsidian 에 새 RefWright 라이브러리, 라이브러리 도구로 문헌, 이어서 공저자용 DOCX 까지)에서 나온 문제를 고쳤다. `evidence import-obsidian` 이 요약이 PMC 전문에서 왔는지 PubMed 초록에서 왔는지 적고, "전문을 보지 않았다"는 문장 대신 Claim Strength 와 Limitations 를 TODO 로 남긴다(검증기가 그 문장을 근거 부족으로 읽었다). `manuwright check` 는 라이브러리에 연결되지 않은 에이전트만 적는다. `p_raw`, `p_value_holm`, `pvalue_adj`, `P (Holm)` 같은 결과 열도 p 값 열로 본다. `manuwright citations`·`coverage` 가 drafts 폴더를 받는다. `doctor` 가 `agy` 를 보여 준다. Verifier 에게 저자만 채울 수 있는 자리표시자(`[AUTHOR TO SUPPLY]`: 이름·소속·연구비)는 판정 사유가 아니고, 원고가 사후·계획 밖이라고 밝힌 분석은 constraint 위반이 아니라고 알린다(수치는 그대로 검사).
+
 ### v1.11.14 (261209)
 
 끝-대-끝 시험(한 줄 설치 후 가상 코호트 논문을 문헌 검색부터 DOCX 까지, 글은 Claude Code, 검증은 Codex·Antigravity)에서 나온 문제를 고쳤다. `manuwright verify` 가 게이트 원장을 읽는다: 어떤 산출물의 마지막 기록이 PASS 가 아니거나 PASS 뒤에 파일이 바뀌면 `gates` FAIL 이다(전에는 게이트 7개가 FAIL 인 원고가 PASS 로 나왔다). draft 프로필은 섹션을 아직 안 쓴 논문도 검사하고(계획, 표) 빠진 섹션을 알려 준다. 계획 게이트(`drafts/draft_plan.md` 에 `critical-review --role verifier`)는 인용 Verifier 하나만 돌고, 모든 Verifier 에 아직 안 쓴 섹션·승인 기록·Step 0·이전 게이트 기록은 판정 사유가 아니라고 알린다. 형식이 맞지 않는 답은 `<모델>.unusable.md` 로 남는다. 게이트 해시는 계획서의 승인 체크를 무시해, 게이트 뒤에 승인해도 낡은 기록이 되지 않는다. 새 명령 `manuwright build --draft`(공저자 회람용 미리보기, `_DRAFT_` 파일, 제출본 아님)와 `manuwright target --journal <id>`. `manuwright bind` 가 `평균 (SD)` 칸의 숫자를 각각 묶는다. 체크리스트 항목에 FAIL·BLOCKED 를 적을 수 있다(무효가 아니라 미충족으로 표시). `abbreviations`·`crossrefs` 가 폴더를 받고 구조화 초록 머리말을 약어로 보지 않는다. 용어 목록이 "equivalence trial", "non-inferiority trial", "equivalent" 를 일괄 금지하지 않는다. `manuwright init` 이 용어 목록과 게이트 원장 템플릿을 논문 폴더에 복사하고, 논문 폴더의 에이전트 규칙은 `python -m harness` 대신 `manuwright` 명령을 안내한다. 프롬프트 훅은 백그라운드 작업 알림에 반응하지 않는다.

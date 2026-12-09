@@ -1,5 +1,9 @@
 # 変更履歴
 
+### v1.11.15 (261209)
+
+2 回目のエンドツーエンド試験(一行インストール、Obsidian に新しい RefWright ライブラリ、ライブラリのツールで文献、続いて共著者向け DOCX まで)で見つかった問題を修正。`evidence import-obsidian` は要約が PMC 全文と PubMed 抄録のどちらから作られたかを記し、「全文は未確認」という定型文の代わりに Claim Strength と Limitations を TODO として残す(検証者がその文を根拠不足と読んだ)。`manuwright check` はライブラリに接続されていないエージェントだけを示す。`p_raw`、`p_value_holm`、`pvalue_adj`、`P (Holm)` のような結果列も p 値列とみなす。`manuwright citations`・`coverage` は drafts フォルダを受け付ける。`doctor` は `agy` を表示する。Verifier には、著者だけが記入できるプレースホルダー(`[AUTHOR TO SUPPLY]`: 氏名・所属・研究費)は判定理由でなく、原稿が事後・計画外と明記した解析は constraint 違反でない(数値は引き続き検査)と伝える。
+
 ### v1.11.14 (261209)
 
 エンドツーエンド試験(一行インストール後、合成コホート論文を文献検索から DOCX まで。執筆は Claude Code、検証は Codex・Antigravity)で見つかった問題を修正。`manuwright verify` がゲート台帳を読む: いずれかの成果物の最新記録が PASS でない、または PASS 後にファイルが変わった場合は `gates` FAIL(以前は FAIL ゲート 7 件の原稿が PASS になった)。draft プロファイルは未執筆セクションのある論文も検査し(計画、表)、欠けているセクションを示す。計画ゲート(`drafts/draft_plan.md` への `critical-review --role verifier`)は引用 Verifier のみを実行し、すべての Verifier に未執筆セクション・承認記録・Step 0・以前のゲート記録は判定理由でないと伝える。形式の合わない回答は `<model>.unusable.md` として残す。ゲートのハッシュは計画の承認チェックを無視し、ゲート後の承認で記録が古くならない。新コマンド `manuwright build --draft`(共著者向けプレビュー、`_DRAFT_` ファイル、投稿用ではない)と `manuwright target --journal <id>`。`manuwright bind` は `平均 (SD)` セルの各数値を結び付ける。チェックリスト項目に FAIL・BLOCKED を記録できる(無効ではなく未充足として表示)。`abbreviations`・`crossrefs` はフォルダを受け付け、構造化抄録の見出しを略語とみなさない。用語レジストリは "equivalence trial"、"non-inferiority trial"、"equivalent" を一律に禁止しない。`manuwright init` は用語レジストリとゲート台帳テンプレートを論文フォルダにコピーし、論文フォルダのエージェント規則は `python -m harness` ではなく `manuwright` コマンドを案内する。プロンプトフックはバックグラウンドタスクの通知に反応しない。

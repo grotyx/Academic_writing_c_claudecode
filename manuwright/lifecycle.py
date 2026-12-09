@@ -1472,10 +1472,11 @@ def environment_checks(setup=False, only=None):
     # the library every checked agent is registered for (this vault's bridge, node given as a path)
     linked = next((v for v in vaults if agents and all(obsidian.connected(a, v) for a in agents)), None)
     vault = linked or vaults[0]
+    unlinked = [a for a in agents if not linked and not obsidian.connected(a, vault)]
     mcp = (obsidian.read_json(obsidian.bridge(vault).parent / 'data.json') or {}).get('mcpEnabled')
     ok = bool(mcp) and linked is not None
     rows.append((ok, 'Obsidian library', f'{vault}' + ('' if mcp else '; MCP access off')
-                 + ('' if linked or not agents else f'; not connected to {" and ".join(agents)}'),
+                 + ('' if linked or not agents else f'; not connected to {" and ".join(unlinked)}'),
                  None if ok else ('turn on Settings > RefWright > External AI (MCP)' if not mcp else 'manuwright obsidian connect')))
     return rows
 

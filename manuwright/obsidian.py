@@ -613,13 +613,16 @@ def evidence_entry(citekey, note):
         first = {'family': words[-1]} if words else {}
     background, methods, results, conclusions = summary_sections(body)
     design = fm.get('design') or 'not recorded in the Obsidian note'
+    basis = {'pmc-fulltext': 'PMC full text', 'pubmed-abstract': 'PubMed abstract'}.get(
+        str(fm.get('summary_source') or '').strip(), str(fm.get('summary_source') or 'not recorded'))
     return f"""### {first.get('family', citekey)} et al., {year}
 - **Evidence ID:** {evidence_id(citekey)}
 - **Citation:** {citation}
 - **DOI:** {fm.get('DOI', '')}
 - **PMID:** {str(fm.get('PMID', '')).strip('"')}
 - **Source Status:** abstract-only
-- **Imported from:** Obsidian note `{note.name}` (AI summary; verify before relying on it)
+- **Claim Strength:** [TODO: speculative | observed | supported | strong]
+- **Imported from:** Obsidian note `{note.name}` (AI summary of the {basis}; verify before relying on it)
 
 - **Study Design:** {design}
 - **Objective:** {background or 'See abstract.'}
@@ -632,7 +635,7 @@ def evidence_entry(citekey, note):
 - **Key Points:**
   - {conclusions or 'See abstract.'}
 
-- **Limitations:** Summary generated in Obsidian; full text not reviewed in manuwright.
+- **Limitations:** [TODO: the study's limitations, from the paper]
 - **Relevance:** Imported for this manuscript; state the citation purpose in drafts/draft_plan.md.
 
 ---
