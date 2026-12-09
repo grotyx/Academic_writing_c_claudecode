@@ -36,7 +36,7 @@ def test_verify_reads_the_gate_ledgers(project):
     assert rows['gates']['status'] == 'FAIL' and '05_results.md is FAIL' in rows['gates']['detail']
     ledger(root, 'drafts/05_results.md', 'PASS', digest(results))
     assert verify(project)['status'] == 'PASS'
-    results.write_text(results.read_text() + '\nEdited after the gate.\n')  # a PASS for an older text
+    results.write_text(results.read_text(encoding='utf-8') + '\nEdited after the gate.\n', encoding='utf-8')  # a PASS for an older text
     rows = {c['check']: c for c in verify(project)['checks']}
     assert 'changed since its PASS' in rows['gates']['detail']
 
@@ -45,9 +45,9 @@ def test_ticking_the_approval_box_does_not_make_the_plan_gate_stale(tmp_path):
     gate = load('check_gate')
     plan = put(tmp_path / 'draft_plan.md', '# Plan\n\nClaim -> [EVID:a]\n\n- [ ] 사용자 승인 완료\n')
     before = gate.sha256_file(plan)
-    plan.write_text(plan.read_text().replace('- [ ]', '- [x]'))   # what `manuwright approve` does
+    plan.write_text(plan.read_text(encoding='utf-8').replace('- [ ]', '- [x]'), encoding='utf-8')   # what `manuwright approve` does
     assert gate.sha256_file(plan) == before
-    plan.write_text(plan.read_text() + 'A new claim.\n')
+    plan.write_text(plan.read_text(encoding='utf-8') + 'A new claim.\n', encoding='utf-8')
     assert gate.sha256_file(plan) != before
 
 
@@ -83,21 +83,21 @@ def test_an_unusable_reply_is_kept_for_reading(tmp_path, monkeypatch):
                         + [a for n in files if n != '05_results.md' for a in ('--context', str(tmp_path / n))])
     assert cr.main() == 1
     kept = list((tmp_path / 'out').glob('*/*.unusable.md'))
-    assert kept and kept[0].read_text() == 'I cannot comply.'
+    assert kept and kept[0].read_text(encoding='utf-8') == 'I cannot comply.'
 
 
 def test_a_draft_build_is_a_preview_whatever_the_checks_say(project):
     out = build(project, draft=True)          # no reviews, no sign-off
     names = sorted(p.name for p in out.iterdir())
     assert out.name.startswith('draft_') and any(n.startswith('manuscript_DRAFT_') and n.endswith('.docx') for n in names)
-    assert json.loads((out / 'build.json').read_text())['preview'] is True
+    assert json.loads((out / 'build.json').read_text(encoding='utf-8'))['preview'] is True
     with pytest.raises(ValueError, match='submission verification'):
         build(project)
 
 
 def test_an_unmet_checklist_item_is_reported_not_rejected(project):
     path = project.parent / 'review/checklist.json'
-    data = json.loads(path.read_text())
+    data = json.loads(path.read_text(encoding='utf-8'))
     data['items'].append({'id': '6b', 'status': 'FAIL', 'reason': 'matching not described'})
     put(path, data)
     from harness.project import completion_problem
@@ -111,7 +111,7 @@ def test_a_number_inside_a_mean_sd_cell_can_be_bound(project):
     put(root / 'review/bindings_overrides.json', {'tables': {'results/table.csv': {
         'timepoint': '12 months', 'population': 'all', 'comparison': 'none', 'unit': 'points'}}})
     bind = load('bind_results')
-    config = json.loads(project.read_text())
+    config = json.loads(project.read_text(encoding='utf-8'))
     proposal = bind.propose(root, config)
     assert len(proposal['bindings']) == 2 and not proposal['report']['unbound']
     assert sorted(r['source'].get('part') for r in proposal['results']) == [1, 2]
@@ -141,7 +141,7 @@ def test_target_sets_the_journal_without_questions(tmp_path, monkeypatch, capsys
     manifest = put(tmp_path / 'project.json', {'schema_version': 1, 'paper_id': 'p'})
     monkeypatch.setattr(lifecycle.sys.stdin, 'isatty', lambda: False)
     assert lifecycle.target(ENGINE, ['--project', str(manifest), '--journal', 'spine-j']) == 0
-    assert json.loads(manifest.read_text())['journal'] == 'spine-j'
+    assert json.loads(manifest.read_text(encoding='utf-8'))['journal'] == 'spine-j'
     assert lifecycle.target(ENGINE, ['--project', str(manifest), '--journal', 'nope']) == 2
 
 
@@ -152,8 +152,8 @@ def test_a_new_paper_has_its_registry_and_ledger_template(tmp_path, monkeypatch)
     assert lifecycle.init(ENGINE, [str(tmp_path / 'paper')]) == 0
     paper = tmp_path / 'paper'
     assert (paper / 'review/gates/_TEMPLATE.GATE.md').is_file() and (paper / 'Style/terminology.md').is_file()
-    assert json.loads((paper / 'project.json').read_text())['terminology'] == 'Style/terminology.md'
-    assert 'manuwright target --journal' in (paper / 'CLAUDE.md').read_text()
+    assert json.loads((paper / 'project.json').read_text(encoding='utf-8'))['terminology'] == 'Style/terminology.md'
+    assert 'manuwright target --journal' in (paper / 'CLAUDE.md').read_text(encoding='utf-8')
 
 
 def test_a_background_notification_is_not_the_authors_request():
