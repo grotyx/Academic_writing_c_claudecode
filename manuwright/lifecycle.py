@@ -762,6 +762,8 @@ def target(engine, args, ask=input):
         spec.loader.exec_module(styles)
         index = args.index('--journal') + 1
         name = args[index] if index < len(args) else ''
+        by_label = {v['label'].casefold(): k for k, v in styles.STYLES.items()}  # "The Spine Journal" -> spine-j
+        name = by_label.get(name.strip().casefold(), name)
         if name != 'none' and name not in styles.STYLES:
             print(f'manuwright target: unknown journal {name!r}. Known: '
                   + ', '.join(f"{k} ({v['label']})" for k, v in styles.STYLES.items()) + ', or none', file=sys.stderr)

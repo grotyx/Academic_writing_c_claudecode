@@ -225,16 +225,55 @@ TERMINOLOGY = DOCS.parent / "Style" / "terminology.md"
 GATE_KEYS = {"constraint", "citation", "numbers", "logic"}
 
 
+def sibling(name: str):
+    """A checker in this folder (scripts/<name>.py), imported once."""
+    if str(Path(__file__).resolve().parent) not in sys.path:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+    return __import__(name)
+
+
+def paper_root(target: Path) -> Path | None:
+    return next((root for root in target.resolve().parents if (root / "project.json").is_file()), None)
+
+
 def terminology_for(target: Path) -> Path:
     """The paper's wording registry (project.json "terminology", else Style/terminology.md); the engine's when none."""
-    for root in target.resolve().parents:
-        if (root / "project.json").is_file():
-            if str(Path(__file__).resolve().parent) not in sys.path:
-                sys.path.insert(0, str(Path(__file__).resolve().parent))
-            import library_sync  # noqa: E402  (same resolver the lint and the library use)
-            registry = library_sync.paper_terminology(root)
-            return registry if registry and registry.is_file() else TERMINOLOGY
-    return TERMINOLOGY
+    root = paper_root(target)
+    if root is None:
+        return TERMINOLOGY
+    registry = sibling("library_sync").paper_terminology(root)  # same resolver the lint and the library use
+    return registry if registry and registry.is_file() else TERMINOLOGY
+
+
+def method_sources(target: Path) -> list[Path]:
+    """Methods and Results claim software, versions and analysis steps: the analysis scripts and the environment
+    lock let the verifiers check them (without them those claims can only be NOT_ENOUGH_INFORMATION)."""
+    root = paper_root(target)
+    if root is None or not re.search(r"method|result", target.name, re.I):
+        return []
+    files = sibling("check_gate").paths.files
+    lock = root / "data" / "environment.lock.txt"
+    return files(root / "data" / "py", ".py") + ([lock] if lock.is_file() and not lock.is_symlink() else [])
+
+
+def ledger_entry(artifact: Path, results: dict, expected: set, earlier_runs: int) -> str:
+    """A gate ledger block from these verdicts: a check is PASS only when every model says PASS. round counts the
+    earlier runs on this artifact in the same --out folder (0 = the first verdict)."""
+    gate = sibling("check_gate")
+    verdicts = {key: [] for key in sorted(expected)}
+    for text in results.values():
+        for block in re.split(r"^---\s*$", text, flags=re.M):
+            key = re.search(r"^\s*gate_check_key:\s*([a-z_]+)", block, re.M)
+            status = re.search(r"^\s*status:\s*(PASS|FAIL)\b", block, re.M)
+            if key and status and key.group(1) in verdicts:
+                verdicts[key.group(1)].append(status.group(1))
+    checks = {k: "PASS" if v and all(x == "PASS" for x in v) else "FAIL" for k, v in verdicts.items()}
+    overall = "PASS" if all(v == "PASS" for v in checks.values()) else "FAIL"
+    lines = [f"artifact: {artifact.as_posix()}", f"status: {overall}", "checks:"]
+    lines += [f"  {k}: {v}" for k, v in checks.items()]
+    lines += ["provenance:", f"  artifact: {gate.sha256_file(artifact)}", f"round: {earlier_runs}",
+              "verifier_model: " + ", ".join(results), f"timestamp: {datetime.now(timezone.utc).isoformat()}"]
+    return "```yaml\n" + "\n".join(lines) + "\n```\n"
 
 
 def is_plan(target: Path) -> bool:
@@ -489,6 +528,8 @@ def main() -> int:
             registry = terminology_for(args.target)
             contexts += RULE_SOURCES + ([registry] if registry.is_file()
                                         and "terminology.md" not in [c.name for c in contexts] else [])
+            given = {c.resolve() for c in contexts}
+            contexts += [p for p in method_sources(args.target) if p.resolve() not in given]
     for path in contexts:
         content_bytes = path.read_bytes()
         content = content_bytes.decode("utf-8")
@@ -525,6 +566,11 @@ def main() -> int:
             (run_dir / name).write_text(text, encoding="utf-8")
 
         (run_dir / "run.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        if args.role == "verifier" and len(results) == len(models):  # ready to append to review/gates/<phase>.GATE.md
+            earlier = sum(1 for d in args.out.iterdir() if d.is_dir() and d != run_dir and (d / "run.json").is_file())
+            entry = ledger_entry(args.target, results, expected, earlier)
+            (run_dir / "gate_entry.md").write_text(entry, encoding="utf-8")
+            print(f"gate ledger entry: {run_dir / 'gate_entry.md'} (append it to the phase ledger as it is)", file=sys.stderr)
 
     print(json.dumps(results, ensure_ascii=False, indent=2))
     print(json.dumps(manifest, ensure_ascii=False), file=sys.stderr)

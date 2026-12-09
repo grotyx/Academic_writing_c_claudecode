@@ -31,6 +31,11 @@ A gate verifies the artifact's text against the supplied sources, nothing else:
 - An analysis the manuscript itself labels as not in the plan (post hoc, exploratory, a deviation from
   the analysis plan) is not a constraint finding; its numbers and wording are still checked. An
   unplanned analysis presented as planned is a finding.
+- Numbers from this study come only from the supplied results CSVs and tables. A number the sentence
+  attributes to a cited study (`[EVID:id]`) is checked against that study's entry in evidence.md, not
+  against the results.
+- A term the terminology registry forbids is not a finding inside a sentence that names a cited study's own
+  term with its citation, or where the draft plan records an exception for it.
 - A finding names a sentence of the artifact and the source it contradicts or exceeds.
 
 ## Common Output Schema

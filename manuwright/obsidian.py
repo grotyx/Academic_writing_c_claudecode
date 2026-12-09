@@ -562,9 +562,15 @@ def author_list(fm):
     return out
 
 
+def initials(given):
+    """Vancouver initials: 'Bao Zhen' -> BZ, and PubMed's own initials stay whole ('BZ', 'B.Z.', 'EJJ')."""
+    parts = given.replace('-', ' ').replace('.', ' ').split()
+    return ''.join(x if x.isalpha() and x.isupper() and len(x) <= 4 else x[0] for x in parts)
+
+
 def csl_citation(fm):
     fm = dict(fm, author=author_list(fm))
-    names = [(a.get('family') or a.get('literal', '')) + (' ' + ''.join(p[0] for p in a.get('given', '').replace('-', ' ').split()) if a.get('given') else '')
+    names = [(a.get('family') or a.get('literal', '')) + (' ' + initials(a['given']) if a.get('given') else '')
              for a in fm.get('author') or [] if isinstance(a, dict)]
     authors = ', '.join(names[:6]) + (', et al' if len(names) > 6 else '')
     year = str(((fm.get('issued') or {}).get('date-parts') or [['']])[0][0])
@@ -622,7 +628,7 @@ def evidence_entry(citekey, note):
 - **PMID:** {str(fm.get('PMID', '')).strip('"')}
 - **Source Status:** abstract-only
 - **Claim Strength:** [TODO: speculative | observed | supported | strong]
-- **Imported from:** Obsidian note `{note.name}` (AI summary of the {basis}; verify before relying on it)
+- **Imported from:** Obsidian note `{note.name}` (AI summary of the {basis}; verify before relying on it; Source Status stays abstract-only until a person reads the full text, then full-text-reviewed)
 
 - **Study Design:** {design}
 - **Objective:** {background or 'See abstract.'}

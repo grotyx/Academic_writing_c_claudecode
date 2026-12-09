@@ -288,7 +288,8 @@ def main(argv: list[str] | None = None) -> int:
         sys.stdout.reconfigure(encoding='utf-8')
     except Exception:
         pass
-    parser = argparse.ArgumentParser(prog='manuwright bind', description='Propose result bindings from results/*.csv.')
+    parser = argparse.ArgumentParser(prog='manuwright bind', description=__doc__,  # the overrides format and an example
+                                     formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('--project', help='project.json (default: the paper folder you are in)')
     parser.add_argument('--write', action='store_true', help='write review/result_bindings.json')
     args = parser.parse_args(argv)

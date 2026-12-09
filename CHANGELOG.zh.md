@@ -1,5 +1,17 @@
 # 变更记录
 
+### v1.11.18 (261209)
+
+第三次端到端测试(v1.11.17,写作 Claude Sonnet,验证 Codex gpt-6.1-terra 和 Antigravity gemini-4-neon-low)发现的修复。
+- `manuwright build --draft` 命令也只用已写好的章节生成预览(v1.11.17 只修了函数)。
+- 从文献库导入的条目保留 PubMed 的完整首字母(`Chin BZ`,而不是 `Chin B`),并说明在有人读过全文之前 Source Status 保持 abstract-only。
+- 关卡 `round` 表示修改并重新验证的次数(0 = 第一次判定)。超过 2 时,`verify` 也像 `manuwright gate` 一样判为不通过,除非条目记录了作者本人的 `author_decision:`。
+- `gate --cross-check numbers` 应用论文的 `numeric_exemptions` 和 `numeric_allow`,不再与 `verify` 的判定矛盾。
+- 清单中只剩 BLOCKED 项(如资助等作者信息)时为 BLOCKED 而不是 FAIL,并列出剩余项的名称。
+- `critical-review --role verifier --out` 生成可直接追加到台账的 `gate_entry.md`;Methods 和 Results 的验证还会附上 `data/py/*.py` 和 `data/environment.lock.txt`。验证者提示: 被引研究的数字对照 evidence.md 检查,被引研究自己的术语不算问题。
+- 数字检查把时间点表述("at 12 months"、表头 `| 12 months |`)和量表范围("VAS, 0 to 10")视为标签而不是结果。
+- `manuwright target --journal` 接受期刊名称("The Spine Journal");`check_abstract` 接受含表格的 drafts 文件夹;`bind --help` 显示手动绑定格式;`run` 的帮助说明脚本必须是论文内的文件。
+
 ### v1.11.17 (261209)
 
 v1.11.14-v1.11.16 代码审查发现的修复。

@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import importlib.util
 import re
 from pathlib import Path
@@ -154,6 +155,12 @@ def run_live_check(
         rd = resolve(results_dir) if results_dir else base / "results"
         if not rd.is_dir():  # a missing source cannot support a live PASS, even for prose without numbers
             raise FileNotFoundError(f"results directory not found: {rd}")
+        manifest = base / "project.json"  # the same exemptions `manuwright verify` applies
+        config = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
+        exempt = {paths.key(name) for name in (config.get("numeric_exemptions") or {})}
+        if paths.key(str(art.relative_to(base) if art.is_relative_to(base) else art)) in exempt:
+            return True  # the project exempts this file from number checking, with a reason
+        module.select_manifest(base, config.get("numeric_allow", []))
         return module.check_numbers([art], results_dir=rd).passed
     if label == "revision_claims":
         module = _load_sibling("check_revision_claims")
@@ -254,6 +261,23 @@ def phase_code_from_path(gate_path: Path) -> str:
     else:
         stem = gate_path.stem
     return normalize_key(stem).upper()
+
+
+def round_problem(entry: GateEntry, max_round: int = 2) -> str | None:
+    """Rule 9 counts fix/re-verify attempts (0 = the first verdict). Past max_round the author decides, and the
+    entry records that decision in author_decision: (never written by an agent on its own)."""
+    raw = entry.fields.get("round", "")
+    if not raw:
+        return None
+    try:
+        number = int(raw)
+    except ValueError:
+        number = -1
+    if number < 0:
+        return f"round must be a whole number of 0 or more: {raw}"
+    if number > max_round and not entry.fields.get("author_decision", "").strip():
+        return f"round {number} exceeds max {max_round} with no author_decision"
+    return None
 
 
 def positive_round(value: str) -> int:
@@ -380,23 +404,11 @@ def check_gate(
                 )
             )
 
-    raw_round = entry.fields.get("round", "")
-    try:
-        round_number = int(raw_round)
-    except ValueError:
-        round_number = None
-    if raw_round and (round_number is None or round_number < 1):
-        failures.append(GateIssue(gate_path, "round", f"round must be a whole number of 1 or more: {raw_round}",
-                                  "Record round as 1, 2, ... (the fix/re-verify attempt number)."))
-    elif round_number is not None and round_number > max_round:
-        failures.append(
-            GateIssue(
-                gate_path,
-                "round",
-                f"round {round_number} exceeds max {max_round}",
-                "Escalate to the user after the allowed fix/re-verify attempts.",
-            )
-        )
+    problem = round_problem(entry, max_round)
+    if problem:
+        failures.append(GateIssue(gate_path, "round", problem,
+                                  "round counts fix/re-verify attempts: 0 is the first verdict, then 1, 2. Past the "
+                                  "limit, ask the author; only the author's own decision goes in author_decision:."))
 
     for required_check in required_checks or []:
         check_key = normalize_key(required_check)

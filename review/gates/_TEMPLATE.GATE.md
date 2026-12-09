@@ -33,7 +33,7 @@ provenance:               # sha256 of the state this PASS was earned against
   artifact: 0d6f...e3a1   # python scripts/check_gate.py --compute-hash drafts/05_results.md
   evidence: 7b2c...90ff   # sha256 of knowledge/evidence.md at verify time
   results: a14e...c8d2    # sha256 of the results CSV the numbers were traced to
-round: 2                  # max 2 fix/re-verify attempts
+round: 2                  # fix/re-verify attempts: 0 = first verdict, max 2; past 2 only with author_decision: (the author's own words)
 blocking_failures: none
 verifier_model: opus       # the model that verified, e.g. codex:gpt-6.2-sol (critical-review --role verifier)
 timestamp: 2026-06-18T10:30:00+09:00

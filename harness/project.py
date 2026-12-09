@@ -171,6 +171,9 @@ def gate_problem(root, config):
         if status != 'PASS':
             problems.append(f'{artifact} is {status or "unrecorded"} ({ledger})')
             continue
+        if gate.round_problem(entry):  # the same limit `manuwright gate` applies
+            problems.append(f'{artifact}: {gate.round_problem(entry)} ({ledger})')
+            continue
         recorded = entry.provenance.get('artifact', '').strip().removeprefix('sha256:').lower()
         target = inside(root, artifact)
         if recorded and target.is_file() and not gate.hash_is_current(target, recorded):
@@ -316,7 +319,8 @@ def completion_problem(key, value):
             if not str(item.get('reason') or '').strip():
                 return f'checklist item {ident}: NOT_APPLICABLE requires a reason'
         elif item.get('status') in ('FAIL', 'BLOCKED'):  # an honest "not met yet": valid, but not submittable
-            open_items.append(f"{ident} {item['status']}")
+            what = str(item.get('item') or item.get('title') or item.get('reason') or '').strip()
+            open_items.append(f"{ident} {item['status']}" + (f' ({what[:80]})' if what else ''))
         else:
             return f'checklist item {ident}: status must be PASS, NOT_APPLICABLE, FAIL or BLOCKED'
     return 'checklist: not met yet: ' + ', '.join(open_items) if open_items else None
@@ -606,7 +610,12 @@ def verify(path, profile='draft'):
             if blocked:
                 raise ValueError(' | '.join(blocked))
         run('ai_disclosure', ai_disclosure)
-        run('reporting_checklist', lambda: required_json('checklist'))
+        def reporting_checklist():  # items only the author can settle (funding, setting) are BLOCKED, not FAIL
+            problem = required_json('checklist')
+            if problem and problem.startswith('checklist: not met yet:') and ' FAIL' not in problem:
+                raise ValueError(problem)
+            return problem
+        run('reporting_checklist', reporting_checklist)
         def docx_build():  # what would stop `manuwright build` after this PASS and the signoff
             from .build import build_problems
             problems = build_problems(root, config)

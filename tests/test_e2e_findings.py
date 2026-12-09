@@ -101,7 +101,7 @@ def test_an_unmet_checklist_item_is_reported_not_rejected(project):
     data['items'].append({'id': '6b', 'status': 'FAIL', 'reason': 'matching not described'})
     put(path, data)
     from harness.project import completion_problem
-    assert completion_problem('checklist', data) == 'checklist: not met yet: 6b FAIL'
+    assert completion_problem('checklist', data) == 'checklist: not met yet: 6b FAIL (matching not described)'
 
 
 def test_a_number_inside_a_mean_sd_cell_can_be_bound(project):

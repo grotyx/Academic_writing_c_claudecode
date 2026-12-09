@@ -97,9 +97,10 @@ Writing and review (in chat you can simply ask: "서론 써줘", "과장 표현 
   guide [name ...]           list the engine guides the rules cite as docs/<name>.md, or print them
   update [--check|--to X.Y.Z|--auto|--no-agents]   install a release, then refresh the agent adapters; --auto = daily check for hooks/shells
   setup                      one interactive pass: models, reviewers, updates, Obsidian
-  target [--journal ID|none] [--project PATH]  this paper's target journal (reference format) and Word style; --journal sets it without questions
+  target [--journal ID|NAME|none] [--project PATH]  this paper's target journal (reference format) and Word style; --journal sets it without questions
   env [--project PATH]       this paper's own analysis Python (pandas, scipy, statsmodels) via uv
   run <script.py> [args]     run an analysis script with that environment, from the paper folder
+                             (a script file inside the paper, e.g. data/py/; not stdin or a file outside it)
   library [docx|profile|writing ...]   your Word styles/templates, team profile, writing style
   models                     recommended reviewer model sets (OpenRouter, opencode) with live price check
   config [set|unset <key> ...]         settings: auto-update, main-model, review.reviewers,

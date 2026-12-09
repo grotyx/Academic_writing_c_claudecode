@@ -258,6 +258,21 @@ def is_structural_number(
     if re.match(r"-(?:year|month|week|day|hour|min(?:ute)?|second)s?\b", after, flags=re.IGNORECASE):
         return True
 
+    # A time point named as one ("at 12 months", "after 2 years", a table header cell "| 12 months |") labels when
+    # something was measured. "Follow-up was 24 months" or "18 years or older" stay checked.
+    if (re.search(r"(?:\b(?:at|after|by)|\|)\s*$", before, flags=re.IGNORECASE)
+            and re.match(r"\s*(?:years?|months?|weeks?|days?|hours?)\b", after, flags=re.IGNORECASE)):
+        return True
+
+    # A score's range ("VAS, 0 to 10", "ODI (0-100)", "scored from 0 to 4") describes the instrument.
+    scale_end = r"(?:4|5|7|10|24|50|100)"
+    near_scale = re.search(r"(?:\(|\b(?:scale|score[sd]?|range[sd]?|VAS|NRS|ODI)\b)[^.;()]{0,30}$", before, re.IGNORECASE)
+    if token == "0" and near_scale and re.match(r"\s*(?:to|[-\u2013])\s*" + scale_end + r"\b", after):
+        return True
+    if re.search(r"\b0\s*(?:to|[-\u2013])\s*$", before) and re.fullmatch(scale_end, token) and \
+            re.search(r"(?:\(|\b(?:scale|score[sd]?|range[sd]?|VAS|NRS|ODI)\b)[^.;()]{0,30}\b0\s*(?:to|[-\u2013])\s*$", before, re.IGNORECASE):
+        return True
+
     if STRUCTURAL_LABEL_RE.search(before):
         return True
     for listed in REFERENCE_LIST_RE.finditer(line):  # "Tables 1 and 2", "Figures 1-3"

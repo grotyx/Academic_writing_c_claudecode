@@ -1,4 +1,4 @@
-# Verification Protocol (검증 하네스) (v0.4.8)
+# Verification Protocol (검증 하네스) (v0.4.9)
 
 > v1.7.0 update: Use `docs/harness_guide.md` for shared profiles. Artifact provenance and cross-check paths must resolve to the declared artifact. Missing required submission reviews are BLOCKED. Plan approvals bind exact content; checker and dependency changes invalidate reviews.
 
@@ -125,7 +125,8 @@ Draft 게이트는 네 개의 Verifier(Constraint / Citation / Data / Logic)를 
 4. **Fix loop** — 하나라도 FAIL이면 산출물을 수정하고 2단계로 돌아간다.
    - **수정 우선순위: Constraint(명세) 위반 먼저.** 명세 위반을 고치면 섹션이 재작성되어 다른 지적이 무의미해질 수 있으므로, 품질·문체 손질보다 명세 적합을 먼저 맞춘다.
    - 산출물이 바뀌었으므로 **이전 PASS를 모두 폐기하고 필요한 Verifier 전체를 재실행**한다(부분 재검증 금지). `provenance` 해시도 새로 기록한다.
-5. **상한** — Fix→re-verify는 **최대 2회(N=2)**. 2회 후에도 FAIL이면 멈추고 게이트 원장에 `status: FAIL`을 기록한 뒤 사용자에게 미해결 지적사항만 보고한다(에스컬레이션).
+5. **상한** — Fix→re-verify는 **최대 2회(N=2)**. 원장의 `round` 는 수정·재검증 횟수다(0 = 첫 판정). 2회 후에도 FAIL이면 멈추고 게이트 원장에 `status: FAIL`을 기록한 뒤 사용자에게 미해결 지적사항만 보고한다(에스컬레이션). 저자가 더 고쳐 보라고 결정하면 그 말을 `author_decision:` 에 적는다. 이 기록 없이 `round` 3 이상인 PASS 는 `gate` 와 `verify` 모두 통과시키지 않는다. 에이전트가 스스로 `author_decision` 을 쓰지 않는다.
+6. **원장 기록** — `critical-review --role verifier --out review/verifier/<섹션>` 이 판정 옆에 `gate_entry.md`(모든 모델이 PASS 일 때만 PASS, 산출물 해시, `round`)를 만든다. 그대로 원장에 붙인다. Methods·Results 검증에는 `data/py/*.py` 와 `data/environment.lock.txt` 가 자동으로 함께 간다.
 
 ### 3.2 Verifier 판정 출력 형식
 

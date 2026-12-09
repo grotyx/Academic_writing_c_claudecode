@@ -1,5 +1,17 @@
 # 변경 이력
 
+### v1.11.18 (261209)
+
+세 번째 끝-대-끝 시험(v1.11.17, 작성 Claude Sonnet, 검증 Codex gpt-6.1-terra 와 Antigravity gemini-4-neon-low)에서 나온 수정.
+- `manuwright build --draft` 명령도 쓴 섹션만으로 미리보기를 만든다(v1.11.17 은 함수만 고쳤다).
+- 라이브러리에서 가져온 항목이 PubMed 이니셜을 그대로 둔다(`Chin B` 가 아니라 `Chin BZ`). Source Status 는 사람이 전문을 읽을 때까지 abstract-only 로 남는다고 적는다.
+- 게이트 `round` 는 수정·재검증 횟수다(0 = 첫 판정). 2 를 넘으면 `verify` 도 `manuwright gate` 처럼 불통과시킨다. 저자 자신의 `author_decision:` 이 적혀 있으면 예외.
+- `gate --cross-check numbers` 가 논문의 `numeric_exemptions`·`numeric_allow` 를 적용해 `verify` 와 판정이 어긋나지 않는다.
+- 체크리스트에 BLOCKED 항목(연구비 같은 저자 정보)만 남으면 FAIL 이 아니라 BLOCKED 이고, 남은 항목을 이름과 함께 보여 준다.
+- `critical-review --role verifier --out` 이 원장에 그대로 붙일 `gate_entry.md` 를 만든다. Methods·Results 검증에는 `data/py/*.py` 와 `data/environment.lock.txt` 가 함께 간다. 검증기 지시: 인용 논문의 수치는 evidence.md 와 대조하고, 인용 논문 자신의 용어는 지적하지 않는다.
+- 숫자 검사는 시점 표현("at 12 months", 표 머리글 `| 12 months |`)과 척도 범위("VAS, 0 to 10")를 결과가 아닌 표지로 본다.
+- `manuwright target --journal` 이 저널 이름("The Spine Journal")을 받는다. `check_abstract` 가 drafts 폴더(표 포함)를 받는다. `bind --help` 가 수동 연결 형식을 보여 주고, `run` 도움말은 스크립트가 논문 안의 파일이어야 한다고 알려 준다.
+
 ### v1.11.17 (261209)
 
 v1.11.14-v1.11.16 코드 리뷰에서 나온 수정.

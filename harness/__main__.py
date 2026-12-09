@@ -172,7 +172,9 @@ def main():
                   'sha256':digest(plan),'recorded_at':datetime.now(timezone.utc).isoformat()}
             write_json(plan.with_suffix('.approval.json'),data)
         else:
-            path,config=load_project(args.project,missing_ok=args.command=='status' or (args.command=='verify' and args.profile=='draft'));root=path.parent
+            path,config=load_project(args.project,missing_ok=args.command=='status' or (args.command=='verify' and args.profile=='draft')
+                                     or (args.command=='build' and args.draft))  # a preview holds what is written
+            root=path.parent
             if args.command=='status':
                 state=inside(root,config.get('state','review/state.json'))
                 # a new paper lists sections it has not written yet: report them instead of failing

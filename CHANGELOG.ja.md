@@ -1,5 +1,17 @@
 # 変更履歴
 
+### v1.11.18 (261209)
+
+3 回目のエンドツーエンド試験(v1.11.17、執筆 Claude Sonnet、検証 Codex gpt-6.1-terra と Antigravity gemini-4-neon-low)で見つかった修正。
+- `manuwright build --draft` コマンドでも書いたセクションだけでプレビューを作る(v1.11.17 は関数だけを直していた)。
+- ライブラリから取り込んだ項目は PubMed のイニシャルをそのまま保つ(`Chin B` ではなく `Chin BZ`)。Source Status は人が全文を読むまで abstract-only のままだと記す。
+- ゲートの `round` は修正・再検証の回数(0 = 最初の判定)。2 を超えると `verify` も `manuwright gate` と同じく不合格にする。著者自身の `author_decision:` があれば例外。
+- `gate --cross-check numbers` は論文の `numeric_exemptions`・`numeric_allow` を適用し、`verify` と判定が食い違わない。
+- チェックリストに BLOCKED 項目(研究費など著者の情報)だけが残る場合は FAIL ではなく BLOCKED になり、残る項目を名前付きで示す。
+- `critical-review --role verifier --out` が台帳にそのまま貼れる `gate_entry.md` を作る。Methods・Results の検証には `data/py/*.py` と `data/environment.lock.txt` も送る。検証者への指示: 引用論文の数値は evidence.md と照合し、引用論文自身の用語は指摘しない。
+- 数値チェックは時点の表現("at 12 months"、表見出し `| 12 months |`)と尺度の範囲("VAS, 0 to 10")を結果ではなくラベルとみなす。
+- `manuwright target --journal` は雑誌名("The Spine Journal")を受け付ける。`check_abstract` は表を含む drafts フォルダを受け付ける。`bind --help` は手動対応付けの形式を示し、`run` のヘルプはスクリプトが論文内のファイルである必要を説明する。
+
 ### v1.11.17 (261209)
 
 v1.11.14-v1.11.16 のコードレビューで見つかった修正。

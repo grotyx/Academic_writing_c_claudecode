@@ -1,5 +1,17 @@
 # Changelog
 
+### v1.11.18 (261209)
+
+Fixes from the third end-to-end run (v1.11.17, Claude Sonnet writing, Codex gpt-6.1-terra and Antigravity gemini-4-neon-low verifying).
+- `manuwright build --draft` makes the preview from the written sections from the command line too (v1.11.17 fixed only the function).
+- Imported library entries keep PubMed's initials whole (`Chin BZ`, not `Chin B`) and say that Source Status stays abstract-only until a person reads the full text.
+- Gate `round` counts fix/re-verify attempts (0 = first verdict). Past 2, `verify` now fails the entry as `manuwright gate` does, unless the entry records the author's own `author_decision:`.
+- `gate --cross-check numbers` applies the paper's `numeric_exemptions` and `numeric_allow`, so it no longer contradicts `verify`.
+- A checklist with only BLOCKED items (author facts such as funding) is BLOCKED, not FAIL, and open items are listed with their names.
+- `critical-review --role verifier --out` writes `gate_entry.md`, a ledger block ready to append; Methods and Results verifiers also get `data/py/*.py` and `data/environment.lock.txt`. The verifier prompt checks numbers attributed to cited studies against evidence.md and lets a cited study's own term stand.
+- Number checks treat named time points ("at 12 months", a `| 12 months |` header) and score ranges ("VAS, 0 to 10") as labels, not results.
+- `manuwright target --journal` takes the journal name ("The Spine Journal"); `check_abstract` takes a drafts folder with its tables; `bind --help` shows the overrides format; `run` help says the script must be a file in the paper.
+
 ### v1.11.17 (261209)
 
 Fixes from the code review of v1.11.14-v1.11.16.

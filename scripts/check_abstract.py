@@ -24,6 +24,8 @@ from __future__ import annotations
 
 import argparse
 import importlib.util
+import re
+import sys
 from decimal import ROUND_HALF_EVEN, ROUND_HALF_UP, Decimal, InvalidOperation, localcontext
 from pathlib import Path
 from typing import NamedTuple
@@ -133,7 +135,7 @@ def format_result(result: AbstractCheckResult, abstract_path: Path) -> str:
                 "---",
                 f"number: {issue.number} (abstract line {issue.line})",
                 f"context: {issue.context}",
-                "reason: not found anywhere in the body sections",
+                "reason: not found in the body sections or tables given (pass the drafts folder to include the tables)",
                 "required_action: align the abstract with the body, or add the value to the body",
             ]
         )
@@ -154,7 +156,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
         "body",
         nargs="+",
         type=Path,
-        help="Body section files (e.g. drafts/04_methods.md drafts/05_results.md and tables).",
+        help="Body files, or a drafts folder: its numbered sections and table_*.md (the abstract itself is skipped).",
     )
     parser.add_argument(
         "--include-p-values",
@@ -165,8 +167,19 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
-    args = build_arg_parser().parse_args()
-    result = check_abstract(args.abstract, args.body, include_p_values=args.include_p_values)
+    parser = build_arg_parser()
+    args = parser.parse_args()
+    root = str(Path(__file__).resolve().parents[1])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from harness.paths import files
+    body = []
+    for item in args.body:  # a folder: its sections and tables, links skipped (harness.paths)
+        body += [f for f in files(item, ".md", recursive=False) if re.match(r"(\d\d_|table_)", f.name)
+                 and f.resolve() != args.abstract.resolve()] if item.is_dir() else [item]
+    if not body:
+        parser.error("no body files given")
+    result = check_abstract(args.abstract, body, include_p_values=args.include_p_values)
     print(format_result(result, args.abstract))
     return 0 if result.passed else 1
 
