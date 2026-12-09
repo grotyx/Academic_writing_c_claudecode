@@ -2,6 +2,7 @@
 import json
 import subprocess
 import sys
+from pathlib import Path
 from unittest.mock import patch
 
 from harness.__main__ import main
@@ -174,3 +175,16 @@ def test_verifiers_get_the_analysis_of_their_own_paper(tmp_path):
     put(root / 'data/p2/py/other.py', 'print(2)\n')
     methods = put(root / 'drafts/p4/04_methods.md', 'We used Python.\n')
     assert set(load('critical_review').method_sources(methods)) == {script, lock}
+
+
+def test_a_vault_path_in_either_unicode_form_is_the_same_vault(tmp_path, monkeypatch):
+    import unicodedata
+    sys.path.insert(0, str(ENGINE))
+    from manuwright import obsidian
+    vault = tmp_path / '개인' / 'vault'
+    config = tmp_path / 'opencode.json'
+    monkeypatch.setattr(obsidian, 'opencode_config', lambda: config)
+    monkeypatch.setattr(obsidian.shutil, 'which', lambda exe: '/bin/' + exe)
+    put(config, {'mcp': {obsidian.SERVER: obsidian.steps('opencode', vault)[0][3]}})   # written in NFC
+    nfd = Path(unicodedata.normalize('NFD', str(vault)))                                  # Obsidian's list: NFD
+    assert str(nfd) != str(vault) and obsidian.connected('opencode', nfd)

@@ -1,5 +1,9 @@
 # Changelog
 
+### v1.11.21 (261209)
+
+- `manuwright check` reported a connected Obsidian library as not connected when the vault path held Korean (or other composed) characters, such as `OneDrive-개인`: macOS lists the vault in NFD and the agents store it in NFC. Paths now compare in NFC.
+
 ### v1.11.20 (261209)
 
 - Several papers in one folder (one `project.<paper>.json` per paper, files in `drafts/<paper>/`, `data/<paper>/`, `results/<paper>/` ...): commands find the paper's manifest from inside its subfolder without `--project` and name the manifests at the top; `gate --cross-check numbers` reads the checked file's own manifest (exemptions, `results`); verifiers of a paper's Methods and Results get `data/<paper>/py/*.py` and its environment lock.

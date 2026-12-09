@@ -18,6 +18,7 @@ import re
 import shutil
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
 PLUGIN_ID = 'academic-paper-citation-manager'
@@ -93,6 +94,14 @@ def restore_terminal():
         subprocess.call(['stty', 'sane'], stdin=sys.stdin)
 
 
+def nfc(value):
+    """Text, or JSON-like data, in Unicode NFC: macOS may hand the same path over in NFD ("개인" as jamo), and
+    the two spellings name one folder."""
+    if isinstance(value, str):
+        return unicodedata.normalize('NFC', value)
+    return json.loads(unicodedata.normalize('NFC', json.dumps(value, ensure_ascii=False)))
+
+
 def connected(agent, vault=None):
     """True/False when known, None when the agent is not installed. With a vault: True only when the
     registration runs this vault's bridge (a stale or other-vault entry counts as not connected)."""
@@ -102,7 +111,7 @@ def connected(agent, vault=None):
     if agent in ('opencode', 'muse'):
         data = read_json(opencode_config() if agent == 'opencode' else muse_config()) or {}
         entry = ((data.get('mcp') if agent == 'opencode' else data.get('mcpServers')) or {}).get(SERVER)
-        return entry is not None and (vault is None or entry == steps(agent, vault)[0][3])
+        return entry is not None and (vault is None or nfc(entry) == nfc(steps(agent, vault)[0][3]))
     argv = {'claude': ['claude', 'mcp', 'get', SERVER], 'codex': ['codex', 'mcp', 'get', SERVER],
             'agy': ['agy', 'mcp', 'list']}[agent]
     try:
@@ -120,7 +129,8 @@ def connected(agent, vault=None):
         found = done.returncode == 0
     if not found or vault is None:
         return found
-    norm = lambda text: text.replace('\\\\', '\\').lower() if os.name == 'nt' else text  # codex may print C:\\\\...
+    norm = lambda text: (nfc(text).replace('\\\\', '\\').lower() if os.name == 'nt'  # codex may print C:\\\\...
+                         else nfc(text))
     # this vault's bridge, run by a node given as a path (any install; a bare "node" breaks in GUI apps)
     vault_arg = agent != 'agy' or norm(out).rstrip().endswith(norm(f'--vault {vault}'))  # one agy row: bridge AND vault
     return vault_arg and norm(str(bridge(vault))) in norm(out) and bool(re.search(r'[/\\]node(\.exe)?\b', out, re.I))
