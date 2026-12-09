@@ -134,6 +134,45 @@ def load_project(path, missing_ok=False):
     return path, config
 
 
+def unwritten_sections(root, config):
+    """Draft profile: drop declared files not written yet from config (in place) and name them."""
+    gone = []
+    for key in ('artifacts', 'tables', 'supplements', 'figures', 'numeric_artifacts'):
+        kept = []
+        for item in config.get(key, []):
+            (kept if (root / item).is_file() else gone).append(item)
+        config[key] = kept
+    if config.get('abstract') and not (root / config['abstract']).is_file():
+        config.pop('abstract')
+    if gone:
+        config['numeric_exemptions'] = {k: v for k, v in config.get('numeric_exemptions', {}).items() if k not in gone}
+    return list(dict.fromkeys(gone))
+
+
+def gate_problem(root):
+    """Rule 9: the latest ledger entry for every gated file is a PASS whose recorded hash is still current."""
+    gate = checker('check_gate')
+    folder = root / 'review' / 'gates'
+    latest = {}
+    for ledger in sorted(folder.glob('*.GATE.md')) if folder.is_dir() else []:
+        if ledger.name.startswith('_'):
+            continue
+        for entry in gate.parse_gate_entries(ledger.read_text(encoding='utf-8')):
+            if entry.fields.get('artifact'):
+                latest[entry.fields['artifact'].replace('\\', '/')] = (entry, ledger.name)
+    problems = []
+    for artifact, (entry, ledger) in latest.items():
+        status = gate.normalize_status(entry.fields.get('status', ''))
+        if status != 'PASS':
+            problems.append(f'{artifact} is {status or "unrecorded"} ({ledger})')
+            continue
+        recorded = entry.provenance.get('artifact', '').strip().removeprefix('sha256:').lower()
+        target = inside(root, artifact)
+        if recorded and target.is_file() and gate.sha256_file(target) != recorded:
+            problems.append(f'{artifact} changed since its PASS ({ledger}): verify it again')
+    return 'gate not passed: ' + '; '.join(problems) if problems else True
+
+
 def snapshot(path, config):
     root = path.parent
     files = {path}
@@ -259,7 +298,7 @@ def completion_problem(key, value):
     items = value.get('items')
     if not isinstance(items, list) or not items:
         return 'checklist: items must be a nonempty list'
-    seen = set()
+    seen, open_items = set(), []
     for item in items:
         ident = str(item.get('id') or '').strip() if isinstance(item, dict) else ''
         if not ident or ident in seen:
@@ -271,9 +310,11 @@ def completion_problem(key, value):
         elif item.get('status') == 'NOT_APPLICABLE':
             if not str(item.get('reason') or '').strip():
                 return f'checklist item {ident}: NOT_APPLICABLE requires a reason'
+        elif item.get('status') in ('FAIL', 'BLOCKED'):  # an honest "not met yet": valid, but not submittable
+            open_items.append(f"{ident} {item['status']}")
         else:
-            return f'checklist item {ident}: status must be PASS or NOT_APPLICABLE'
-    return None
+            return f'checklist item {ident}: status must be PASS, NOT_APPLICABLE, FAIL or BLOCKED'
+    return 'checklist: not met yet: ' + ', '.join(open_items) if open_items else None
 
 
 def receipt_problem(path, dependencies, *, human=False):
@@ -360,11 +401,14 @@ def numeric_scope(root, config, artifacts, number_checker):
 
 
 def verify(path, profile='draft'):
-    path, config = load_project(path)
+    path, config = load_project(path, missing_ok=profile == 'draft')
     root = path.parent
     checks = []
     def record(name, state, detail=''):
         checks.append({'check': name, 'status': state, 'detail': detail})
+    unwritten = unwritten_sections(root, config) if profile == 'draft' else []
+    if unwritten:  # a paper before or during drafting: check what exists (plans, tables), report the rest
+        record('sections_written', 'BLOCKED', 'not written yet: ' + ', '.join(unwritten))
     def run(name, action):
         try:
             value = action()
@@ -425,7 +469,7 @@ def verify(path, profile='draft'):
     if config.get('numeric_allow'):
         def allowed():
             count, unmatched = cn.allow_report(root, config['numeric_allow'], artifacts)
-            if unmatched:
+            if unmatched and not unwritten:  # the text may sit in a section not written yet
                 return 'numeric_allow text found nowhere (remove or fix it): ' + '; '.join(unmatched)
             record('numeric_allow', 'PASS', f'{count} number(s) exempted as non-results (see project.json reasons)')
             return 'recorded'
@@ -450,6 +494,8 @@ def verify(path, profile='draft'):
         else:
             record('result_bindings', 'BLOCKED' if profile != 'draft' else 'NOT_APPLICABLE',
                    'Legacy token checking does not validate outcome/group/timepoint/unit; add result_bindings.')
+    elif unwritten:
+        record('numbers', 'NOT_APPLICABLE', 'no section with results written yet')
     elif config.get('numbers_not_applicable') and config['study_type'] != 'original_research':
         record('numbers', 'NOT_APPLICABLE', config['numbers_not_applicable'])
     else:
@@ -484,6 +530,7 @@ def verify(path, profile='draft'):
                 return f'{kind} first appearances are out of order'
         return True
     run('crossrefs', crossrefs)
+    run('gates', lambda: gate_problem(root))
     def figures():
         drawn = checker('make_figure')
         notes, failed, blocked = [], [], []

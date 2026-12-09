@@ -8,7 +8,8 @@ writes the mechanical part and leaves every judgement visible:
 - a number found in exactly one cell is bound;
 - a number found in several cells is only suggested (the cell whose row label and column name share most
   words with the sentence) and stays unresolved until an override confirms it;
-- a number in no single-number cell stays unbound (split composite cells such as "54.3 (12.1)" into columns);
+- a number of a composite cell such as "54.3 (12.1)" is bound to that cell and its place in it ("part": 2 is the 12.1);
+- a number in no cell stays unbound;
 - the context the CSV cannot give (time point, population, comparison, unit) comes from
   review/bindings_overrides.json "tables" defaults, once per results file. Without them the numbers of that
   file stay unresolved: an unknown context is never filled in.
@@ -76,18 +77,16 @@ def cells(root: Path, results: Path) -> list[dict]:
                 for column, raw in row.items():
                     if column is None or raw is None:
                         continue
-                    values = cn.extract_numbers_from_text(raw)
-                    if len(values) != 1:
-                        continue
-                    found.append({'file': path.relative_to(root).as_posix(), 'path': path, 'row': row_number,
-                                  'column': column, 'raw': raw, 'label': label,
-                                  'number': cn.ResultNumber(values[0], cn.UNARY_DASH_RE.sub('-', raw.translate(cn.TYPOGRAPHIC)),
-                                                            path, row_number, column, cn.number_texts(raw)[0])})
+                    numbers = cn.cell_numbers(raw, path, row_number, column)
+                    for part, number in enumerate(numbers, start=1):  # "2.5 (1.9)": part 1 and part 2
+                        found.append({'file': path.relative_to(root).as_posix(), 'path': path, 'row': row_number,
+                                      'column': column, 'raw': raw, 'label': label, 'number': number,
+                                      'part': part if len(numbers) > 1 else None})
     return found
 
 
 def cell_key(cell: dict) -> str:
-    return f"{cell['file']}:{cell['row']}:{cell['column']}"
+    return f"{cell['file']}:{cell['row']}:{cell['column']}" + (f"#{cell['part']}" if cell.get('part') else '')
 
 
 def table_context(defaults: dict, cell: dict) -> dict | None:
@@ -113,7 +112,8 @@ def context_for(cell: dict, defaults: dict, extra: dict | None = None) -> dict |
         return None
     label = cell['label'].strip()
     outcome = label if label and not cn.extract_numbers_from_text(label) else Path(cell['file']).stem
-    return {'outcome': outcome, 'statistic': cell['column'], **(base or {}), **extra}
+    statistic = cell['column'] + (f" (number {cell['part']} of the cell)" if cell.get('part') else '')
+    return {'outcome': outcome, 'statistic': statistic, **(base or {}), **extra}
 
 
 def load_overrides(root: Path) -> tuple[dict, list[dict], list[str]]:
@@ -141,7 +141,7 @@ def propose(root: Path, config: dict) -> dict:
     all_cells = cells(root, results_dir)
     by_key = {cell_key(c): c for c in all_cells}
     files = {f: inside(root, f) for f in {c['file'] for c in all_cells}}
-    by_place = {(files[c['file']], c['row'], c['column']): c for c in all_cells}
+    by_place = {(files[c['file']], c['row'], c['column'], c.get('part')): c for c in all_cells}
     defaults, overrides, problems = load_overrides(root)
     report = {'bound': [], 'suggested': [], 'unresolved': [], 'unbound': [], 'kept': [], 'problems': problems}
     existing = {}
@@ -166,17 +166,18 @@ def propose(root: Path, config: dict) -> dict:
         rewritten by a rerun of the analysis makes the old source hash stale, so the binding is made again."""
         try:
             source = record['source']  # a hand-written './results/x.csv' or 'results\\x.csv' is the same file
-            cell = by_place.get((inside(root, source['file']), source['row'], source['column']))
+            cell = by_place.get((inside(root, source['file']), source['row'], source['column'], source.get('part')))
         except (KeyError, TypeError, ValueError, OSError):
             return False
         return bool(cell) and cell['raw'] == record.get('raw') and digest(cell['path']) == source.get('sha256')
 
     def same(record, cell, context):
         return (record['source']['file'] == cell['file'] and record['source']['row'] == cell['row']
-                and record['source']['column'] == cell['column'] and all(record[k] == context[k] for k in CONTEXT))
+                and record['source']['column'] == cell['column'] and record['source'].get('part') == cell.get('part')
+                and all(record[k] == context[k] for k in CONTEXT))
 
     def record_for(cell, context):
-        base = f"{cell['file']}:r{cell['row']}:{cell['column']}"  # the full path: two outcomes.csv stay apart
+        base = f"{cell['file']}:r{cell['row']}:{cell['column']}" + (f"#{cell['part']}" if cell.get('part') else '')
         result_id, n = base, 1
         while result_id in results and not same(results[result_id], cell, context):
             n += 1
@@ -184,6 +185,7 @@ def propose(root: Path, config: dict) -> dict:
         if result_id not in results:
             results[result_id] = {'result_id': result_id, 'paper_id': config['paper_id'], 'raw': cell['raw'], **context,
                                   'source': {'file': cell['file'], 'row': cell['row'], 'column': cell['column'],
+                                             **({'part': cell['part']} if cell.get('part') else {}),
                                              'sha256': digest(cell['path'])}}
         return result_id
 
@@ -235,7 +237,7 @@ def propose(root: Path, config: dict) -> dict:
                 continue
             candidates = [c for c in all_cells if cn.matches_number(token, c['number'])]
             if not candidates:
-                report['unbound'].append(f'{where}: no single-number CSV cell holds it')
+                report['unbound'].append(f'{where}: no CSV cell holds it')
                 continue
             if len(candidates) > 1:
                 sentence = words(token.context)

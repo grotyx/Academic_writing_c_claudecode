@@ -249,9 +249,14 @@ def _academic():
     return academic_style
 
 
+NOTIFICATION_RE = re.compile(r"<task-notification>|\[SYSTEM NOTIFICATION|^\s*<system-reminder>")
+
+
 def evaluate(event: dict) -> str:
     """Return the injection text on intent, else empty string. Pure for testing."""
     prompt = event.get("prompt") or ""
+    if NOTIFICATION_RE.search(prompt):  # a background task's report, not the author: never a request or a toggle
+        return ""
     toggle = mode_toggle(prompt)
     if toggle:
         try:

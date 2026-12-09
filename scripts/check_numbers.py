@@ -145,6 +145,15 @@ def number_texts(text: str) -> list[str]:
     return [m.group("num").replace(",", "") for m in NUMBER_RE.finditer(UNARY_DASH_RE.sub("-", text.translate(TYPOGRAPHIC)))]
 
 
+def cell_numbers(value: str, source: Path, row: int, column: str) -> list[ResultNumber]:
+    """Every number of one CSV cell, in order ("54.3 (12.1)" gives two)."""
+    raw = UNARY_DASH_RE.sub("-", value.translate(TYPOGRAPHIC))
+    return [ResultNumber(value=to_float(found.group("num")), raw=raw, source=source, row=row,
+                         column=column or "<unnamed>", text=found.group("num").replace(",", ""),
+                         offset=found.start("num"))
+            for found in NUMBER_RE.finditer(raw)]
+
+
 def load_result_numbers(results_dir: Path) -> list[ResultNumber]:
     numbers: list[ResultNumber] = []
     if not results_dir.exists():
@@ -159,19 +168,7 @@ def load_result_numbers(results_dir: Path) -> list[ResultNumber]:
                     # list under key None; skip them instead of crashing.
                     if value is None or column is None:
                         continue
-                    raw = UNARY_DASH_RE.sub("-", value.translate(TYPOGRAPHIC))
-                    for found in NUMBER_RE.finditer(raw):
-                        numbers.append(
-                            ResultNumber(
-                                value=to_float(found.group("num")),
-                                raw=raw,
-                                source=csv_path,
-                                row=row_index,
-                                column=column or "<unnamed>",
-                                text=found.group("num").replace(",", ""),
-                                offset=found.start("num"),
-                            )
-                        )
+                    numbers += cell_numbers(value, csv_path, row_index, column)
     return numbers
 
 

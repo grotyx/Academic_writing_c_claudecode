@@ -60,6 +60,8 @@ def parser():
         cmd=sub.add_parser(name);cmd.add_argument('--project',type=Path,required=True)
         if name=='verify':
             cmd.add_argument('--profile',choices=['draft','revision','submission'],default='draft')
+        if name=='build':
+            cmd.add_argument('--draft',action='store_true',help='Preview DOCX for co-authors (_DRAFT, not for submission)')
     approve=sub.add_parser('record-approval',help='Record an already granted human approval; does not grant approval')
     approve.add_argument('plan',type=Path);approve.add_argument('--kind',choices=['draft','analysis'],required=True)
     approve.add_argument('--approved-by',required=True);approve.add_argument('--decision-reference',required=True)
@@ -170,7 +172,7 @@ def main():
                   'sha256':digest(plan),'recorded_at':datetime.now(timezone.utc).isoformat()}
             write_json(plan.with_suffix('.approval.json'),data)
         else:
-            path,config=load_project(args.project,missing_ok=args.command=='status');root=path.parent
+            path,config=load_project(args.project,missing_ok=args.command=='status' or (args.command=='verify' and args.profile=='draft'));root=path.parent
             if args.command=='status':
                 state=inside(root,config.get('state','review/state.json'))
                 # a new paper lists sections it has not written yet: report them instead of failing
@@ -212,7 +214,9 @@ def main():
                 data={'packet':str(packet),'files':len(texts),'bytes':size,'omitted_sources':data['omitted_sources']}
             else:
                 from .build import build
-                data={'output':str(build(path)),'status':'built','visual_qa':'required before submission'}
+                data={'output':str(build(path,draft=args.draft)),'status':'built','visual_qa':'required before submission'}
+                if args.draft:
+                    data.update(status='preview',note='Co-author preview, not for submission: see verification.json in the folder')
         print(json.dumps(data,ensure_ascii=False,indent=2))
         return 0 if data.get('status') not in {'FAIL','BLOCKED'} else 1
     except (OSError, ValueError, KeyError, TypeError, AttributeError, IndexError) as exc:

@@ -87,13 +87,19 @@ def strip_inline_comment(value: str) -> str:
     return value.split("#", 1)[0].strip()
 
 
+APPROVAL_TICK_RE = re.compile(r"^([ \t]*-[ \t]*\[)[ \t]*[xX][ \t]*(\][ \t]*(?:\*\*)?사용자 승인 완료)", re.M)
+
+
 def sha256_file(path: Path) -> str:
-    """Return the lowercase hex sha256 of a file, read in chunks."""
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(65536), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    """Return the lowercase hex sha256 of a file. A plan's approval tick does not count: the Phase 3 gate
+    runs before the author approves, and `manuwright approve` ticking the box must not make that PASS stale."""
+    data = path.read_bytes()
+    if "사용자 승인 완료".encode() in data:
+        try:
+            data = APPROVAL_TICK_RE.sub(r"\1 \2", data.decode("utf-8")).encode("utf-8")
+        except UnicodeDecodeError:
+            pass
+    return hashlib.sha256(data).hexdigest()
 
 
 def _load_sibling(module_name: str):

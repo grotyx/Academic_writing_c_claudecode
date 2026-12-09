@@ -756,8 +756,28 @@ def target(engine, args, ask=input):
         print('manuwright target: no project.json here or above; run it inside a paper folder '
               '(manuwright init <folder> creates one) or pass --project PATH.', file=sys.stderr)
         return 2
+    if '--journal' in args:  # without questions (an AI agent, a script): the journal only
+        spec = importlib.util.spec_from_file_location('journal_styles', engine / 'scripts' / 'journal_styles.py')
+        styles = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(styles)
+        index = args.index('--journal') + 1
+        name = args[index] if index < len(args) else ''
+        if name != 'none' and name not in styles.STYLES:
+            print(f'manuwright target: unknown journal {name!r}. Known: '
+                  + ', '.join(f"{k} ({v['label']})" for k, v in styles.STYLES.items()) + ', or none', file=sys.stderr)
+            return 2
+        config = json.loads(path.read_text(encoding='utf-8'))
+        if name == 'none':
+            config.pop('journal', None)
+        else:
+            config['journal'] = name
+        path.write_text(json.dumps(config, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
+        print(f'Target journal: {styles.STYLES[name]["label"] if name != "none" else "none"} (saved in {path}). '
+              'The Word style stays as it is; `manuwright target` in a terminal changes it.')
+        return 0
     if not sys.stdin.isatty() and ask is input:
-        print('manuwright target is interactive; run it in a terminal, or edit "journal" and "docx" in '
+        print('manuwright target asks questions; run it in a terminal, set the journal with '
+              '`manuwright target --journal <id>`, or edit "journal" and "docx" in '
               f'{path}', file=sys.stderr)
         return 2
     config = json.loads(path.read_text(encoding='utf-8'))
@@ -1137,6 +1157,7 @@ def _create_paper(engine, root):
         'AGENTS.md': bootstrap,
         'CLAUDE.md': bootstrap,
         'GEMINI.md': bootstrap,
+        'review/gates/_TEMPLATE.GATE.md': (engine / 'review' / 'gates' / '_TEMPLATE.GATE.md').read_text(encoding='utf-8'),
     }
     folders = ('data', 'drafts', 'knowledge/pdf', 'results', 'review/gates', 'output')
     from manuwright.cli import path_rules
@@ -1157,6 +1178,12 @@ def _create_paper(engine, root):
         print(f'created {name}')
     from manuwright import library
     updates, copied = library.copy_into_paper(root)
+    registry = root / 'Style' / 'terminology.md'
+    if not registry.exists() and not rules.linked(root, registry):  # no registry in the library: the engine's
+        registry.parent.mkdir(parents=True, exist_ok=True)
+        registry.write_text((engine / 'Style' / 'terminology.md').read_text(encoding='utf-8'), encoding='utf-8')
+        updates['terminology'] = 'Style/terminology.md'
+        print('created Style/terminology.md')
     if updates:
         manifest_path = root / 'project.json'
         manifest = json.loads(manifest_path.read_text(encoding='utf-8'))

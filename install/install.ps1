@@ -1,6 +1,6 @@
 # ManuWright + RefWright: everything a paper needs, in one run (Windows 10/11).
 # Open PowerShell normally (Start menu > "PowerShell", NOT as administrator) and paste:
-#   [Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.13/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
+#   [Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.14/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
 # (The bytes are decoded as UTF-8 explicitly: Windows PowerShell 5.1 may otherwise misread the Korean text.)
 # Safe to run again: every step checks first and skips what is already there.
 # Installs into your user account: Git, uv, Node.js, the AI tools you subscribe to (Claude Code, Codex,
@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is many times slower with the progress bar
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$MwVersion = if ($env:MW_VERSION) { $env:MW_VERSION } else { '1.11.13' }
+$MwVersion = if ($env:MW_VERSION) { $env:MW_VERSION } else { '1.11.14' }
 $Vault = if ($env:MW_VAULT) { $env:MW_VAULT } else { Join-Path $env:USERPROFILE 'RefWright-Library' }
 $Paper = if ($env:MW_PAPER) { $env:MW_PAPER } else { Join-Path $env:USERPROFILE 'Papers\first-paper' }
 $env:UV_NATIVE_TLS = '1'; $env:UV_SYSTEM_CERTS = '1'; $env:NODE_USE_SYSTEM_CA = '1'   # hospital networks that inspect HTTPS use their own certificate

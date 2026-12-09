@@ -16,6 +16,17 @@ All LLM verifiers must follow these rules:
 4. Do not accept broad paraphrase when the gate requires a specific manuscript change.
 5. Output the exact structured format below. No prose before or after it.
 
+## Scope Of A Gate Run
+
+A gate verifies the artifact's text against the supplied sources, nothing else:
+
+- Sections are drafted in order (Methods, Results, Introduction, Discussion, Conclusion, Abstract, Title).
+  A section not written yet is not a finding; check cross-section consistency only against the sections supplied.
+- Process records are checked by deterministic tools and by the author, not here: plan approval
+  ticks and receipts, the Step 0 brainstorm, earlier gate records, when scripts were written or run.
+  Their absence from the bundle is not a finding.
+- A finding names a sentence of the artifact and the source it contradicts or exceeds.
+
 ## Common Output Schema
 
 ```yaml

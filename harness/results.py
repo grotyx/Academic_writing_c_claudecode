@@ -77,12 +77,13 @@ def validate_bindings(root, manifest, paper_id, artifacts, checker, results_dir=
         if type(row) is not int or row < 2 or row - 2 >= len(rows):
             raise ValueError(f'invalid CSV row: {key}')
         raw = rows[row - 2][source['column']]
-        # Cells must encode one numeric value/bound, not a mean+SD composite.
-        values = checker.extract_numbers_from_text(raw)
-        if len(values) != 1 or str(record['raw']).strip() != raw.strip():
+        # One number per cell, or the part-th number of a composite cell such as "54.3 (12.1)".
+        numbers = checker.cell_numbers(raw, path, row, source['column'])
+        part = source.get('part')
+        if part is None and len(numbers) != 1 or part is not None and (type(part) is not int or not 1 <= part <= len(numbers)) \
+                or str(record['raw']).strip() != raw.strip():
             raise ValueError(f'result does not match exact CSV cell: {key}')
-        records[key] = (record, checker.ResultNumber(values[0], checker.UNARY_DASH_RE.sub('-', raw.translate(checker.TYPOGRAPHIC)), path, row,
-                                                  source['column'], checker.number_texts(raw)[0]))
+        records[key] = (record, numbers[(part or 1) - 1])
     by_artifact = {inside(root, a): [] for a in artifacts}
     for binding in data['bindings']:
         path = inside(root, binding['artifact'])

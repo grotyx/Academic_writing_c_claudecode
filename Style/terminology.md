@@ -125,9 +125,9 @@
 | Participant blinding | single-blind | patient-blind | Define in Methods | Methods | Use only if applicable |
 | Analysis set | modified intention-to-treat (mITT) | ITT if not true ITT | Define in Methods | Methods, Results | Use only when randomized patients who underwent surgery were analyzed |
 | Protocol-compliant set | per-protocol (PP) | protocol analysis | Define in Methods | Methods, Sensitivity | |
-| Noninferiority design | non-inferiority trial | equivalence trial | Define in Title/Methods | Title, Methods | One-sided design |
-| Equivalence design | equivalence trial | non-inferiority trial | Define in Title/Methods | Title, Methods | Two-sided design |
-| Noninferiority threshold | non-inferiority margin | equivalence margin | Define in Methods | Methods | Justify clinically, e.g., ODI MCID |
+| Noninferiority design | non-inferiority trial | — | Define in Title/Methods | Title, Methods | One-sided design; do not call it an equivalence trial |
+| Equivalence design | equivalence trial | — | Define in Title/Methods | Title, Methods | Two-sided design; do not call it a non-inferiority trial |
+| Noninferiority threshold | non-inferiority margin | — | Define in Methods | Methods | Justify clinically, e.g., ODI MCID; an equivalence trial has an equivalence margin |
 | Trial structure | parallel-group trial | parallel trial | Define in Methods | Methods | |
 | Center count | multicenter | multi-center | No definition required | Title, Methods | Use multicentre only if target journal uses British spelling |
 | Randomization method | computer-generated randomization | random allocation | Define in Methods | Methods | |
@@ -221,9 +221,9 @@
 | Simple arm | decompression-alone group | non-fusion group unless journal uses it | Define in Methods | Abstract, Methods, Results | Hyphenate as adjectival phrase |
 | Fusion arm | decompression with instrumented fusion; fusion group | fusion surgery alone if decompression included | Define in Methods | Abstract, Methods, Results | Be explicit about instrumentation |
 | Study aim | comparative effectiveness | efficacy if pragmatic real-world comparison | No definition required | Introduction | |
-| Noninferiority result | noninferior to | equivalent to | Define design and margin | Abstract, Results | Noninferiority is not equivalence |
-| Equivalence result | equivalent to | noninferior to | Define design and margin | Abstract, Results | Use only for two-sided equivalence design |
-| No superiority | no evidence of superiority; did not result in better outcomes | equivalent; no difference proved | No definition required | Results, Discussion | Avoid claiming sameness from superiority trials |
+| Noninferiority result | noninferior to | — | Define design and margin | Abstract, Results | Noninferiority is not equivalence |
+| Equivalence result | equivalent to | — | Define design and margin | Abstract, Results | Use only for two-sided equivalence design |
+| No superiority | no evidence of superiority; did not result in better outcomes | no difference proved | No definition required | Results, Discussion | Avoid claiming sameness ("equivalent") from superiority trials |
 | Clinically important change | minimal clinically important difference (MCID); clinically important improvement | meaningful without threshold | Define threshold | Methods, Results | State source of threshold |
 | Analysis population | full analysis set; modified intention-to-treat set; per-protocol set | ITT if exclusions applied | Define in Methods | Methods, Results | Use exact analysis set name from SAP |
 | Reoperation | subsequent surgery; reoperation | revision if any repeat surgery | No definition required | Results | Distinguish index-level vs adjacent-level surgery |

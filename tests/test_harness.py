@@ -156,8 +156,14 @@ def test_status_on_new_paper_lists_unwritten_sections(project,capsys):
         assert main()==0
     data=json.loads(capsys.readouterr().out)
     assert data['missing_artifacts']==['drafts/03_introduction.md'] and data['dependencies'] is None
+    capsys.readouterr()
     with patch('sys.argv',['harness','verify','--project',str(project)]):
-        assert main()==2  # verify still refuses a manifest with unwritten sections
+        assert main()==1  # draft: checks what exists and names what is not written (not a PASS)
+    rows={c['check']:c for c in json.loads(capsys.readouterr().out)['checks']}
+    assert rows['sections_written']['status']=='BLOCKED' and '03_introduction' in rows['sections_written']['detail']
+    assert rows['draft_plan']['status']=='PASS'
+    with patch('sys.argv',['harness','verify','--project',str(project),'--profile','submission']):
+        assert main()==2  # submission still refuses a manifest with unwritten sections
 
 
 def test_changed_during_build_does_not_publish(project):

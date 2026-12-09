@@ -1,5 +1,9 @@
 # 变更记录
 
+### v1.11.14 (261209)
+
+修复端到端测试(一行安装后，用合成队列论文从文献检索走到 DOCX；Claude Code 写作，Codex・Antigravity 验证)中发现的问题。`manuwright verify` 现在读取门控台账: 任一产出物的最新记录不是 PASS，或 PASS 之后文件有改动，即为 `gates` FAIL(此前 7 个门控 FAIL 的稿件仍判为 PASS)。draft 配置可检查尚未写完章节的论文(计划、表格)并列出缺失章节。计划门控(对 `drafts/draft_plan.md` 运行 `critical-review --role verifier`)只运行引用 Verifier；所有 Verifier 都被告知未写章节、批准记录、Step 0 和之前的门控记录不是判定理由；格式不符的回复保存为 `<model>.unusable.md`。门控哈希忽略计划的批准勾选，门控后再批准不会使记录过期。新命令 `manuwright build --draft`(供合著者传阅的预览，`_DRAFT_` 文件，非投稿版)和 `manuwright target --journal <id>`。`manuwright bind` 可分别绑定 `均值 (SD)` 单元格中的数字。清单条目可记为 FAIL 或 BLOCKED(显示为未满足，而非无效)。`abbreviations`・`crossrefs` 接受文件夹，且不把结构化摘要的标题当作缩写。术语表不再一律禁止 "equivalence trial"、"non-inferiority trial" 和 "equivalent"。`manuwright init` 把术语表和门控台账模板复制到论文文件夹，论文文件夹的代理规则改为提示 `manuwright` 命令而非 `python -m harness`。提示钩子不再响应后台任务通知。
+
 ### v1.11.13 (261209)
 
 一行安装会询问订阅了哪种 AI(1 Claude、2 ChatGPT、3 Google Gemini，可多选，回车 = Claude，其他回答会重新询问)，只安装所选工具(Claude Code、Codex、Antigravity `agy` 官方安装脚本)，VS Code 扩展和登录提示也只针对所选工具。更新、连接和检查也只针对所选工具(`--only`)，因此电脑上遗留的旧代理不会中断安装。Codex 安装到 `~/.local`，Windows 未选 Claude Code 时跳过 Git。独立审稿无需设置：未选择审稿人时，由本机订阅 CLI 中不属于写作模型的那些审稿，默认模型为 Codex `gpt-6.2-sol`、Antigravity `gemini-4-neon-high`；只有一个 CLI 时加入同一 CLI 的第二个模型(`gpt-6.2-astra`、`gemini-4-carbon-high`)，同一公司的审稿人会记录在 `run.json`。`critical-review --role verifier` 用这些模型运行 `verifier_prompt_templates.md` 的四个门控 Verifier：Claude 写作，Codex 或 Antigravity 验证(Rule 9、`verification_protocol.md` §4，仅 Draft 门控)。无人选择的审稿人会先列出名称并等待作者的 `--yes`；`--writer` 指明写作方，审稿人所属公司按模型名称判断；verifier 缺少计划、分析计划、证据和结果 CSV 时不会启动，项目规则自动附上，未给出全部四个判定的回复视为失败。Windows 上审稿 CLI 以完整路径(npm `.cmd`)调用，Antigravity 从文件读取提示(命令行长度限制)。`check --setup` 读取 VS Code 自身的扩展列表并检查所查代理的扩展；Antigravity 文献库登记只有在启用且指向此 vault 时才算已连接。

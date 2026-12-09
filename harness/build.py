@@ -275,14 +275,16 @@ def append_markdown(doc, text, style=DOCX_DEFAULTS):
             paragraph=doc.add_paragraph();inline(paragraph,' '.join(prose))
 
 
-def build(path):
+def build(path, draft=False):
+    """draft: a preview for co-authors (files named _DRAFT, under output/draft_*), built whatever the draft
+    checks say; their report travels with it. Without draft, only a manuscript that passes submission."""
     path, config = load_project(path);root=path.parent
     style=docx_style(config,root)  # fail on a bad style before the (slower) verification
-    report=verify(path,'submission')
-    if report['status']!='PASS':
+    report=verify(path,'draft' if draft else 'submission')
+    if report['status']!='PASS' and not draft:
         raise ValueError('submission verification '+report['status']+': '+', '.join(x['check'] for x in report['checks'] if x['status'] in {'FAIL','BLOCKED'}))
     # Also freeze review receipts, which are not part of their own dependency map.
-    receipts = {key:digest(inside(root,config[key])) for key in ('semantic_review','human_signoff')}
+    receipts = {} if draft else {key:digest(inside(root,config[key])) for key in ('semantic_review','human_signoff')}
     formatter=checker('format_references')
     paths=[inside(root,item) for item in config['artifacts']+config.get('tables',[])+config.get('supplements',[])]
     journal=config.get('journal')  # a journal_styles preset: reference format + in-text markers
@@ -292,7 +294,7 @@ def build(path):
     marker=references.in_text if journal else None
     date=datetime.now().strftime('%y%m%d')
     # Rule 5: revision packages carry _REVn before the date (manuscript_REV1_YYMMDD.docx).
-    stamp='_'+date
+    stamp=('_DRAFT_' if draft else '_')+date
     if config.get('response'):
         folder=inside(root,config['response']).parent
         revision=re.fullmatch(r'REV(\d+)',folder.name,re.I)  # Revision/rev1/ too
@@ -300,7 +302,7 @@ def build(path):
             stamp=f'_REV{revision.group(1)}_{date}'
     destination=inside(root, config.get('output','output'))
     destination.mkdir(parents=True,exist_ok=True)
-    final=destination/(datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'_'+uuid4().hex[:8])
+    final=destination/(('draft_' if draft else '')+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'_'+uuid4().hex[:8])
     with tempfile.TemporaryDirectory(prefix='.building-',dir=destination) as tmp:
         stage=Path(tmp);manuscript=document(style);merged=[];section_count=0
         def out(name):  # two sources must never write the same output file (one would silently replace the other)
@@ -360,6 +362,6 @@ def build(path):
         (stage/'verification.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
         outputs={item.name:digest(item) for item in sorted(stage.iterdir()) if item.is_file()}
         (stage/'build.json').write_text(json.dumps({'schema_version':1,'paper_id':config['paper_id'],
-            'outputs':outputs,'visual_qa':'required before submission','citation_style':(journal+' preset' if journal else 'numbered; source Citation strings preserved'),'docx_style':{k:v for k,v in style.items() if k!='reference'}},indent=2),encoding='utf-8')
+            'outputs':outputs,'visual_qa':'required before submission','preview':draft,'citation_style':(journal+' preset' if journal else 'numbered; source Citation strings preserved'),'docx_style':{k:v for k,v in style.items() if k!='reference'}},indent=2),encoding='utf-8')
         stage.rename(final)
     return final

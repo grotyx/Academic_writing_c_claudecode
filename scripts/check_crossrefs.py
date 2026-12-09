@@ -268,8 +268,17 @@ def build_arg_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def section_files(items: list[Path]) -> list[Path]:
+    """A folder means its numbered sections in manuscript order (drafts/ -> 01_title.md ... 07_conclusion.md)."""
+    out: list[Path] = []
+    for item in items:
+        out += sorted(p for p in item.glob("[0-9][0-9]_*.md") if p.is_file()) if item.is_dir() else [item]
+    return out
+
+
 def main() -> int:
     args = build_arg_parser().parse_args()
+    args.artifacts = section_files(args.artifacts)
     result = check_crossrefs(
         args.artifacts,
         tables_dir=args.tables_dir,

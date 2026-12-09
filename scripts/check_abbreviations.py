@@ -92,10 +92,14 @@ def blank_non_prose(text: str) -> str:
     text = re.sub(r"<!--.*?-->", keep_newlines, text, flags=re.DOTALL)
     text = re.sub(r"\[EVID:[^\]\n]*\]", "", text)  # citation tags are not abbreviations
     lines = [
-        "" if line.lstrip().startswith(("#", "|")) else line
+        "" if line.lstrip().startswith(("#", "|")) else HEADING_LABEL_RE.sub("", line)
         for line in text.splitlines()
     ]
     return "\n".join(lines)
+
+
+# A structured-abstract label ("**STUDY DESIGN/SETTING:**", "BACKGROUND CONTEXT:") is a heading, not an abbreviation.
+HEADING_LABEL_RE = re.compile(r"^\s*(?:\*\*|__)?[A-Z][A-Z /&-]*[A-Z]:(?:\*\*|__)?")
 
 
 def is_allowed(abbrev: str, allow: set[str]) -> bool:
@@ -202,8 +206,17 @@ def build_arg_parser() -> argparse.ArgumentParser:
     return parser
 
 
+def section_files(items: list[Path]) -> list[Path]:
+    """A folder means its numbered sections in manuscript order (drafts/ -> 01_title.md ... 07_conclusion.md)."""
+    out: list[Path] = []
+    for item in items:
+        out += sorted(p for p in item.glob("[0-9][0-9]_*.md") if p.is_file()) if item.is_dir() else [item]
+    return out
+
+
 def main() -> int:
     args = build_arg_parser().parse_args()
+    args.artifacts = section_files(args.artifacts)
     allow = DEFAULT_ALLOW | {a.strip() for a in args.allow if a.strip()}
     issues = audit(args.artifacts, allow=allow)
     print(format_issues(issues))

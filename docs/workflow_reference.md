@@ -1,4 +1,4 @@
-# Workflow Reference (v1.2.1)
+# Workflow Reference (v1.2.2)
 
 Reference catalogs moved out of `WORKFLOW.md` (v1.7.5) so the always-loaded rules stay short. `WORKFLOW.md` remains authoritative for rules; this file is a lookup index. Commands use `python`; on Windows substitute `py` if needed.
 
@@ -307,6 +307,8 @@ project/
 | Command | Action |
 |---------|--------|
 | `Compile manuscript` | Read `docs/docx_guide.md` → DOCX 변환 (규칙대로) |
+| `Set target journal` | `manuwright target --journal <id>` (questions-free; `manuwright target` in a terminal also sets the Word style) |
+| `Preview DOCX for co-authors` | `manuwright build --draft` → `output/draft_<time>/*_DRAFT_YYMMDD.docx` (not a submission; submission is `manuwright build`) |
 | `Format references for [journal]` | `python scripts/format_references.py drafts/03_introduction.md drafts/06_discussion.md --evidence knowledge/evidence.md --journal <preset> --fetch --convert` 실행 → 해당 저널 형식 서지목록 + `*_formatted.md` (프리셋 목록: `docs/harness_guide.md`; `project.json` 에 `"journal"` 을 넣으면 build 도 같은 형식; MCP 독립). medical-kag 연결 시 `KAG references`로 KG 기반 포맷도 가능 |
 | `Generate submission checklist` | Pre-submission verification |
 

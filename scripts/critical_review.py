@@ -189,17 +189,28 @@ def not_independent(reviewers: list[tuple[str, str | None]], main_model: str | N
     return [reviewer_id(a, m) for a, m in reviewers if same(a, m)]
 
 
-def verifier_template() -> str:
-    """The four gate verifiers in one prompt, taken from docs/verifier_prompt_templates.md (one source)."""
+def verifier_template(plan: bool = False) -> str:
+    """The four gate verifiers in one prompt, taken from docs/verifier_prompt_templates.md (one source).
+    plan: the Phase 3 gate on drafts/draft_plan.md, the citation verifier alone on its Claim->Citation mapping."""
     doc = (DOCS / "verifier_prompt_templates.md").read_text(encoding="utf-8")
     def section(title: str) -> str:
         found = re.search(rf"^## {re.escape(title)}\n(.*?)(?=^## |\Z)", doc, re.S | re.M)
         if not found:
             raise ValueError(f"verifier_prompt_templates.md has no section {title!r}")
         return found.group(1).strip()
+    if plan:
+        return "\n\n".join([
+            "You are an independent verifier of a manuscript plan (drafts/draft_plan.md) before drafting starts. "
+            "Check its Claim->Citation mapping: for each claim, whether the cited evidence entry supports it. The "
+            "plan is not manuscript prose, and its approval box is ticked only after this check: judge neither.",
+            "## Rules\n" + section("Non-Negotiable Verifier Rules"),
+            "## Output schema\n" + section("Common Output Schema"),
+            "## Semantic-Citation verifier\n" + section("Semantic-Citation Verifier"),
+            "Answer with exactly one YAML block with gate_check_key citation, and nothing else.\n\n---\n{target}"])
     parts = ["You are an independent verifier of an academic manuscript, run as four verifiers in turn. "
              "The artifact and every source file follow at the end.",
              "## Rules\n" + section("Non-Negotiable Verifier Rules"),
+             "## Scope\n" + section("Scope Of A Gate Run"),
              "## Output schema\n" + section("Common Output Schema")]
     for name in VERIFIERS:  # the whole section: what it is for, its required inputs, its prompt
         parts.append(f"## {name} verifier\n" + section(f"{name} Verifier"))
@@ -210,12 +221,19 @@ def verifier_template() -> str:
 
 
 RULE_SOURCES = [DOCS.parent / "WORKFLOW.md", DOCS / "drafting_protocol.md", DOCS / "section_templates.md"]
+TERMINOLOGY = DOCS.parent / "Style" / "terminology.md"
 GATE_KEYS = {"constraint", "citation", "numbers", "logic"}
 
 
-def verifier_inputs_missing(contexts: list[Path]) -> list[str]:
-    """The paper's own sources the four draft verifiers require (verifier_prompt_templates.md)."""
+def is_plan(target: Path) -> bool:
+    return target.name == "draft_plan.md"
+
+
+def verifier_inputs_missing(contexts: list[Path], plan: bool = False) -> list[str]:
+    """The paper's own sources the verifiers require (verifier_prompt_templates.md)."""
     names = [p.name for p in contexts]
+    if plan:
+        return [] if "evidence.md" in names else ["knowledge/evidence.md"]
     need = [("drafts/draft_plan.md", lambda: "draft_plan.md" in names),
             ("knowledge/evidence.md", lambda: "evidence.md" in names),
             ("data/analysis_plan.md", lambda: "analysis_plan.md" in names),
@@ -223,20 +241,20 @@ def verifier_inputs_missing(contexts: list[Path]) -> list[str]:
     return [label for label, present in need if not present()]
 
 
-def verifier_output_problem(text: str) -> str | None:
-    """None when the reply holds the four verdicts, one per gate check, each PASS or FAIL."""
+def verifier_output_problem(text: str, expected: set[str] = GATE_KEYS) -> str | None:
+    """None when the reply holds the expected verdicts, one per gate check, each PASS or FAIL."""
     keys = re.findall(r"^\s*gate_check_key:\s*([a-z_]+)", text, re.M)
     statuses = re.findall(r"^\s*status:\s*(PASS|FAIL)\b", text, re.M)
-    if sorted(keys) != sorted(GATE_KEYS):
-        return "expected one verdict each for " + ", ".join(sorted(GATE_KEYS)) + f", got {keys or 'none'}"
-    if len(statuses) != len(GATE_KEYS):
-        return f"expected {len(GATE_KEYS)} PASS/FAIL statuses, got {len(statuses)}"
+    if sorted(keys) != sorted(expected):
+        return "expected one verdict each for " + ", ".join(sorted(expected)) + f", got {keys or 'none'}"
+    if len(statuses) != len(expected):
+        return f"expected {len(expected)} PASS/FAIL statuses, got {len(statuses)}"
     return None
 
 
 def build_prompt(role: str, target_text: str) -> str:
-    if role == "verifier":
-        template = verifier_template()
+    if role in ("verifier", "plan-verifier"):
+        template = verifier_template(plan=role == "plan-verifier")
     else:
         prompt_file = PROMPT_DIR / f"{role}.txt"
         if not prompt_file.exists():
@@ -441,18 +459,23 @@ def main() -> int:
 
     api_key = os.environ.get("OPENROUTER_API_KEY") or saved_openrouter_key()
 
+    # the Phase 3 gate on the plan: its Claim->Citation mapping only (verification_protocol.md §7)
+    role = "plan-verifier" if args.role == "verifier" and is_plan(args.target) else args.role
+    expected = {"citation"} if role == "plan-verifier" else GATE_KEYS
     target_bytes = args.target.read_bytes()
     target_text = target_bytes.decode("utf-8")
-    if args.role == "verifier":  # the schema's artifact field names the file
+    if args.role == "verifier":  # the schema's artifact field names the file (plan too)
         target_text = f"ARTIFACT: {args.target}\n{target_text}"
     sources = {str(args.target): hashlib.sha256(target_bytes).hexdigest()}
     contexts = list(args.context)
     if args.role == "verifier":
-        missing = verifier_inputs_missing(contexts)
+        missing = verifier_inputs_missing(contexts, plan=role == "plan-verifier")
         if missing:
             print("error: the verifiers need these sources as --context: " + "; ".join(missing), file=sys.stderr)
             return 2
-        contexts += RULE_SOURCES  # the project rules the constraint verifier names
+        if role == "verifier":  # the project rules and vocabulary the constraint verifier names
+            contexts += RULE_SOURCES + ([TERMINOLOGY] if TERMINOLOGY.is_file()
+                                        and "terminology.md" not in [c.name for c in contexts] else [])
     for path in contexts:
         content_bytes = path.read_bytes()
         content = content_bytes.decode("utf-8")
@@ -462,17 +485,18 @@ def main() -> int:
         print("error: review packet exceeds 500 KB", file=sys.stderr)
         return 2
     failures = {}
-    results = run_critical_review(target_text, models, args.role, api_key, failures)
-    if args.role == "verifier":  # a reply without the four verdicts is no review at all
+    results = run_critical_review(target_text, models, role, api_key, failures)
+    unusable = {}  # kept beside run.json so the cause (format, refusal, cut-off reply) can be read
+    if args.role == "verifier":  # a reply without the expected verdicts is no review at all
         for model_id, text in list(results.items()):
-            problem = verifier_output_problem(text)
+            problem = verifier_output_problem(text, expected)
             if problem:
                 failures[model_id] = f"unusable verifier output: {problem}"
                 print(f"warning: {model_id}: unusable verifier output ({problem})", file=sys.stderr)
-                results.pop(model_id)
+                unusable[model_id] = results.pop(model_id)
     manifest = {"status": "complete" if len(results) == len(models) else "partial" if results else "failed",
                 "requested": models, "completed": list(results), "failures": failures,
-                "sources": sources, "role": args.role, "main_model": config.get("main_model"),
+                "sources": sources, "role": role, "main_model": config.get("main_model"),
                 "not_independent": flagged, "provider_notes": notes,
                 "created_at": datetime.now(timezone.utc).isoformat(),
                 "scope": "advisory; does not constitute a semantic gate PASS"}
@@ -482,9 +506,10 @@ def main() -> int:
         run_dir = args.out / (datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ") + "_" + uuid4().hex[:8])
         run_dir.mkdir(parents=True, exist_ok=False)
         manifest["output"] = str(run_dir)
-        for model_id, text in results.items():
+        for model_id, text in [*results.items(), *((m, t) for m, t in unusable.items())]:
             safe = re.sub(r"[^A-Za-z0-9_.-]", "_", model_id).strip(".") + "_" + hashlib.sha256(model_id.encode()).hexdigest()[:8]
-            (run_dir / f"{safe}.md").write_text(text, encoding="utf-8")
+            name = f"{safe}.unusable.md" if model_id in unusable else f"{safe}.md"
+            (run_dir / name).write_text(text, encoding="utf-8")
 
         (run_dir / "run.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 
