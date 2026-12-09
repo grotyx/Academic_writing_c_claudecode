@@ -1,5 +1,9 @@
 # 변경 이력
 
+### v1.11.20 (261209)
+
+- 한 폴더에 논문 여러 편(논문마다 `project.<논문>.json`, 파일은 `drafts/<논문>/`·`data/<논문>/`·`results/<논문>/` …): 논문 하위 폴더 안에서는 `--project` 없이 그 논문의 설정을 찾고, 상위 폴더에서는 설정 파일 목록을 보여 준다. `gate --cross-check numbers` 는 검사하는 파일의 설정(면제 목록, `results`)을 읽는다. 그 논문의 Methods·Results 검증에는 `data/<논문>/py/*.py` 와 환경 기록이 함께 간다.
+
 ### v1.11.19 (261209)
 
 - `project.json` 이 없는 폴더(템플릿을 복사해 쓰던 예전 논문)에서 `manuwright init --refresh-rules` 가 새 논문을 만들던 문제(project.json, 빈 원고 계획, .gitignore, GEMINI.md 생성)를 고쳤다. 이제 아무것도 바꾸지 않고 이전 가이드를 알려 준다.

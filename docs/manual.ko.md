@@ -25,7 +25,7 @@
 
 ```sh
 uv tool install manuwright
-# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.19
+# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.20
 manuwright agents install                       # 에이전트별 plugin/skill. Obsidian 도 제안
 manuwright init my-paper && cd my-paper
 manuwright target                              # 이 논문: 목표 저널 + Word 스타일 (메뉴)
@@ -49,19 +49,19 @@ manuwright build --project project.json
 
 ```sh
 # macOS: Terminal
-curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.19/install/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.20/install/install.sh | bash
 ```
 
 ```powershell
 # Windows: PowerShell (not as administrator)
-[Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.19/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
+[Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.20/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
 ```
 
 하나씩 설치하려면:
 
 ```sh
 uv tool install manuwright
-# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.19
+# 또는: pip install manuwright  |  특정 태그: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.20
 manuwright doctor                  # python_supported, hooks.ok, warnings 확인
 manuwright agents install --dry-run
 manuwright agents install          # Claude Code, Codex, Antigravity, opencode, Muse
@@ -537,7 +537,7 @@ manuwright init --refresh-rules --all     # 등록된 모든 논문: 에이전�
 manuwright check                          # 최신 상태를 한 화면에 점검, ✗ 마다 고치는 명령
 ```
 
-`check` 는 학술 문체 모드와 학습한 문체가 있는지도 보여 준다. 에이전트 규칙(`AGENTS.md`/`CLAUDE.md`/`GEMINI.md`)은 이제 스스로 갱신된다(v1.9.5): `manuwright update` 가 등록된 모든 논문을 갱신하고, Claude Code 나 Codex 로 논문 폴더를 열면 세션 시작 때 그 논문도 갱신한다(Windows 포함). ManuWright 가 만든 뒤 손대지 않은 파일만 바꾸고(.bak 보관), 직접 쓰거나 고친 파일, 지운 파일, 다른 엔진 버전을 고정한 논문은 그 폴더에서 `manuwright init --refresh-rules` 를 실행할 때까지 그대로 둔다(v1.9.6). `project.json` 이 없는 폴더(템플릿을 복사해 쓰던 예전 논문)에서는 아무것도 바꾸지 않는다. 그런 폴더는 `docs/migration_guide.md` 대로 옮긴다.
+`check` 는 학술 문체 모드와 학습한 문체가 있는지도 보여 준다. 에이전트 규칙(`AGENTS.md`/`CLAUDE.md`/`GEMINI.md`)은 이제 스스로 갱신된다(v1.9.5): `manuwright update` 가 등록된 모든 논문을 갱신하고, Claude Code 나 Codex 로 논문 폴더를 열면 세션 시작 때 그 논문도 갱신한다(Windows 포함). ManuWright 가 만든 뒤 손대지 않은 파일만 바꾸고(.bak 보관), 직접 쓰거나 고친 파일, 지운 파일, 다른 엔진 버전을 고정한 논문은 그 폴더에서 `manuwright init --refresh-rules` 를 실행할 때까지 그대로 둔다(v1.9.6). `project.json` 이 없는 폴더(템플릿을 복사해 쓰던 예전 논문)에서는 아무것도 바꾸지 않는다. 그런 폴더는 `docs/migration_guide.md` 대로 옮긴다. 한 폴더에 논문 여러 편을 둘 때는 `project.json` 대신 논문마다 `project.<논문>.json` 을 두고 각 논문의 파일을 `drafts/<논문>/`·`data/<논문>/`·`results/<논문>/`·`review/<논문>/` 에 나눈다. 논문 하위 폴더 안에서는 `--project` 없이 그 논문의 설정을 찾는다.
 
 등록된 논문이 엔진을 고정했거나(`project.json` 의 `"engine": ">=1.8,<1.9"`), 엔진이 바뀌면 무효가 될 유효한 검토가 있으면 자동 업데이트는 기다린다. 되돌리기: `manuwright update --to <버전>`.
 

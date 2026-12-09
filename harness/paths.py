@@ -122,10 +122,38 @@ def parts(root, path) -> tuple[str, ...] | None:
     return None if rel is None else tuple(p.casefold() for p in rel.parts)
 
 
+def manifests(folder) -> list[Path]:
+    """The manifests of a folder of several papers: project.<paper>.json beside drafts/<paper>/, data/<paper>/ ...
+    (a link is not a manifest)."""
+    folder = Path(folder)
+    try:
+        return sorted(m for m in folder.glob('project.*.json') if m.is_file() and not m.is_symlink())
+    except OSError:
+        return []
+
+
 def paper_root(path) -> Path | None:
-    """The nearest folder at or above path holding project.json or WORKFLOW.md (a paper or the template)."""
+    """The nearest folder at or above path holding project.json, WORKFLOW.md (a paper or the template) or the
+    project.<paper>.json manifests of several papers."""
     path = lexical(path)
-    return next((f for f in [path, *path.parents] if any((f / m).is_file() for m in PAPER_MARKERS)), None)
+    return next((f for f in [path, *path.parents]
+                 if any((f / m).is_file() for m in PAPER_MARKERS) or manifests(f)), None)
+
+
+def manifest(path) -> Path | None:
+    """The manifest that governs path (a folder or a file): the paper's project.json; in a folder of several
+    papers the project.<paper>.json named by the paper subfolder path lies in (drafts/<paper>/, data/<paper>/,
+    results/<paper>/ ...), or the only one there. None when there is none or several and path names no paper."""
+    root = paper_root(path)
+    if root is None or (root / 'project.json').is_file():
+        return root / 'project.json' if root is not None and (root / 'project.json').is_file() else None
+    found = manifests(root)
+    below = relative(root, lexical(path))
+    if below is not None and len(below.parts) >= 2:
+        named = root / f'project.{below.parts[1]}.json'
+        if named in found:
+            return named
+    return found[0] if len(found) == 1 else None
 
 
 def linked(root, path) -> bool:

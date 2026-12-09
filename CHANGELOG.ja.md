@@ -1,5 +1,9 @@
 # 変更履歴
 
+### v1.11.20 (261209)
+
+- 1 つのフォルダに複数の論文(論文ごとに `project.<論文>.json`、ファイルは `drafts/<論文>/`・`data/<論文>/`・`results/<論文>/` …): 論文のサブフォルダ内では `--project` なしでその論文の設定を見つけ、上位フォルダでは設定ファイルの一覧を示す。`gate --cross-check numbers` は検査するファイルの設定(免除一覧、`results`)を読む。その論文の Methods・Results の検証には `data/<論文>/py/*.py` と環境記録も送る。
+
 ### v1.11.19 (261209)
 
 - `project.json` のないフォルダ(テンプレートをコピーして使っていた以前の論文)で `manuwright init --refresh-rules` が新しい論文を作っていた問題(project.json、空の原稿計画、.gitignore、GEMINI.md の作成)を修正。今は何も変えず、移行ガイドを案内する。

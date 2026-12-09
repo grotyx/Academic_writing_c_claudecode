@@ -233,7 +233,7 @@ def sibling(name: str):
 
 
 def paper_root(target: Path) -> Path | None:
-    return next((root for root in target.resolve().parents if (root / "project.json").is_file()), None)
+    return sibling("check_gate").paths.paper_root(target.resolve().parent)
 
 
 def terminology_for(target: Path) -> Path:
@@ -251,9 +251,13 @@ def method_sources(target: Path) -> list[Path]:
     root = paper_root(target)
     if root is None or not re.search(r"method|result", target.name, re.I):
         return []
-    files = sibling("check_gate").paths.files
-    lock = root / "data" / "environment.lock.txt"
-    return files(root / "data" / "py", ".py") + ([lock] if lock.is_file() and not lock.is_symlink() else [])
+    paths = sibling("check_gate").paths
+    data = root / "data"
+    below = paths.parts(root, target.resolve()) or ()
+    if len(below) > 2 and below[0] == "drafts" and (root / "data" / target.resolve().relative_to(root).parts[1]).is_dir():
+        data = root / "data" / target.resolve().relative_to(root).parts[1]  # one paper of several: its own data/<paper>/
+    lock = data / "environment.lock.txt"
+    return paths.files(data / "py", ".py") + ([lock] if lock.is_file() and not lock.is_symlink() else [])
 
 
 def ledger_entry(artifact: Path, results: dict, expected: set, earlier_runs: int) -> str:

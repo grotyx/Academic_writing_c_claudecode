@@ -137,3 +137,40 @@ def test_refreshing_rules_never_creates_a_paper(tmp_path):
     put(tmp_path / 'CLAUDE.md', '# Academic Paper Writing Project (v1.6.3)\n')
     assert lifecycle.init(ENGINE, [str(tmp_path), '--refresh-rules']) == 1
     assert sorted(p.name for p in tmp_path.iterdir()) == ['CLAUDE.md']
+
+
+def several_papers(tmp_path):
+    """One folder, two papers: project.<paper>.json beside drafts/<paper>/, data/<paper>/, results/<paper>/."""
+    for p in ('p2', 'p4'):
+        put(tmp_path / f'project.{p}.json', {'schema_version': 1, 'paper_id': p, 'results': f'results/{p}',
+                                            'artifacts': [f'drafts/{p}/03_introduction.md'],
+                                            'numeric_exemptions': {f'drafts/{p}/03_introduction.md': 'literature'}})
+        put(tmp_path / f'results/{p}/r.csv', 'a\n5\n')
+        put(tmp_path / f'drafts/{p}/03_introduction.md', 'An earlier series had 58 patients.\n')
+    return tmp_path
+
+
+def test_a_folder_of_several_papers_finds_each_papers_manifest(tmp_path, monkeypatch):
+    sys.path.insert(0, str(ENGINE))
+    from manuwright import lifecycle
+    root = several_papers(tmp_path)
+    monkeypatch.chdir(root / 'drafts/p4')
+    assert lifecycle.find_manifest([]) == root / 'project.p4.json'
+    monkeypatch.chdir(root)
+    assert lifecycle.find_manifest([]) is None              # two papers and no paper named: ask for --project
+    (root / 'project.p2.json').unlink()
+    assert lifecycle.find_manifest([]) == root / 'project.p4.json'
+
+
+def test_the_numbers_cross_check_reads_the_papers_own_manifest(tmp_path):
+    root = several_papers(tmp_path)
+    assert load('check_gate').run_live_check('numbers', root / 'drafts/p4/03_introduction.md', base_dir=root)
+
+
+def test_verifiers_get_the_analysis_of_their_own_paper(tmp_path):
+    root = several_papers(tmp_path)
+    script = put(root / 'data/p4/py/fig1.py', 'print(1)\n')
+    lock = put(root / 'data/p4/environment.lock.txt', 'pandas==3\n')
+    put(root / 'data/p2/py/other.py', 'print(2)\n')
+    methods = put(root / 'drafts/p4/04_methods.md', 'We used Python.\n')
+    assert set(load('critical_review').method_sources(methods)) == {script, lock}

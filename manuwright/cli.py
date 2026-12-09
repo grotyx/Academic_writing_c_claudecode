@@ -309,8 +309,13 @@ def main(argv=None):
         if command in {'status', 'verify', 'packet', 'build'} and '--project' not in rest:
             manifest = load_lifecycle().find_manifest([])  # inside a paper folder: its project.json
             if manifest is None:
-                print(f'manuwright {command}: no project.json in this folder or above. Run it inside a paper '
-                      'folder (manuwright init creates one) or pass --project PATH.', file=sys.stderr)
+                paths = load_lifecycle().engine_paths()
+                root = paths.paper_root(Path.cwd())
+                several = [m.name for m in paths.manifests(root)] if root else []
+                print(f'manuwright {command}: ' + (f'this folder holds several papers ({", ".join(several)}); run it '
+                      'inside one paper\'s subfolder (drafts/<paper>/ ...) or pass --project PATH.' if several else
+                      'no project.json in this folder or above. Run it inside a paper folder (manuwright init '
+                      'creates one) or pass --project PATH.'), file=sys.stderr)
                 return 2
             rest = ['--project', str(manifest), *rest]
         if '--project' in rest and rest.index('--project') + 1 < len(rest):

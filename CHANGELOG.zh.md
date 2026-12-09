@@ -1,5 +1,9 @@
 # 变更记录
 
+### v1.11.20 (261209)
+
+- 一个文件夹中放多篇论文(每篇一个 `project.<论文>.json`,文件在 `drafts/<论文>/`、`data/<论文>/`、`results/<论文>/` …):在论文子文件夹内无需 `--project` 即可找到该论文的配置,在上层文件夹则列出配置文件。`gate --cross-check numbers` 读取被检查文件自己的配置(豁免列表、`results`)。该论文 Methods 和 Results 的验证会附上 `data/<论文>/py/*.py` 及环境记录。
+
 ### v1.11.19 (261209)
 
 - 修复在没有 `project.json` 的文件夹(复制模板使用的旧论文)中 `manuwright init --refresh-rules` 会新建论文(生成 project.json、空白写作计划、.gitignore、GEMINI.md)的问题。现在不做任何更改,并指向迁移指南。

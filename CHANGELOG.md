@@ -1,5 +1,9 @@
 # Changelog
 
+### v1.11.20 (261209)
+
+- Several papers in one folder (one `project.<paper>.json` per paper, files in `drafts/<paper>/`, `data/<paper>/`, `results/<paper>/` ...): commands find the paper's manifest from inside its subfolder without `--project` and name the manifests at the top; `gate --cross-check numbers` reads the checked file's own manifest (exemptions, `results`); verifiers of a paper's Methods and Results get `data/<paper>/py/*.py` and its environment lock.
+
 ### v1.11.19 (261209)
 
 - `manuwright init --refresh-rules` in a folder without project.json (an older paper that copied the template) no longer creates a new paper there (project.json, a blank draft plan, .gitignore, GEMINI.md); it changes nothing and points to the migration guide.

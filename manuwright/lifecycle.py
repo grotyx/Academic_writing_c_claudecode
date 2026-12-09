@@ -742,10 +742,15 @@ def find_manifest(args):
     if '--project' in args:
         index = args.index('--project') + 1
         return Path(args[index]).resolve() if index < len(args) else None
-    for folder in [Path.cwd(), *Path.cwd().parents]:
-        if (folder / 'project.json').is_file():
-            return folder / 'project.json'
-    return None
+    return engine_paths().manifest(Path.cwd())  # one rule for the governing manifest, project.<paper>.json too
+
+
+def engine_paths():
+    """The engine's harness.paths (installed: manuwright/harness, checkout: harness/), never a paper's own copy."""
+    here = Path(__file__).resolve().parent
+    engine_api(here if (here / 'scripts').is_dir() else here.parent)
+    from harness import paths
+    return paths
 
 
 def target(engine, args, ask=input):

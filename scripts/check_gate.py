@@ -152,11 +152,13 @@ def run_live_check(
         return module.check_citations([art], evidence_path=ev).passed
     if label == "numbers":
         module = _load_sibling("check_numbers")
-        rd = resolve(results_dir) if results_dir else base / "results"
+        manifest = paths.manifest(art)  # the same exemptions and results `manuwright verify` applies
+        if manifest is None or manifest.parent != base:
+            manifest = base / "project.json"
+        config = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
+        rd = resolve(results_dir) if results_dir else paths.confined(base, base / config.get("results", "results"))
         if not rd.is_dir():  # a missing source cannot support a live PASS, even for prose without numbers
             raise FileNotFoundError(f"results directory not found: {rd}")
-        manifest = base / "project.json"  # the same exemptions `manuwright verify` applies
-        config = json.loads(manifest.read_text(encoding="utf-8")) if manifest.is_file() else {}
         exempt = {paths.key(name) for name in (config.get("numeric_exemptions") or {})}
         if paths.key(str(art.relative_to(base) if art.is_relative_to(base) else art)) in exempt:
             return True  # the project exempts this file from number checking, with a reason
