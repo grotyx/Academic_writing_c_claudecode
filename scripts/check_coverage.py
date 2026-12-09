@@ -265,9 +265,14 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 
 def main() -> int:
-    args = build_arg_parser().parse_args()
+    parser = build_arg_parser()
+    args = parser.parse_args()
+    try:
+        artifacts = _cc.section_files(args.artifacts)
+    except ValueError as exc:
+        parser.error(str(exc))
     result = audit(
-        _cc.section_files(args.artifacts),
+        artifacts,
         evidence_path=args.evidence,
         draft_plan=args.draft_plan,
         max_per_sentence=args.max_citations_per_sentence,

@@ -116,19 +116,19 @@ git clone https://github.com/grotyx/Academic_writing_c_claudecode my-paper
 
 ```sh
 # macOS: Terminal
-curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.16/install/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.17/install/install.sh | bash
 ```
 
 ```powershell
 # Windows: PowerShell (not as administrator)
-[Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.16/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
+[Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.17/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
 ```
 
 **B. インストール型エンジン。** すべての論文で使う CLI 1 つと、エージェントごとのアダプター。
 
 ```sh
 uv tool install manuwright
-# または: pip install manuwright  |  特定のタグ: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.16
+# または: pip install manuwright  |  特定のタグ: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.17
 manuwright agents install --dry-run     # preview, then run without --dry-run
 manuwright setup                        # picks the main model and reviewers for you; updates, Obsidian
 manuwright init my-paper

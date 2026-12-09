@@ -21,6 +21,7 @@ TERMINOLOGY_FILE = ROOT / "Style" / "terminology.md"
 PLACEHOLDER_PATTERNS = [
     re.compile(r"\[(?:TODO|TBD|CITE|REF|INSERT|XX?|\?)\]", re.IGNORECASE),
     re.compile(r"\[ref\s*\d*\]", re.IGNORECASE),
+    re.compile(r"\[AUTHOR\b[^\]\n]*\]", re.IGNORECASE),  # [AUTHOR TO SUPPLY]: only the author can fill it
     re.compile(r"\bAuthor et al\.,?\s*year\b", re.IGNORECASE),
 ]
 

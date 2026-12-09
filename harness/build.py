@@ -8,7 +8,7 @@ import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
-from .project import load_project, verify, snapshot, checker
+from .project import load_project, verify, snapshot, checker, unwritten_sections
 from .results import inside, digest
 
 
@@ -278,7 +278,9 @@ def append_markdown(doc, text, style=DOCX_DEFAULTS):
 def build(path, draft=False):
     """draft: a preview for co-authors (files named _DRAFT, under output/draft_*), built whatever the draft
     checks say; their report travels with it. Without draft, only a manuscript that passes submission."""
-    path, config = load_project(path);root=path.parent
+    path, config = load_project(path,missing_ok=draft);root=path.parent
+    if draft:
+        unwritten_sections(root,config)  # a preview holds the sections written so far
     style=docx_style(config,root)  # fail on a bad style before the (slower) verification
     report=verify(path,'draft' if draft else 'submission')
     if report['status']!='PASS' and not draft:
@@ -299,7 +301,7 @@ def build(path, draft=False):
         folder=inside(root,config['response']).parent
         revision=re.fullmatch(r'REV(\d+)',folder.name,re.I)  # Revision/rev1/ too
         if revision and folder.parent.name.lower()=='revision':
-            stamp=f'_REV{revision.group(1)}_{date}'
+            stamp=('_DRAFT' if draft else '')+f'_REV{revision.group(1)}_{date}'  # a preview never takes a submission name
     destination=inside(root, config.get('output','output'))
     destination.mkdir(parents=True,exist_ok=True)
     final=destination/(('draft_' if draft else '')+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'_'+uuid4().hex[:8])

@@ -1,6 +1,6 @@
-# DOCX 변환 가이드 (v0.2.8)
+# DOCX 변환 가이드 (v0.2.9)
 
-> v1.11.14: 공저자 회람용 미리보기는 `manuwright build --draft` (파일명 `_DRAFT_YYMMDD`, `output/draft_<시각>/`, 제출본 아님, 서명 없이 만들어짐).
+> v1.11.17: 공저자 회람용 미리보기는 `manuwright build --draft` (파일명 `_DRAFT_YYMMDD`, revision 은 `_DRAFT_REVn_YYMMDD`, `output/draft_<시각>/`, 제출본 아님, 서명 없이, 지금까지 쓴 섹션만으로 만들어짐).
 > v1.7.0 update: `python -m harness build --project PATH` provides submission-gated, manifest-ordered DOCX packaging. It supports a bounded Markdown subset and preserves bibliography Citation strings; journal-specific CSL formatting and visual inspection remain separate. See `docs/harness_guide.md`.
 
 > 스타일 설정: 아래 폰트·크기·줄간격·여백·줄 번호·쪽 번호는 **기본값**이다. `manuwright config set docx.<키> <값>` 으로 내 기본 스타일을 저장하고, 저널별 규정은 그 논문 `project.json` 의 `"docx"` 블록으로 덮어쓴다 (키: `docs/harness_guide.md`). 저널 요구사항은 `profile/journals.md` 에서 확인해 `"docx"` 에 옮긴다.

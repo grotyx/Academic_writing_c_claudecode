@@ -1,5 +1,17 @@
 # Changelog
 
+### v1.11.17 (261209)
+
+Fixes from the code review of v1.11.14-v1.11.16.
+- `manuwright approve` no longer makes the Phase 3 plan gate stale: the gate hash of a Markdown file leaves out the whole approval line (tick, who and when, or the appended line) and trailing blank lines. Ledgers that recorded the plain digest still match an unchanged file.
+- `build --draft` in a revision keeps the preview mark (`_DRAFT_REV1_YYMMDD`), and builds from the sections written so far.
+- `[AUTHOR TO SUPPLY]` and other `[AUTHOR ...]` placeholders are unresolved placeholders for `manuscript_lint`, as the verifier prompt promised.
+- Draft `verify` with tables but unwritten sections reports `crossrefs` BLOCKED, not FAIL.
+- The constraint verifier gets the paper's terminology registry (`project.json` `terminology`, else `Style/terminology.md`), not the engine's.
+- `citations`, `abbreviations`, `crossrefs` and `coverage` share one folder rule (`harness.paths.section_files`): links are skipped, and a folder with no numbered section (a multi-paper `drafts/`) is a usage error, not a clean pass.
+- The `gates` check judges only files the project declares, compares ledger paths as one key and also reads `review/<paper>/gates/`.
+- `bind` binds a number that sits alone in one cell before offering parts of composite cells.
+
 ### v1.11.16 (261209)
 
 The one-line installers end with a step for the library key: library search and summaries need an OpenRouter key in Obsidian Settings > RefWright > API key (without it references can be added and cited, but the search index is not built). The second end-to-end run hit this.

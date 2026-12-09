@@ -1,5 +1,17 @@
 # 变更记录
 
+### v1.11.17 (261209)
+
+v1.11.14-v1.11.16 代码审查发现的修复。
+- `manuwright approve` 不再使 Phase 3 计划关卡失效: Markdown 文件的关卡哈希去掉整行批准(勾选、批准人和时间、追加的行)以及末尾空行。旧台账记录的普通哈希在文件未变时仍然匹配。
+- 修订中的 `build --draft` 保留预览标记(`_DRAFT_REV1_YYMMDD`),并只用已写好的章节生成。
+- `[AUTHOR TO SUPPLY]` 等 `[AUTHOR ...]` 占位符在 `manuscript_lint` 中算作未解决占位符(与验证者提示的承诺一致)。
+- 有表格但章节尚未写的草稿 `verify` 把 `crossrefs` 报为 BLOCKED 而不是 FAIL。
+- Constraint verifier 收到的是论文的术语登记表(`project.json` `terminology`,否则 `Style/terminology.md`),而不是引擎默认表。
+- `citations`、`abbreviations`、`crossrefs`、`coverage` 共用一条文件夹规则(`harness.paths.section_files`): 跳过链接;没有编号章节的文件夹(多论文的 `drafts/`)是用法错误,而不是静默通过。
+- `gates` 检查只判定项目声明的文件,把台账路径按同一键比较,并读取 `review/<paper>/gates/`。
+- `bind` 优先绑定单独位于一个单元格的数字,其次才是复合单元格的一部分。
+
 ### v1.11.16 (261209)
 
 一行安装结束时提示文献库密钥步骤: 文献库检索和摘要需要在 Obsidian 设置 > RefWright > API key 中填入 OpenRouter 密钥(没有密钥时可以添加和引用文献，但不会建立检索索引)。第二次端到端测试遇到了这个问题。

@@ -1,5 +1,17 @@
 # 変更履歴
 
+### v1.11.17 (261209)
+
+v1.11.14-v1.11.16 のコードレビューで見つかった修正。
+- `manuwright approve` が Phase 3 計画ゲートを古くしない: Markdown ファイルのゲートハッシュから承認行全体(チェック、承認者・時刻、追加された行)と末尾の空行を除く。以前の台帳の単純ハッシュも、ファイルが変わっていなければ一致する。
+- revision での `build --draft` もプレビュー表示を保ち(`_DRAFT_REV1_YYMMDD`)、書いたセクションだけで作る。
+- `[AUTHOR TO SUPPLY]` などの `[AUTHOR ...]` プレースホルダーは `manuscript_lint` で未解決プレースホルダーになる(検証者プロンプトの約束どおり)。
+- 表はあるがセクション未執筆の草稿 `verify` は `crossrefs` を FAIL ではなく BLOCKED にする。
+- Constraint verifier にエンジン既定ではなく論文の用語登録簿(`project.json` `terminology`、なければ `Style/terminology.md`)を送る。
+- `citations`・`abbreviations`・`crossrefs`・`coverage` は一つのフォルダ規則(`harness.paths.section_files`)を使う: リンクは飛ばし、番号付きセクションのないフォルダ(複数論文の `drafts/`)は黙って通らず使用エラーになる。
+- `gates` チェックはプロジェクトが宣言したファイルだけを判定し、台帳のパスを一つのキーで比べ、`review/<paper>/gates/` も読む。
+- `bind` は一つのセルに単独である数値を、複合セルの一部より先に結び付ける。
+
 ### v1.11.16 (261209)
 
 一行インストールの最後にライブラリキーの手順を案内する: ライブラリ検索・要約には Obsidian 設定 > RefWright > API key に OpenRouter キーが必要(なければ文献の追加・引用はできるが検索インデックスは作られない)。2 回目のエンドツーエンド試験でこの問題に当たった。

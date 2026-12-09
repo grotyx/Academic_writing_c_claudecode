@@ -18,6 +18,7 @@ import errno
 import ntpath
 import os
 import posixpath
+import re
 from datetime import datetime
 from pathlib import Path
 
@@ -201,6 +202,23 @@ def files(directory, suffix: str, recursive: bool = True) -> list[Path]:
         elif entry.is_file() and entry.name.lower().endswith(suffix.lower()):
             found.append(entry)
     return found
+
+
+def section_files(items) -> list[Path]:
+    """A folder means its numbered sections (01_title.md ... 07_conclusion.md) in manuscript order; links are
+    refused. A folder without any (drafts/ holding paper1_x/ subfolders) is an error, never a silent clean pass."""
+    out = []
+    for item in map(Path, items):
+        if is_link(item):
+            raise ValueError(f'{item} is a link; use the file itself')
+        if item.is_dir():
+            found = [f for f in files(item, '.md', recursive=False) if re.match(r'\d\d_', f.name)]
+            if not found:
+                raise ValueError(f'no numbered section files (NN_name.md) in {item}; name the paper folder or the files')
+            out += found
+        else:
+            out.append(item)
+    return out
 
 
 def keep_backup(path) -> Path:

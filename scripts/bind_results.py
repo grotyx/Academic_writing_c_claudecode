@@ -236,6 +236,7 @@ def propose(root: Path, config: dict) -> dict:
                 report['bound'].append(f'{where} -> {cell_key(cell)} (override)')
                 continue
             candidates = [c for c in all_cells if cn.matches_number(token, c['number'])]
+            candidates = [c for c in candidates if not c['part']] or candidates  # a cell holding only this number first
             if not candidates:
                 report['unbound'].append(f'{where}: no CSV cell holds it')
                 continue

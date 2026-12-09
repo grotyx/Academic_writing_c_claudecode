@@ -32,6 +32,7 @@ skipped with a loud note instead of flagging every mention as broken.
 from __future__ import annotations
 
 import argparse
+import sys
 import re
 from pathlib import Path
 from typing import NamedTuple
@@ -269,16 +270,21 @@ def build_arg_parser() -> argparse.ArgumentParser:
 
 
 def section_files(items: list[Path]) -> list[Path]:
-    """A folder means its numbered sections in manuscript order (drafts/ -> 01_title.md ... 07_conclusion.md)."""
-    out: list[Path] = []
-    for item in items:
-        out += sorted(p for p in item.glob("[0-9][0-9]_*.md") if p.is_file()) if item.is_dir() else [item]
-    return out
+    """A folder means its numbered sections in manuscript order (one rule for every checker: harness.paths)."""
+    root = str(Path(__file__).resolve().parents[1])
+    if root not in sys.path:
+        sys.path.insert(0, root)
+    from harness.paths import section_files as expand
+    return expand(items)
 
 
 def main() -> int:
-    args = build_arg_parser().parse_args()
-    args.artifacts = section_files(args.artifacts)
+    parser = build_arg_parser()
+    args = parser.parse_args()
+    try:
+        args.artifacts = section_files(args.artifacts)
+    except ValueError as exc:
+        parser.error(str(exc))
     result = check_crossrefs(
         args.artifacts,
         tables_dir=args.tables_dir,

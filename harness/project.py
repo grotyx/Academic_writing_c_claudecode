@@ -149,17 +149,22 @@ def unwritten_sections(root, config):
     return list(dict.fromkeys(gone))
 
 
-def gate_problem(root):
-    """Rule 9: the latest ledger entry for every gated file is a PASS whose recorded hash is still current."""
+def gate_problem(root, config):
+    """Rule 9: the latest ledger entry for every gated file of this paper is a PASS whose recorded hash is still
+    current. Ledgers sit in review/gates/ or, for one paper of several, review/<paper>/gates/; an entry for a file
+    this project does not declare (another paper, a retired file) is not this paper's gate."""
     gate = checker('check_gate')
-    folder = root / 'review' / 'gates'
+    declared = {gate.normalize_path(item) for key in ('artifacts', 'tables', 'supplements', 'figures')
+                for item in config.get(key, [])}
+    declared |= {gate.normalize_path(config[key]) for key in ('draft_plan', 'analysis_plan') if config.get(key)}
     latest = {}
-    for ledger in sorted(folder.glob('*.GATE.md')) if folder.is_dir() else []:
-        if ledger.name.startswith('_'):
+    for ledger in paths.files(root / 'review', '.md'):
+        if not ledger.name.endswith('.GATE.md') or ledger.name.startswith('_') or ledger.parent.name != 'gates':
             continue
         for entry in gate.parse_gate_entries(ledger.read_text(encoding='utf-8')):
-            if entry.fields.get('artifact'):
-                latest[entry.fields['artifact'].replace('\\', '/')] = (entry, ledger.name)
+            artifact = gate.normalize_path(entry.fields.get('artifact', ''))
+            if artifact in declared:
+                latest[artifact] = (entry, ledger.relative_to(root).as_posix())
     problems = []
     for artifact, (entry, ledger) in latest.items():
         status = gate.normalize_status(entry.fields.get('status', ''))
@@ -168,7 +173,7 @@ def gate_problem(root):
             continue
         recorded = entry.provenance.get('artifact', '').strip().removeprefix('sha256:').lower()
         target = inside(root, artifact)
-        if recorded and target.is_file() and gate.sha256_file(target) != recorded:
+        if recorded and target.is_file() and not gate.hash_is_current(target, recorded):
             problems.append(f'{artifact} changed since its PASS ({ledger}): verify it again')
     return 'gate not passed: ' + '; '.join(problems) if problems else True
 
@@ -529,8 +534,11 @@ def verify(path, profile='draft'):
             if order != sorted(order):
                 return f'{kind} first appearances are out of order'
         return True
-    run('crossrefs', crossrefs)
-    run('gates', lambda: gate_problem(root))
+    if unwritten:  # a table is mentioned first in a section not written yet
+        record('crossrefs', 'BLOCKED', 'sections not written yet')
+    else:
+        run('crossrefs', crossrefs)
+    run('gates', lambda: gate_problem(root, config))
     def figures():
         drawn = checker('make_figure')
         notes, failed, blocked = [], [], []

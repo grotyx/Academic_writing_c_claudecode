@@ -87,19 +87,26 @@ def strip_inline_comment(value: str) -> str:
     return value.split("#", 1)[0].strip()
 
 
-APPROVAL_TICK_RE = re.compile(r"^([ \t]*-[ \t]*\[)[ \t]*[xX][ \t]*(\][ \t]*(?:\*\*)?사용자 승인 완료)", re.M)
+# A plan's approval line: `manuwright approve` ticks it and adds who/when to it (or appends one when the plan has none)
+APPROVAL_LINE_RE = re.compile(r"^[ \t]*-[ \t]*\[[ \t]*[xX]?[ \t]*\][ \t]*(?:\*\*)?사용자 승인 완료[^\n]*(?:\n|$)", re.M)
 
 
 def sha256_file(path: Path) -> str:
-    """Return the lowercase hex sha256 of a file. A plan's approval tick does not count: the Phase 3 gate
-    runs before the author approves, and `manuwright approve` ticking the box must not make that PASS stale."""
+    """Return the lowercase hex sha256 of a file. A plan's approval line does not count: the Phase 3 gate runs
+    before the author approves, and `manuwright approve` ticking and annotating that line must not make that PASS stale."""
     data = path.read_bytes()
-    if "사용자 승인 완료".encode() in data:
+    if path.suffix.lower() == ".md":  # an approval appended to a plan without a box only adds blank lines and itself
         try:
-            data = APPROVAL_TICK_RE.sub(r"\1 \2", data.decode("utf-8")).encode("utf-8")
+            data = APPROVAL_LINE_RE.sub("", data.decode("utf-8")).rstrip().encode("utf-8")
         except UnicodeDecodeError:
             pass
     return hashlib.sha256(data).hexdigest()
+
+
+def hash_is_current(path: Path, recorded: str) -> bool:
+    """The recorded digest still matches: the current one, or the plain file digest older ledgers recorded."""
+    recorded = recorded.strip().casefold()
+    return recorded in (sha256_file(path), hashlib.sha256(path.read_bytes()).hexdigest())
 
 
 def _load_sibling(module_name: str):
@@ -521,7 +528,7 @@ def check_gate(
             continue
 
         actual_hex = sha256_file(resolved)
-        if actual_hex != recorded_hex:
+        if not hash_is_current(resolved, recorded_hex):
             failures.append(
                 GateIssue(
                     gate_path,

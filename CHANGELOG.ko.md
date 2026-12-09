@@ -1,5 +1,17 @@
 # 변경 이력
 
+### v1.11.17 (261209)
+
+v1.11.14-v1.11.16 코드 리뷰에서 나온 수정.
+- `manuwright approve` 가 Phase 3 계획 게이트를 낡게 만들지 않는다: Markdown 파일의 게이트 해시에서 승인 줄 전체(체크, 승인자·시각, 덧붙인 줄)와 끝의 빈 줄을 뺀다. 예전 원장의 단순 해시도 파일이 그대로면 맞는다.
+- revision 에서 `build --draft` 도 미리보기 표시를 유지하고(`_DRAFT_REV1_YYMMDD`), 지금까지 쓴 섹션만으로 만든다.
+- `[AUTHOR TO SUPPLY]` 같은 `[AUTHOR ...]` 자리표시자는 `manuscript_lint` 에서 미해결 자리표시자다(검증기 지시문이 약속한 대로).
+- 표는 있고 섹션을 아직 안 쓴 초고 `verify` 는 `crossrefs` 를 FAIL 이 아니라 BLOCKED 로 낸다.
+- Constraint verifier 에 엔진 기본본이 아니라 논문의 용어 등록부(`project.json` `terminology`, 없으면 `Style/terminology.md`)를 보낸다.
+- `citations`·`abbreviations`·`crossrefs`·`coverage` 가 폴더 규칙 하나(`harness.paths.section_files`)를 쓴다: 링크는 건너뛰고, 번호 섹션이 없는 폴더(논문 여러 편의 `drafts/`)는 조용한 통과가 아니라 사용 오류다.
+- `gates` 검사는 이 논문이 선언한 파일만 보고, 원장 경로를 하나의 키로 비교하며, `review/<paper>/gates/` 도 읽는다.
+- `bind` 는 한 칸에 홀로 있는 숫자를 복합 칸의 일부보다 먼저 연결한다.
+
 ### v1.11.16 (261209)
 
 한 줄 설치가 끝날 때 라이브러리 키 단계를 안내한다: 라이브러리 검색·요약에는 Obsidian 설정 > RefWright > API key 에 OpenRouter 키가 필요하다(없으면 문헌 추가·인용은 되지만 검색 색인이 만들어지지 않는다). 두 번째 끝-대-끝 시험에서 이 문제를 만났다.

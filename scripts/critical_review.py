@@ -225,6 +225,18 @@ TERMINOLOGY = DOCS.parent / "Style" / "terminology.md"
 GATE_KEYS = {"constraint", "citation", "numbers", "logic"}
 
 
+def terminology_for(target: Path) -> Path:
+    """The paper's wording registry (project.json "terminology", else Style/terminology.md); the engine's when none."""
+    for root in target.resolve().parents:
+        if (root / "project.json").is_file():
+            if str(Path(__file__).resolve().parent) not in sys.path:
+                sys.path.insert(0, str(Path(__file__).resolve().parent))
+            import library_sync  # noqa: E402  (same resolver the lint and the library use)
+            registry = library_sync.paper_terminology(root)
+            return registry if registry and registry.is_file() else TERMINOLOGY
+    return TERMINOLOGY
+
+
 def is_plan(target: Path) -> bool:
     return target.name == "draft_plan.md"
 
@@ -474,7 +486,8 @@ def main() -> int:
             print("error: the verifiers need these sources as --context: " + "; ".join(missing), file=sys.stderr)
             return 2
         if role == "verifier":  # the project rules and vocabulary the constraint verifier names
-            contexts += RULE_SOURCES + ([TERMINOLOGY] if TERMINOLOGY.is_file()
+            registry = terminology_for(args.target)
+            contexts += RULE_SOURCES + ([registry] if registry.is_file()
                                         and "terminology.md" not in [c.name for c in contexts] else [])
     for path in contexts:
         content_bytes = path.read_bytes()
