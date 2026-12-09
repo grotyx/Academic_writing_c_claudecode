@@ -1,5 +1,9 @@
 # Changelog
 
+### v1.11.16 (261209)
+
+The one-line installers end with a step for the library key: library search and summaries need an OpenRouter key in Obsidian Settings > RefWright > API key (without it references can be added and cited, but the search index is not built). The second end-to-end run hit this.
+
 ### v1.11.15 (261209)
 
 Fixes from the second end-to-end run (one-line install, a fresh RefWright library in Obsidian, literature through the library tools, then the paper to a co-author DOCX). `evidence import-obsidian` says whether each summary came from the PMC full text or the PubMed abstract and leaves Claim Strength and Limitations as TODO instead of a line saying the full text was not reviewed (a verifier read that line as missing evidence). `manuwright check` names only the agents not connected to the library. A results column such as `p_raw`, `p_value_holm`, `pvalue_adj` or `P (Holm)` counts as a p-value column. `manuwright citations` and `coverage` take the drafts folder. `doctor` lists `agy`. Verifiers are told that author-only placeholders (`[AUTHOR TO SUPPLY]` for names, affiliations, funding) are not findings, and that an analysis the manuscript labels as post hoc or outside the plan is not a constraint finding (its numbers are still checked).

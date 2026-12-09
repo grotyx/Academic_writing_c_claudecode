@@ -1,5 +1,9 @@
 # 変更履歴
 
+### v1.11.16 (261209)
+
+一行インストールの最後にライブラリキーの手順を案内する: ライブラリ検索・要約には Obsidian 設定 > RefWright > API key に OpenRouter キーが必要(なければ文献の追加・引用はできるが検索インデックスは作られない)。2 回目のエンドツーエンド試験でこの問題に当たった。
+
 ### v1.11.15 (261209)
 
 2 回目のエンドツーエンド試験(一行インストール、Obsidian に新しい RefWright ライブラリ、ライブラリのツールで文献、続いて共著者向け DOCX まで)で見つかった問題を修正。`evidence import-obsidian` は要約が PMC 全文と PubMed 抄録のどちらから作られたかを記し、「全文は未確認」という定型文の代わりに Claim Strength と Limitations を TODO として残す(検証者がその文を根拠不足と読んだ)。`manuwright check` はライブラリに接続されていないエージェントだけを示す。`p_raw`、`p_value_holm`、`pvalue_adj`、`P (Holm)` のような結果列も p 値列とみなす。`manuwright citations`・`coverage` は drafts フォルダを受け付ける。`doctor` は `agy` を表示する。Verifier には、著者だけが記入できるプレースホルダー(`[AUTHOR TO SUPPLY]`: 氏名・所属・研究費)は判定理由でなく、原稿が事後・計画外と明記した解析は constraint 違反でない(数値は引き続き検査)と伝える。

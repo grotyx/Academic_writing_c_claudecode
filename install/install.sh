@@ -1,13 +1,13 @@
 #!/bin/bash
 # ManuWright + RefWright: everything a paper needs, in one run (macOS).
 # Paste into Terminal (Applications > Utilities > Terminal):
-#   curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.15/install/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.16/install/install.sh | bash
 # Safe to run again: every step checks first and skips what is already there.
 # Installs into your user account only (no administrator password): uv, Node.js, Claude Code,
 # ManuWright, VS Code, Obsidian + RefWright, and the AI tools you subscribe to (Claude Code, Codex,
 # Antigravity), and connects them.
 set -u
-MW_VERSION="${MW_VERSION:-1.11.15}"
+MW_VERSION="${MW_VERSION:-1.11.16}"
 APPS="${MW_APPS_DIR:-/Applications}"
 VAULT="${MW_VAULT:-$HOME/RefWright-Library}"
 PAPER="${MW_PAPER:-$HOME/Papers/first-paper}"
@@ -172,7 +172,8 @@ main() {
   [[ ",$ONLY," == *,claude,* ]] && printf '       - Claude Code: 오른쪽 위(또는 왼쪽)의 Claude 아이콘을 눌러 로그인\n'
   [[ ",$ONLY," == *,codex,* ]] && printf '       - Codex: 왼쪽의 Codex(ChatGPT) 아이콘을 눌러 ChatGPT 계정으로 로그인\n'
   [[ ",$ONLY," == *,agy,* ]] && printf '       - Antigravity: VS Code 메뉴 Terminal > New Terminal 에서 agy 를 입력하고 Google 계정으로 로그인\n'
-  printf '    3. AI 에게 말을 걸어 보세요: "내 라이브러리에서 문헌 하나 찾아줘"\n'
+  printf '    3. 라이브러리 검색·요약을 쓰려면 Obsidian 설정 > RefWright > API key 에 OpenRouter 키를 넣으세요 (없으면 문헌 추가·인용만 되고 검색 색인은 만들어지지 않습니다)\n'
+  printf '    4. AI 에게 말을 걸어 보세요: "내 라이브러리에서 문헌 하나 찾아줘"\n'
   printf '    Obsidian 은 작업하는 동안 켜 두세요. 그래야 AI 가 라이브러리를 씁니다.\n'
 }
 

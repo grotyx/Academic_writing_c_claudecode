@@ -219,3 +219,9 @@ def test_citations_and_coverage_take_a_drafts_folder(tmp_path):
 
 def test_verifiers_accept_a_labelled_unplanned_analysis():
     assert 'labels as not in the plan' in load('critical_review').verifier_template()
+
+
+def test_installers_tell_the_user_library_search_needs_a_key():
+    for name in ('install.sh', 'install.ps1'):
+        text = (ENGINE / 'install' / name).read_text(encoding='utf-8')
+        assert 'RefWright > API key' in text and 'OpenRouter' in text, name

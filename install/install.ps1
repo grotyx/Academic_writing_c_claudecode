@@ -1,6 +1,6 @@
 # ManuWright + RefWright: everything a paper needs, in one run (Windows 10/11).
 # Open PowerShell normally (Start menu > "PowerShell", NOT as administrator) and paste:
-#   [Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.15/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
+#   [Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.16/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
 # (The bytes are decoded as UTF-8 explicitly: Windows PowerShell 5.1 may otherwise misread the Korean text.)
 # Safe to run again: every step checks first and skips what is already there.
 # Installs into your user account: Git, uv, Node.js, the AI tools you subscribe to (Claude Code, Codex,
@@ -10,7 +10,7 @@ $ErrorActionPreference = 'Continue'
 $ProgressPreference = 'SilentlyContinue'   # Invoke-WebRequest is many times slower with the progress bar
 [Console]::OutputEncoding = [Text.Encoding]::UTF8
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-$MwVersion = if ($env:MW_VERSION) { $env:MW_VERSION } else { '1.11.15' }
+$MwVersion = if ($env:MW_VERSION) { $env:MW_VERSION } else { '1.11.16' }
 $Vault = if ($env:MW_VAULT) { $env:MW_VAULT } else { Join-Path $env:USERPROFILE 'RefWright-Library' }
 $Paper = if ($env:MW_PAPER) { $env:MW_PAPER } else { Join-Path $env:USERPROFILE 'Papers\first-paper' }
 $env:UV_NATIVE_TLS = '1'; $env:UV_SYSTEM_CERTS = '1'; $env:NODE_USE_SYSTEM_CA = '1'   # hospital networks that inspect HTTPS use their own certificate
@@ -224,7 +224,8 @@ function Main {
   if ($Only -match 'codex') { Write-Host '     - Codex: 왼쪽의 Codex(ChatGPT) 아이콘을 눌러 ChatGPT 계정으로 로그인' }
   if ($Only -match 'agy') { Write-Host '     - Antigravity: VS Code 메뉴 Terminal > New Terminal 에서 agy 를 입력하고 Google 계정으로 로그인'
     if ($codeWasOpen) { Write-Host '       (VS Code 가 이미 열려 있었다면 모두 닫았다가 다시 열어야 agy 를 찾습니다.)' } }
-  Write-Host '  3. AI 에게 말을 걸어 보세요: "내 라이브러리에서 문헌 하나 찾아줘"'
+  Write-Host '  3. 라이브러리 검색·요약을 쓰려면 Obsidian 설정 > RefWright > API key 에 OpenRouter 키를 넣으세요 (없으면 문헌 추가·인용만 되고 검색 색인은 만들어지지 않습니다)'
+  Write-Host '  4. AI 에게 말을 걸어 보세요: "내 라이브러리에서 문헌 하나 찾아줘"'
   Write-Host '  Obsidian 은 작업하는 동안 켜 두세요. 그래야 AI 가 라이브러리를 씁니다.'
   Remove-Item -Recurse -Force $Tmp -ErrorAction SilentlyContinue
 }

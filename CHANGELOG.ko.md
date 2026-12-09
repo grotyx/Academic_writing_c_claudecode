@@ -1,5 +1,9 @@
 # 변경 이력
 
+### v1.11.16 (261209)
+
+한 줄 설치가 끝날 때 라이브러리 키 단계를 안내한다: 라이브러리 검색·요약에는 Obsidian 설정 > RefWright > API key 에 OpenRouter 키가 필요하다(없으면 문헌 추가·인용은 되지만 검색 색인이 만들어지지 않는다). 두 번째 끝-대-끝 시험에서 이 문제를 만났다.
+
 ### v1.11.15 (261209)
 
 두 번째 끝-대-끝 시험(한 줄 설치, Obsidian 에 새 RefWright 라이브러리, 라이브러리 도구로 문헌, 이어서 공저자용 DOCX 까지)에서 나온 문제를 고쳤다. `evidence import-obsidian` 이 요약이 PMC 전문에서 왔는지 PubMed 초록에서 왔는지 적고, "전문을 보지 않았다"는 문장 대신 Claim Strength 와 Limitations 를 TODO 로 남긴다(검증기가 그 문장을 근거 부족으로 읽었다). `manuwright check` 는 라이브러리에 연결되지 않은 에이전트만 적는다. `p_raw`, `p_value_holm`, `pvalue_adj`, `P (Holm)` 같은 결과 열도 p 값 열로 본다. `manuwright citations`·`coverage` 가 drafts 폴더를 받는다. `doctor` 가 `agy` 를 보여 준다. Verifier 에게 저자만 채울 수 있는 자리표시자(`[AUTHOR TO SUPPLY]`: 이름·소속·연구비)는 판정 사유가 아니고, 원고가 사후·계획 밖이라고 밝힌 분석은 constraint 위반이 아니라고 알린다(수치는 그대로 검사).

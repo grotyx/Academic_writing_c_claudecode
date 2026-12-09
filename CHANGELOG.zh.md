@@ -1,5 +1,9 @@
 # 变更记录
 
+### v1.11.16 (261209)
+
+一行安装结束时提示文献库密钥步骤: 文献库检索和摘要需要在 Obsidian 设置 > RefWright > API key 中填入 OpenRouter 密钥(没有密钥时可以添加和引用文献，但不会建立检索索引)。第二次端到端测试遇到了这个问题。
+
 ### v1.11.15 (261209)
 
 修复第二次端到端测试(一行安装、在 Obsidian 中新建 RefWright 文献库、用文献库工具检索文献，再一直写到合著者用 DOCX)中发现的问题。`evidence import-obsidian` 注明摘要来自 PMC 全文还是 PubMed 摘要，并把 Claim Strength 和 Limitations 留作 TODO，不再写"未审阅全文"(验证器曾把这句话读成证据不足)。`manuwright check` 只列出未连接文献库的代理。`p_raw`、`p_value_holm`、`pvalue_adj`、`P (Holm)` 等结果列也视为 p 值列。`manuwright citations`・`coverage` 接受 drafts 文件夹。`doctor` 显示 `agy`。告知 Verifier: 只有作者能填写的占位符(`[AUTHOR TO SUPPLY]`: 姓名、单位、资助)不是判定理由；稿件自己标明为事后或计划外的分析不算 constraint 违规(数字照常检查)。
