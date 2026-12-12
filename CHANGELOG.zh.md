@@ -1,5 +1,9 @@
 # 变更记录
 
+### v1.11.26 (261212)
+
+- WORKFLOW.md 的 plan-first 规则改为附带理由、只写一次。Rule 7、8 原先把同一要求重复三四次（“반드시”“NEVER”“拒绝”），现在是一句带理由的话（看过结果后才选定的分析不能报告为预先计划；计划前写的文字大多要重写）。仅靠大写强调的“MUST FOLLOW”“MANDATORY”“3 rounds CRITICAL”“ALWAYS”改为普通措辞。引用诚信与门控规则以及 STOP 表未变。
+
 ### v1.11.25 (261212)
 
 - 四个“Dr.”角色（Researcher A、Researcher B、Statistician、Editor）改为 `docs/expert_roles.md` 中的审阅视角（lens）：临床、方法、统计、编辑四份清单，只写要检查什么、要回答哪些问题，去掉了虚构的从业年限和角色扮演。编辑视角的句长、语态和 hedging 不再用固定规则，而是遵循实测的章节卡片。由写作模型自己应用的视角属于自我审阅，不是独立审阅。WORKFLOW.md、overview、章节模板和统计指南随之更新。

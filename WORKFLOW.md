@@ -1,6 +1,6 @@
-# Academic Paper Writing Project (v1.11.25)
+# Academic Paper Writing Project (v1.11.26)
 
-## Shared Engine (v1.11.25)
+## Shared Engine (v1.11.26)
 
 This file contains the runtime-independent workflow. Read `docs/harness_guide.md` for manifest-based draft/revision/submission checks, plan approval hashes, numerical bindings, review packets and gated builds. Its explicit profile rules supersede legacy command examples below. Legacy phase/model examples remain descriptive, not model requirements. Human approvals must reflect an actual decision; never generate an approval to bypass a gate. The public template is not a safe place for private manuscript work: use a separate private project.
 
@@ -19,12 +19,12 @@ Folder tree (single/multi-paper, revision layout) and the per-file role table: `
 
 ---
 
-## Critical Rules (MUST FOLLOW)
+## Critical Rules
 
 ### 1. Citation Integrity
 
 - **NEVER fabricate or hallucinate references**
-- **ALWAYS check `knowledge/evidence.md` first** before searching (avoid duplicate work)
+- **Check `knowledge/evidence.md` first** before searching: a paper already registered needs no new search.
 - **The Obsidian reference library (RefWright, MCP `rag-obsidian`) is for discovery, not a citation source:** cite a paper only after `manuwright evidence import-obsidian <citekey>` (or manual registration with a verified PMID/DOI) puts it in `knowledge/evidence.md` as `[EVID:id]`. Without the library, use `scripts/search_pubmed.py`.
 - **Reference PDFs are local only:** store PDFs under `knowledge/pdf/`; do not commit copyrighted PDFs.
 - **Style anchors are separate from references:** keep writing-style material under `Style/`, not `knowledge/`.
@@ -85,7 +85,7 @@ These must match across **Abstract ↔ Methods ↔ Results ↔ Tables**:
 - Time periods and follow-up duration
 - Outcome measure names and definitions
 
-### 4. QC Process (MANDATORY)
+### 4. QC Process
 - Run **minimum 3 QC rounds** before submission
 - Follow `docs/qc_guide.md` for detailed procedures
 - Document all checks in `review/qc_log.md`
@@ -120,7 +120,7 @@ These must match across **Abstract ↔ Methods ↔ Results ↔ Tables**:
 
 ### 6. Multi-Paper Organization (멀티 논문 정리)
 
-> 하나의 데이터에서 여러 논문을 작성할 때 반드시 서브폴더로 분리
+> 하나의 데이터에서 여러 논문을 쓸 때는 논문별 서브폴더로 나눈다. 섞이면 어느 결과·계획·게이트가 어느 논문 것인지 검증이 구분하지 못한다.
 
 **규칙:**
 - `data/`, `results/`, `drafts/`, `output/`, `review/` 각각에 논문별 서브폴더 생성
@@ -136,14 +136,12 @@ These must match across **Abstract ↔ Methods ↔ Results ↔ Tables**:
 
 ### 7. Analysis Plan Mandatory (분석 계획 필수)
 
-> **통계 분석 전에 반드시 analysis_plan.md를 작성하고 확인받아야 한다**
+> **통계 분석 전에 analysis_plan.md를 쓰고 저자 승인을 받는다.** 결과를 본 뒤 정한 검정·endpoint 는 결과에 끌려가고, 그 분석은 사전 계획이라고 보고할 수 없다. PreToolUse 훅이 강제한다.
 
 **규칙:**
 
-- **NEVER run statistical analysis without first creating `analysis_plan.md`**
-- `Analyze data` 명령 시 반드시 analysis_plan.md를 먼저 생성
-- 사용자가 analysis_plan.md를 확인한 후에만 스크립트 생성/실행 진행
-- analysis_plan.md가 존재하지 않으면 분석 스크립트 생성을 거부
+- `Analyze data` 요청에는 analysis_plan.md부터 만든다.
+- 저자가 확인·승인한 뒤에만 분석 스크립트를 만들고 실행한다. 계획이 없거나 승인 전이면 스크립트 작성을 거부한다.
 
 **논문별 개별 작성:**
 
@@ -151,7 +149,7 @@ These must match across **Abstract ↔ Methods ↔ Results ↔ Tables**:
 - **Multi-paper:** 각 논문 서브폴더에 개별 작성
   - `data/paper1_xxx/analysis_plan.md`
   - `data/paper2_yyy/analysis_plan.md`
-- 같은 데이터라도 논문마다 연구 질문·대상·분석이 다르므로 **반드시 별도 작성**
+- 같은 데이터라도 논문마다 연구 질문·대상·분석이 다르므로 논문마다 따로 쓴다
 - 공유 데이터(`data/raw_data.csv`)에 대한 공통 analysis_plan은 만들지 않음
 
 **analysis_plan.md 필수 포함 내용:**
@@ -166,15 +164,13 @@ These must match across **Abstract ↔ Methods ↔ Results ↔ Tables**:
 
 ### 8. Draft Plan Mandatory (원고 구성 계획 필수)
 
-> **원고 작성 전에 반드시 draft_plan.md를 작성하고 확인받아야 한다**
+> **원고 작성 전에 draft_plan.md를 쓰고 저자 승인을 받는다.** key message·구성·claim→citation 이 정해지기 전에 쓴 문장은 대부분 다시 쓰게 되고, 근거 없는 주장이 섞이기 쉽다. PreToolUse 훅이 강제한다.
 
 **규칙:**
 
-- **NEVER start drafting sections without first creating `draft_plan.md`**
 - 분석 결과(results/)를 확인한 후, 원고 작성 전에 전체 구성을 먼저 계획
 - **Step 0 (Socratic 브레인스토밍):** 항목을 채우기 전, 사용자에게 **한 번에 하나씩** 질문해 의도를 정제한다 (`docs/draft_plan_template.md` 상단). 이 답변은 `/paper-debate`의 R0 준비자료로 쓰되 토론 자체와는 별개다.
-- 사용자가 draft_plan.md를 확인한 후에만 섹션 작성 진행 (승인 기록 방법은 Rule 7 의 7번과 같음: 직접 체크 또는 채팅 승인을 `manuwright approve` 로 기록)
-- draft_plan.md가 존재하지 않으면 섹션 작성을 거부
+- 저자가 확인·승인한 뒤에만 섹션을 쓴다. 계획이 없거나 승인 전이면 섹션 작성을 거부한다 (승인 기록 방법은 Rule 7 의 7번과 같음: 직접 체크 또는 채팅 승인을 `manuwright approve` 로 기록).
 
 **저장 위치:**
 
@@ -208,7 +204,6 @@ These must match across **Abstract ↔ Methods ↔ Results ↔ Tables**:
 
 ### 9. Verification Gates Mandatory (검증 게이트 필수)
 
-> **각 산출 단계 뒤에 검증 게이트를 통과해야 다음으로 진행할 수 있다.**
 > 상세: `docs/verification_protocol.md`
 
 **규칙:**
@@ -359,7 +354,7 @@ Phase 5: Style Polish
 │   └── Clarity / Conciseness / Objectivity / Consistency
 └── Editorial lens (final polish)
 
-Phase 6: QC (3 rounds CRITICAL, 6 rounds RECOMMENDED)
+Phase 6: QC (minimum 3 rounds, 6 recommended)
 ├── Round 1: Number consistency — Claude 자동 + 사용자 확인 (qc_guide.md)
 ├── Round 2: Reference verification — Claude + 사용자 (evidence.md 대조)
 ├── Round 3: Logic & flow check — editorial lens (section 간 흐름)

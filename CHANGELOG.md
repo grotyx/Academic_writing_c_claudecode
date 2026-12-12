@@ -1,5 +1,9 @@
 # Changelog
 
+### v1.11.26 (261212)
+
+- WORKFLOW.md states each plan-first rule once, with its reason: Rules 7 and 8 had the same requirement three or four times ("반드시", "NEVER", "refuse"), now one sentence saying why (an analysis chosen after seeing results cannot be reported as pre-planned; prose written before the plan is mostly rewritten). Capitals-only emphasis ("MUST FOLLOW", "MANDATORY", "3 rounds CRITICAL", "ALWAYS") became plain wording. The citation-integrity and gate rules and the STOP table are unchanged.
+
 ### v1.11.25 (261212)
 
 - The four "Dr." personas (Researcher A, Researcher B, Statistician, Editor) are now review lenses in `docs/expert_roles.md`: clinical, methods, statistics and editorial checklists of what to check and which questions to answer, without invented years of experience or role-play. The editorial lens takes sentence length, voice and hedging from the measured section cards instead of a fixed rule. A lens applied by the writing model is self-review, not independent review. WORKFLOW.md, the overviews, the section stubs and the statistics guide follow.

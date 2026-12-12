@@ -1,4 +1,4 @@
-# Academic Paper Writing Project (v1.11.25)
+# Academic Paper Writing Project (v1.11.26)
 
 @WORKFLOW.md
 
