@@ -1,4 +1,4 @@
-# Workflow Reference (v1.2.2)
+# Workflow Reference (v1.2.3)
 
 Reference catalogs moved out of `WORKFLOW.md` (v1.7.5) so the always-loaded rules stay short. `WORKFLOW.md` remains authoritative for rules; this file is a lookup index. Commands use `python`; on Windows substitute `py` if needed.
 
@@ -232,7 +232,7 @@ project/
 
 | Command              | Action                                      |
 |----------------------|---------------------------------------------|
-| `Create draft plan`  | Copy docs/draft_plan_template.md → drafts/draft_plan.md, 10개 항목 작성 (Opus 권장) |
+| `Create draft plan`  | Copy docs/draft_plan_template.md → drafts/draft_plan.md, 10개 항목 작성 |
 | `Review draft plan`  | draft_plan.md 검토 및 수정 제안             |
 
 ### Collaboration (Codex)

@@ -36,7 +36,7 @@ Follow `WORKFLOW.md`: plan-first (Rules 7-8), gates (Rule 9), grounding (Rule 1)
 - Before committing, inspect `git status`, `git diff`, and recent commits.
 - Stage only intentional public workflow files and manuscript templates.
 - Verify no PDFs or private anchor summaries are staged before committing.
-- Do not rewrite history, amend commits, force-push, or revert user changes unless explicitly requested.
+- Ask before rewriting history, amending commits, force-pushing or reverting user changes; they cannot be undone once pushed.
 - **Engine changes (docs, version bump, CHANGELOGs, release, when to ask before pushing):** follow "Working on the engine" in `CLAUDE.md`.
 - **Paper agent rules:** when `docs/agent_bootstrap.md` changes, append its new hash to `docs/agent_bootstrap.sha256` (LF, no BOM; a test checks it). Automatic refreshes replace only paper rule files whose hash is in that list.
 - **Product name:** write it ManuWright in prose, titles and messages; the command, Python package, paths (`~/.manuwright`), plugin and skill ids stay lowercase `manuwright`.

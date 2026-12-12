@@ -35,7 +35,7 @@
 - **PubMed 검색 도구** — 내장 Python 스크립트 (MCP 및 외부 패키지 불필요)
 - **공동 저자 토론** (`/paper-debate`) — 작성 전 Claude–Codex 토론으로 분석 계획·draft plan·논증 구조·리뷰어 응답 설계 (`docs/debate_protocol.md`)
 - **멀티모델 비판적 검토** (`/critical-review`) — 작성 후 Claude 서브에이전트·Codex·OpenRouter 모델로 senior reviewer/editor 수준의 적대적 검토, 합의도 × 심각도로 정렬 (`docs/critical_review_protocol.md`)
-- **편집장 desk-screen** (`/editor-review`) — 기계적 QC를 넘어선 high-impact 저널 편집장의 실질 평가: 논문의 분야를 식별하고 그 분야 high-impact 저널의 실제 게재물 기준으로 벤치마크해 임상 타당성·scope fit·분석 적절성을 판정 → `SEND FOR PEER REVIEW`/`BORDERLINE`/`DESK REJECT` 판정 + 경쟁력 위해 추가할 것(또는 현실적 하위 저널). 단일 Opus 서브에이전트 또는 멀티모델 panel (`docs/critical_review_protocol.md` §5)
+- **편집장 desk-screen** (`/editor-review`) — 기계적 QC를 넘어선 high-impact 저널 편집장의 실질 평가: 논문의 분야를 식별하고 그 분야 high-impact 저널의 실제 게재물 기준으로 벤치마크해 임상 타당성·scope fit·분석 적절성을 판정 → `SEND FOR PEER REVIEW`/`BORDERLINE`/`DESK REJECT` 판정 + 경쟁력 위해 추가할 것(또는 현실적 하위 저널). 단일 Claude 서브에이전트 또는 멀티모델 panel (`docs/critical_review_protocol.md` §5)
 - **AI-Draft De-bloat** — AI 흔적(피상적 `-ing` 분석·AI 어휘·신호어)을 제거해 disclosure를 유지하면서도 자연스럽게 읽히게 하는 writing-guide 패스 (`docs/writing_guide.md`)
 - **슬래시 명령어** — 근거 문헌 등록 (`/search-evidence`, `/import-doi`)
 
@@ -142,7 +142,7 @@ project/
 1. **설정**: `WORKFLOW.md`에 연구 주제, 목표 저널, 연구 설계를 입력합니다. `profile/journals.md`에서 인용 형식, `Style/`에서 스타일 앵커를 확인합니다.
 2. **참고문헌**: `/search-evidence [검색어]` 또는 `python scripts/search_pubmed.py`로 PubMed를 검색하고 `knowledge/evidence.md`에 등록합니다
 3. **데이터 분석**: `data/` 폴더에 데이터를 배치 → `analysis_plan.md` 작성 (필수) → 통계 분석 실행
-4. **원고 계획**: `docs/draft_plan_template.md`를 `drafts/draft_plan.md`로 복사 → 10개 항목 작성 (**Claim→Citation Mapping 포함**) (Opus 권장)
+4. **원고 계획**: `docs/draft_plan_template.md`를 `drafts/draft_plan.md`로 복사 → 10개 항목 작성 (**Claim→Citation Mapping 포함**)
 5. **초안 작성**: `docs/drafting_protocol.md`를 따르고 권장 순서에 따라 섹션 작성
 6. **검증 게이트**: citation, number, phase-gate, revision-claim checker를 실행하고 `review/gates/`에 PASS 기록
 7. **Revision response**: reviewer response가 필요하면 `docs/response_letter_template.md`로 작성하고 `scripts/compile_response_docx.py`로 DOCX 변환
@@ -190,9 +190,7 @@ citation을 확보할 수 없는 claim이 있으면 Phase 1로 돌아가 먼저 
 
 ### 단계별 모델 선택 (Model Selection by Phase)
 
-- **Opus 권장**: Analysis Plan, Draft Plan, Revision — 전략적 판단이 필요한 단계
-- **Sonnet 기본 (Opus 가능하면 사용)**: 초안 작성, Style Polish, QC — 계획 기반 실행
-- 핵심 원칙: "Plan은 Opus로 잡고 → 작성은 Sonnet으로도 OK"
+모델은 작업에 맞는 능력으로 고른다(`WORKFLOW.md` Rule 11). Verifier 는 글을 쓴 모델과 다른 회사 모델이 우선이다(Rule 9).
 
 ### 중복 방지
 - 3중 중복 방지 (Results 본문 + Table + Figure)

@@ -1,8 +1,8 @@
-# Academic Paper Writing Project (v1.11.23)
+# Academic Paper Writing Project (v1.11.24)
 
 @WORKFLOW.md
 
-The line above loads `WORKFLOW.md`, the shared workflow for every runtime (Claude Code, Codex, Gemini): research configuration, the numbered rules and the phase workflow. It is authoritative; this file only adds what is specific to Claude Code and to work on the engine itself.
+The line above loads `WORKFLOW.md`, the shared workflow for every runtime (Claude Code, Codex, Antigravity): research configuration, the numbered rules and the phase workflow. It is authoritative; this file only adds what is specific to Claude Code and to work on the engine itself.
 
 ## Where to look
 

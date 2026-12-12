@@ -1,5 +1,10 @@
 # 변경 이력
 
+### v1.11.24 (261212)
+
+- v1.11.22-v1.11.23 검토에서 나온 수정. 논문의 손대지 않은 `GEMINI.md` 는 `AGENTS.md` 가 있을 때만 지운다. 그래서 Antigravity 용 규칙이 사라지는 논문이 없다. 잠긴 파일은 다음에 다시 시도하고 다른 갱신 안내는 그대로 전한다. 지운 파일에 `.bak` 이 있다는 잘못된 안내를 고쳤다.
+- 안내서·템플릿·drafting protocol 의 모델 권장("Opus 권장", "Plan 은 Opus, 작성은 Sonnet")을 지우고 Rule 11(능력으로 선택)과 Rule 9(다른 회사 verifier 우선)를 가리키게 했다. 규칙 파일은 Gemini CLI 대신 Antigravity 를 적는다. 바뀐 안내서는 자체 버전을 올렸다.
+
 ### v1.11.23 (261212)
 
 - `GEMINI.md` 를 없앴다. Antigravity 는 `AGENTS.md` 를 읽는다. `manuwright init` 은 더 이상 만들지 않고, 규칙 갱신(update, 세션 시작, `init --refresh-rules`)은 ManuWright 가 만든 뒤 손대지 않은 논문의 사본을 지운다. 고친 사본은 그대로 둔다. 엔진 저장소의 `GEMINI.md` 도 지웠다.

@@ -34,7 +34,7 @@
 - **PubMed 搜索工具** — 内置 Python 脚本（无需 MCP 或外部包）
 - **合著者辩论**（`/paper-debate`）— 写作前的 Claude–Codex 讨论，用于分析计划、draft plan、论证结构与审稿人回应（`docs/debate_protocol.md`）
 - **多模型批判性评审**（`/critical-review`）— 写作后由 Claude 子代理、Codex、OpenRouter 模型进行 senior reviewer/editor 级别的对抗性评审，按共识度 × 严重度排序（`docs/critical_review_protocol.md`）
-- **主编 desk-screen**（`/editor-review`）— 超越机械式 QC 的 high-impact 期刊主编实质评估：识别论文所属领域，并以该领域 high-impact 期刊的实际刊文水准进行基准比较，判定临床有效性、scope 契合度与分析充分性 → `SEND FOR PEER REVIEW`/`BORDERLINE`/`DESK REJECT` 结论 + 为具备竞争力需补充的内容（或现实的下层期刊）。单个 Opus 子代理或多模型 panel（`docs/critical_review_protocol.md` §5）
+- **主编 desk-screen**（`/editor-review`）— 超越机械式 QC 的 high-impact 期刊主编实质评估：识别论文所属领域，并以该领域 high-impact 期刊的实际刊文水准进行基准比较，判定临床有效性、scope 契合度与分析充分性 → `SEND FOR PEER REVIEW`/`BORDERLINE`/`DESK REJECT` 结论 + 为具备竞争力需补充的内容（或现实的下层期刊）。单个 Claude 子代理或多模型 panel（`docs/critical_review_protocol.md` §5）
 - **AI-Draft De-bloat** — 去除 AI 痕迹（空洞的 `-ing` 分析、AI 词汇、signposting）的 writing-guide 流程，在保留 disclosure 的同时让文本读起来自然（`docs/writing_guide.md`）
 - **斜杠命令** — 证据文献注册（`/search-evidence`、`/import-doi`）
 
@@ -135,7 +135,7 @@ project/
 1. **设置**：在 `WORKFLOW.md` 中填写研究主题、目标期刊和研究设计
 2. **参考文献**：使用 `/search-evidence [关键词]` 或 `python scripts/search_pubmed.py` 搜索 PubMed 并注册到 `knowledge/evidence.md`
 3. **数据分析**：将数据放入 `data/` 文件夹 → 创建 `analysis_plan.md`（必须）→ 运行统计分析
-4. **稿件计划**：将 `docs/draft_plan_template.md` 复制到 `drafts/draft_plan.md`，填写包含 Claim→Citation Mapping 的10项内容（推荐 Opus）
+4. **稿件计划**：将 `docs/draft_plan_template.md` 复制到 `drafts/draft_plan.md`，填写包含 Claim→Citation Mapping 的10项内容
 5. **撰写初稿**：遵循 `docs/drafting_protocol.md`，按推荐顺序撰写各章节
 6. **验证门**：运行 citation、number、phase-gate、revision-claim checker，并在 `review/gates/` 中记录 PASS
 7. **Revision response**：需要审稿人回复时，使用 `docs/response_letter_template.md` 撰写，并用 `scripts/compile_response_docx.py` 转换为 DOCX
@@ -162,9 +162,7 @@ project/
 
 ### 分阶段模型选择（Model Selection by Phase）
 
-- **推荐 Opus**：Analysis Plan、Draft Plan、Revision — 需要战略性判断的阶段
-- **默认 Sonnet（条件允许则用 Opus）**：撰写、Style Polish、QC — 基于计划的执行
-- 核心原则："用 Opus 制定计划 → 用 Sonnet 撰写也 OK"
+按任务所需能力选择模型（`WORKFLOW.md` Rule 11）；Verifier 优先使用与撰写模型不同公司的模型（Rule 9）。
 
 ### 冗余预防
 

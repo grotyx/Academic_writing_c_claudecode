@@ -627,10 +627,6 @@ def test_refresh_rules_updates_only_agent_files(tmp_path, capsys):
     assert (paper / 'drafts' / 'draft_plan.md').read_text(encoding='utf-8') == 'my plan'
     assert 'manuwright approve' in (paper / 'AGENTS.md').read_text(encoding='utf-8')
 
-    (paper / 'GEMINI.md').write_text('# x\n@WORKFLOW.md\n', encoding='utf-8')
-    lifecycle.init(ENGINE, [str(paper), '--refresh-rules'])
-    assert '@WORKFLOW.md' in (paper / 'GEMINI.md').read_text(encoding='utf-8')
-
 
 def test_refresh_leaves_a_template_checkout_alone(tmp_path, capsys):
     # The template imports WORKFLOW.md from CLAUDE.md only; AGENTS.md must not be replaced either.
@@ -691,6 +687,35 @@ def test_rules_refresh_automatically_but_never_replaces_the_authors_own_file(tmp
     assert not (root / 'GEMINI.md').exists()  # retired: never written again
     assert (root / 'AGENTS.md.bak').read_bytes() == old.replace('\n', '\r\n').encode('utf-8')
     assert len(list(root.glob('AGENTS.md.*.bak'))) == 1
+
+
+def test_an_unedited_gemini_md_is_removed_only_when_agents_md_takes_its_place(tmp_path, monkeypatch, capsys):
+    old = '# manuwright agent instructions\n\nold rules\n'
+    ship(monkeypatch, old)
+    root = tmp_path / 'paper'
+    root.mkdir()
+    (root / 'project.json').write_text('{"artifacts": []}', encoding='utf-8')
+    (root / 'CLAUDE.md').write_text('# My own notes\n', encoding='utf-8')
+    (root / 'GEMINI.md').write_bytes(old.replace('\n', '\r\n').encode('utf-8'))  # Windows copy, unedited
+    # no AGENTS.md: GEMINI.md is the paper's only ManuWright rules for Antigravity, so it stays
+    assert 'GEMINI.md' not in lifecycle.rule_status(ENGINE, root)
+    assert lifecycle.refresh_files(ENGINE, root, auto=True)[0] == [] and (root / 'GEMINI.md').exists()
+    # once AGENTS.md is there, the unedited copy counts as stale and goes, with no .bak promised for it
+    (root / 'AGENTS.md').write_text(old, encoding='utf-8')
+    lifecycle.register(root / 'project.json')
+    assert root in lifecycle.stale_papers(ENGINE)
+    real_unlink = Path.unlink
+    monkeypatch.setattr(Path, 'unlink', lambda self, *a, **k: (_ for _ in ()).throw(PermissionError('locked')))
+    changed = lifecycle.refresh_files(ENGINE, root, auto=True)[0]  # a locked file does not hide the AGENTS.md update
+    assert changed == ['AGENTS.md'] and (root / 'GEMINI.md').exists()
+    monkeypatch.setattr(Path, 'unlink', real_unlink)
+    assert lifecycle.refresh_rules(ENGINE, root) == 0  # the author's command removes it too
+    out = capsys.readouterr().out
+    assert not (root / 'GEMINI.md').exists() and not (root / 'GEMINI.md.bak').exists()
+    assert 'removed GEMINI.md (an unedited ManuWright copy' in out and 'GEMINI.md.bak' not in out
+    assert root not in lifecycle.stale_papers(ENGINE)
+    (root / 'GEMINI.md').write_text(old + 'Antigravity: cite the 2019 cohort.\n', encoding='utf-8')  # edited: theirs
+    assert lifecycle.refresh_rules(ENGINE, root) == 0 and (root / 'GEMINI.md').exists()
 
 
 def test_register_never_replaces_an_unreadable_paper_list(tmp_path):

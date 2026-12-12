@@ -34,7 +34,7 @@
 - **PubMed 検索ツール** — 内蔵 Python スクリプト（MCP・外部パッケージ不要）
 - **共著者ディベート**（`/paper-debate`）— 執筆前の Claude–Codex 議論で分析計画・draft plan・論証構造・査読者応答を設計（`docs/debate_protocol.md`）
 - **マルチモデル批判的レビュー**（`/critical-review`）— 執筆後に Claude サブエージェント・Codex・OpenRouter モデルで senior reviewer/editor レベルの敵対的レビュー、合意度 × 重大度で順位付け（`docs/critical_review_protocol.md`）
-- **編集長 desk-screen**（`/editor-review`）— 機械的 QC を越えた high-impact ジャーナル編集長の実質評価: 論文の分野を特定し、その分野の high-impact ジャーナルが実際に掲載する水準でベンチマークして臨床的妥当性・scope fit・分析の妥当性を判定 → `SEND FOR PEER REVIEW`/`BORDERLINE`/`DESK REJECT` 判定 + 競争力のために追加すべき点（あるいは現実的な下位ジャーナル）。単一 Opus サブエージェントまたはマルチモデル panel（`docs/critical_review_protocol.md` §5）
+- **編集長 desk-screen**（`/editor-review`）— 機械的 QC を越えた high-impact ジャーナル編集長の実質評価: 論文の分野を特定し、その分野の high-impact ジャーナルが実際に掲載する水準でベンチマークして臨床的妥当性・scope fit・分析の妥当性を判定 → `SEND FOR PEER REVIEW`/`BORDERLINE`/`DESK REJECT` 判定 + 競争力のために追加すべき点（あるいは現実的な下位ジャーナル）。単一 Claude サブエージェントまたはマルチモデル panel（`docs/critical_review_protocol.md` §5）
 - **AI-Draft De-bloat** — AI の痕跡（表層的な `-ing` 分析・AI 語彙・signposting）を除去し、disclosure を保ちつつ自然に読ませる writing-guide パス（`docs/writing_guide.md`）
 - **スラッシュコマンド** — エビデンス登録（`/search-evidence`、`/import-doi`）
 
@@ -135,7 +135,7 @@ project/
 1. **設定**：`WORKFLOW.md` に研究テーマ、対象ジャーナル、研究デザインを入力します
 2. **参考文献**：`/search-evidence [クエリ]` または `python scripts/search_pubmed.py` で PubMed を検索し、`knowledge/evidence.md` に登録します
 3. **データ分析**：`data/` フォルダにデータを配置 → `analysis_plan.md` 作成（必須）→ 統計分析実行
-4. **原稿計画**：`docs/draft_plan_template.md` を `drafts/draft_plan.md` にコピーし、Claim→Citation Mapping を含む10項目を作成（Opus 推奨）
+4. **原稿計画**：`docs/draft_plan_template.md` を `drafts/draft_plan.md` にコピーし、Claim→Citation Mapping を含む10項目を作成
 5. **執筆**：`docs/drafting_protocol.md` に従い、推奨順序でセクションを作成
 6. **検証ゲート**：citation、number、phase-gate、revision-claim checker を実行し、`review/gates/` に PASS を記録します
 7. **Revision response**：レビュアー回答が必要な場合は `docs/response_letter_template.md` で作成し、`scripts/compile_response_docx.py` で DOCX に変換します
@@ -161,9 +161,7 @@ project/
 
 ### フェーズ別モデル選択（Model Selection by Phase）
 
-- **Opus 推奨**：Analysis Plan、Draft Plan、Revision — 戦略的判断が必要なフェーズ
-- **Sonnet デフォルト（Opus 可能なら使用）**：執筆、Style Polish、QC — 計画ベースの実行
-- 核心原則：「Plan は Opus で → 執筆は Sonnet でも OK」
+モデルはタスクに必要な能力で選ぶ（`WORKFLOW.md` Rule 11）。Verifier は書いたモデルとは別の会社のモデルを優先する（Rule 9）。
 
 ### 重複防止
 - 三重重複の回避（Results 本文 + Table + Figure）

@@ -1,5 +1,10 @@
 # 变更记录
 
+### v1.11.24 (261212)
+
+- 来自 v1.11.22-v1.11.23 审查的修正。论文中未经编辑的 `GEMINI.md` 仅在存在 `AGENTS.md` 时才删除，因此不会有论文失去 Antigravity 的规则；被锁定的文件下次再试，且不掩盖其他更新的提示；不再对已删除的文件错误地提示有 `.bak`。
+- 删除了指南、模板和 drafting protocol 中的模型推荐（“推荐 Opus”“用 Opus 计划，用 Sonnet 撰写”），改为指向 Rule 11（按能力选择）和 Rule 9（优先使用不同公司的 verifier）。规则文件写 Antigravity 而非 Gemini CLI。修改过的指南提升了各自的版本号。
+
 ### v1.11.23 (261212)
 
 - 移除了 `GEMINI.md`：Antigravity 读取 `AGENTS.md`。`manuwright init` 不再生成它；规则刷新（update、会话开始、`init --refresh-rules`）会删除论文中由 ManuWright 写入且未经编辑的副本，编辑过的副本保留。引擎仓库的 `GEMINI.md` 也已删除。

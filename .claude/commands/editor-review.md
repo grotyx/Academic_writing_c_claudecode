@@ -16,7 +16,7 @@ args: target
 3. 리뷰어(편집장)를 `AskUserQuestion`으로 선택받는다 (multiSelect, 최소 1개). **`/critical-review`와 같은 풀**을 개별 옵션으로 제시하고 **~2개 선택을 권장**한다(비용·다양성 — 서로 다른 계열로):
    - `minimax/minimax-m3` · `z-ai/glm-5.2` · `qwen/qwen3.7-max` · `deepseek/deepseek-v4-pro` (OpenRouter, `scripts/critical_models.txt`)
    - `Claude` (Claude Code면 서브에이전트 / Codex·셸이면 `--include-claude`) · `Codex`
-   - **빠른 단일 평가:** `Claude`만 선택 = 단일 Opus 서브에이전트(API 키 불필요).
+   - **빠른 단일 평가:** `Claude`만 선택 = 단일 Claude 서브에이전트(API 키 불필요).
 4. 병렬 desk-screen — **선택된 리뷰어만**, 전부 `editor.txt` + (있으면 2단계 벤치마크):
    - Claude → (Claude Code) Agent 새 서브에이전트(fresh context)에 `editor.txt` 투입 / (Codex·셸) `--include-claude`.
    - Codex → `codex:codex-rescue` read-only에 `editor.txt` 프롬프트.

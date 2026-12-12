@@ -1,5 +1,10 @@
 # Changelog
 
+### v1.11.24 (261212)
+
+- Fixes from a review of v1.11.22-v1.11.23. A paper's unedited `GEMINI.md` is removed only when `AGENTS.md` is there to take its place, so a paper is never left without rules for Antigravity; a locked file is tried again next time without hiding the other updates; the message no longer promises a `.bak` for a removed file.
+- Model recommendations ("Opus recommended", "Plan with Opus, write with Sonnet") are gone from the guides, templates and the drafting protocol; they now point to Rule 11 (choose by capability) and Rule 9 (a verifier from a different company first). The rule files name Antigravity instead of Gemini CLI. Changed guides bumped their own version.
+
 ### v1.11.23 (261212)
 
 - `GEMINI.md` is gone: Antigravity reads `AGENTS.md`. `manuwright init` no longer writes it, and a rules refresh (update, session start, `init --refresh-rules`) removes a paper's unedited copy that ManuWright wrote; an edited one stays. The engine repository's `GEMINI.md` is deleted too.

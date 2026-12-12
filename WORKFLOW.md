@@ -1,6 +1,6 @@
-# Academic Paper Writing Project (v1.11.23)
+# Academic Paper Writing Project (v1.11.24)
 
-## Shared Engine (v1.11.23)
+## Shared Engine (v1.11.24)
 
 This file contains the runtime-independent workflow. Read `docs/harness_guide.md` for manifest-based draft/revision/submission checks, plan approval hashes, numerical bindings, review packets and gated builds. Its explicit profile rules supersede legacy command examples below. Legacy phase/model examples remain descriptive, not model requirements. Human approvals must reflect an actual decision; never generate an approval to bypass a gate. The public template is not a safe place for private manuscript work: use a separate private project.
 
@@ -241,7 +241,7 @@ These must match across **Abstract ↔ Methods ↔ Results ↔ Tables**:
 
 ### 11. Runtime and Role Selection
 
-Claude Code, Codex and Gemini CLI can coordinate the same workflow. Select available models by task capability and user preference, not a fixed brand ranking. Run deterministic checks through `manuwright verify|doctor|gate ...` in a paper folder (`python -m harness` in an engine checkout); see `docs/harness_guide.md`.
+Claude Code, Codex and Antigravity can coordinate the same workflow. Select available models by task capability and user preference, not a fixed brand ranking. Run deterministic checks through `manuwright verify|doctor|gate ...` in a paper folder (`python -m harness` in an engine checkout); see `docs/harness_guide.md`.
 
 Use a capable planner for design, a shell-capable analyst for reproducible analysis, an evidence-bound writer, and a separate semantic reviewer. If independent review is unavailable, record BLOCKED for required submission review; self-review is useful but must not be recorded as independent. Slash commands, hooks, MCPs and `codex:codex-rescue` are optional runtime-specific facilities, not portable requirements. Claude hooks only cover their configured tool events; shell writes and other runtimes require explicit checks.
 

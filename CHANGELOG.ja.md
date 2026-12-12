@@ -1,5 +1,10 @@
 # 変更履歴
 
+### v1.11.24 (261212)
+
+- v1.11.22-v1.11.23 のレビューによる修正。論文の未編集の `GEMINI.md` は `AGENTS.md` があるときだけ削除するので、Antigravity 用の規則がなくなる論文はない。ロックされたファイルは次回に再試行し、ほかの更新の通知は隠さない。削除したファイルに `.bak` があるという誤った案内を直した。
+- ガイド・テンプレート・drafting protocol のモデル推奨（「Opus 推奨」「Plan は Opus、執筆は Sonnet」）を削除し、Rule 11（能力で選ぶ）と Rule 9（別会社の verifier を優先）を指すようにした。規則ファイルは Gemini CLI ではなく Antigravity と記す。変更したガイドは自身のバージョンを上げた。
+
 ### v1.11.23 (261212)
 
 - `GEMINI.md` を廃止した。Antigravity は `AGENTS.md` を読む。`manuwright init` はもう作らず、規則の更新（update、セッション開始、`init --refresh-rules`）は ManuWright が作ったまま編集されていない論文のコピーを削除する。編集したコピーは残す。エンジンリポジトリの `GEMINI.md` も削除した。

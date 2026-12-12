@@ -100,7 +100,7 @@ Address high-priority findings before considering the section complete.
 섹션 작성이 끝나면 다음 단계로 넘어가기 전에 검증 게이트를 통과해야 한다.
 상세: `docs/verification_protocol.md`.
 
-1. 네 Verifier 서브에이전트를 투입한다 (모델: Opus 기본):
+1. 네 Verifier 서브에이전트를 투입한다 (모델: 글을 쓴 모델과 다른 회사 모델 우선, `WORKFLOW.md` Rule 9):
    - **Constraint** — draft_plan·analysis_plan·사용자 제약 준수
    - **Citation** — `[EVID:id]` 인용이 evidence.md로 지지되는지 (방향·대상·비교군·결과 일치)
    - **Data** — 모든 결과 수치가 `results/*.csv`로 추적되는지

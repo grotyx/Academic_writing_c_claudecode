@@ -1,4 +1,4 @@
-# Migrating a copied template folder to the installed engine (v1.0.0)
+# Migrating a copied template folder to the installed engine (v1.0.1)
 
 Optional. A copied template folder keeps working as it is (Track A). Move a paper to the installed engine (Track B) when you want one engine for many papers and one-command updates. Nothing below deletes files.
 

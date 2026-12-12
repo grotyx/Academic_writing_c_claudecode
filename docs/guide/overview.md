@@ -35,7 +35,7 @@ This project provides a comprehensive framework for writing academic medical pap
 - **PubMed search tool** with built-in Python script (no MCP or external packages required)
 - **Co-author debate** (`/paper-debate`) — pre-writing Claude–Codex discussion for analysis plans, draft plans, argument structure, and reviewer responses (`docs/debate_protocol.md`)
 - **Multi-model critical review** (`/critical-review`) — post-writing adversarial review at senior reviewer/editor level via Claude subagent, Codex, and/or OpenRouter models, ranked by consensus × severity (`docs/critical_review_protocol.md`)
-- **Editorial desk-screen** (`/editor-review`) — a high-impact-journal editor's substantive call beyond mechanical QC: identifies the paper's field, benchmarks it against what that field's high-impact journals actually publish, and judges clinical validity, scope fit, and analysis adequacy — then a `SEND FOR PEER REVIEW` / `BORDERLINE` / `DESK REJECT` verdict with what to add to compete (or a realistic lower-tier journal). Single Opus subagent or multi-model panel (`docs/critical_review_protocol.md` §5)
+- **Editorial desk-screen** (`/editor-review`) — a high-impact-journal editor's substantive call beyond mechanical QC: identifies the paper's field, benchmarks it against what that field's high-impact journals actually publish, and judges clinical validity, scope fit, and analysis adequacy — then a `SEND FOR PEER REVIEW` / `BORDERLINE` / `DESK REJECT` verdict with what to add to compete (or a realistic lower-tier journal). Single Claude subagent or multi-model panel (`docs/critical_review_protocol.md` §5)
 - **AI-Draft De-bloat** — writing-guide pass that strips AI tells (hollow `-ing` analysis, AI vocabulary, signposting) so disclosed AI assistance still reads naturally (`docs/writing_guide.md`)
 - **Slash commands** for evidence registration (`/search-evidence`, `/import-doi`)
 
@@ -144,7 +144,7 @@ Both tracks run the same engine and rules. Details: [docs/harness_guide.md](../.
 1. **Setup**: Update `WORKFLOW.md` with your research topic, target journal, and study design. Check `profile/journals.md` for citation format and `Style/` for style anchors.
 2. **References**: Use `/search-evidence [query]` or `python scripts/search_pubmed.py` to search PubMed and register in `knowledge/evidence.md`
 3. **Data Analysis**: Place data in `data/` folder → create `analysis_plan.md` (required) → run statistical analysis
-4. **Draft Plan**: Copy `docs/draft_plan_template.md` → `drafts/draft_plan.md`, fill in all 10 items including **Claim→Citation Mapping** (Opus recommended)
+4. **Draft Plan**: Copy `docs/draft_plan_template.md` → `drafts/draft_plan.md`, fill in all 10 items including **Claim→Citation Mapping**
 5. **Drafting**: Follow `docs/drafting_protocol.md` and write sections in recommended order (Methods → Results → Introduction → Discussion)
 6. **Verification gates**: Run citation, number, phase-gate, and revision-claim checks; record PASS in `review/gates/`
 7. **Revision response**: Use `docs/response_letter_template.md` and compile with `scripts/compile_response_docx.py` when reviewer responses are needed
@@ -193,9 +193,7 @@ Each summary captures:
 
 ### Model Selection by Phase
 
-- **Opus recommended**: Analysis Plan, Draft Plan, Revision — strategic decisions that determine paper quality
-- **Sonnet default (Opus if budget allows)**: Drafting, Style Polish, QC — plan-guided execution
-- Core principle: "Plan with Opus → Write with Sonnet"
+Choose models by task capability (Rule 11 in `WORKFLOW.md`); the verifier should come from a different company than the model that wrote the text (Rule 9).
 
 ### Redundancy Prevention
 

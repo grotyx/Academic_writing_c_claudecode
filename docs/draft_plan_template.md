@@ -7,7 +7,6 @@
 > `cp docs/draft_plan_template.md drafts/paper1_xxx/draft_plan.md`  (multi-paper)
 >
 > **규칙:** 모든 항목 완결 후 사용자 승인 → Phase 4 진행
-> **권장 모델:** Opus (Phase 3는 논문 방향·논조·구성을 결정하는 핵심 단계)
 
 ---
 

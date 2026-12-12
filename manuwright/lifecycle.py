@@ -931,9 +931,10 @@ def is_template_checkout(root):
 
 
 def rule_status(engine, root):
-    """{rule file: 'current' | 'outdated' | 'missing' | 'yours'}. Only an exact copy of a version manuwright
-    shipped is 'outdated' (safe to replace); an edited copy, a file the author wrote, a file that is not UTF-8
-    or one written by a newer engine than this one is 'yours'."""
+    """{rule file: 'current' | 'outdated' | 'missing' | 'yours' | 'link', plus 'retired'}. Only an exact copy of
+    a version manuwright shipped is 'outdated' (safe to replace); an edited copy, a file the author wrote, a file
+    that is not UTF-8 or one written by a newer engine than this one is 'yours'. A retired file (GEMINI.md) is
+    listed as 'retired' only when it is such an exact copy and AGENTS.md is there to take its place."""
     known = known_bootstraps(engine)
     status = {}
     for name in BOOTSTRAP_FILES:
@@ -946,9 +947,11 @@ def rule_status(engine, root):
             continue
         digest = _rule_hash(path.read_bytes())
         status[name] = 'current' if digest == known[-1] else 'outdated' if digest in known else 'yours'
+    agents = root / 'AGENTS.md'
     for name in RETIRED_FILES:
         path = root / name
-        if path.is_file() and not path.is_symlink() and _rule_hash(path.read_bytes()) in known:
+        if (agents.is_file() and not agents.is_symlink() and path.is_file() and not path.is_symlink()
+                and _rule_hash(path.read_bytes()) in known):
             status[name] = 'retired'
     return status
 
@@ -994,7 +997,10 @@ def refresh_files(engine, root, auto=False):
             continue
         target = root / name
         if state == 'retired':  # an exact copy manuwright wrote, so nothing of the author's is lost
-            target.unlink()
+            try:
+                target.unlink()
+            except OSError:  # locked (Windows): try again next time, still report the other files
+                continue
             changed.append(f'removed {name}')
             continue
         if target.is_symlink():  # writing through a link would replace a file outside the paper
@@ -1007,14 +1013,24 @@ def refresh_files(engine, root, auto=False):
     return changed, kept, None
 
 
+def rule_changes(changed):
+    """'updated AGENTS.md (previous copy saved as .bak), removed GEMINI.md (an unedited ManuWright copy; agents
+    read AGENTS.md)' for the names refresh_files returns."""
+    updated = [c for c in changed if not c.startswith('removed ')]
+    removed = [c[len('removed '):] for c in changed if c.startswith('removed ')]
+    parts = [f"updated {', '.join(updated)} (previous {'copy' if len(updated) == 1 else 'copies'} saved as .bak)"] if updated else []
+    if removed:
+        parts.append(f"removed {', '.join(removed)} (an unedited ManuWright copy; agents read AGENTS.md)")
+    return ', '.join(parts)
+
+
 def refresh_rules(engine, root, auto=False):
     """Bring an existing paper's agent rule files up to this engine version (old copies kept as .bak)."""
     changed, kept, reason = refresh_files(engine, root, auto)
     if reason:
         print(f'kept the agent rules: {reason}.')
         return 0
-    done = ', '.join(c if c.startswith('removed ') else f'updated {c}' for c in changed)
-    print(f"Agent rules {done + ' (previous copies saved as .bak)' if changed else 'current'}."
+    print(f"Agent rules {rule_changes(changed) if changed else 'current'}."
           ' Nothing else in the paper was changed.'
           + (f" Kept {', '.join(kept)}: you wrote or edited it, so it was not replaced; `manuwright init "
              '--refresh-rules` in that folder replaces it (with a .bak copy).' if kept else ''))

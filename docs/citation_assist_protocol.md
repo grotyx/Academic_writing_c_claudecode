@@ -44,8 +44,8 @@ Goal: a per-sentence claim map: is each cited sentence supported by its evidence
 1. **Extract claims:** `python scripts/extract_claims.py <section> --json` → each
    `[EVID:id]`-tagged sentence.
 2. **Retrieve evidence:** the `evidence.md` entry for each `[EVID:id]`, and the source text via
-   `get_reference_source` when the library holds the paper (the citekey is the evidence ID for
-   imported entries).
+   `get_reference_source` when the library holds the paper (an imported entry's ID is its citekey
+   with characters other than letters, digits, `_`, `.` and `-` turned into `_`: `smith:2020` → `smith_2020`).
 3. **Classify:** run the Semantic-Citation Verifier (`docs/verifier_prompt_templates.md`) on
    (sentence, evidence) → `SUPPORTED` / `PARTIAL` / `UNSUPPORTED`, with a one-line reason and
    required action.
