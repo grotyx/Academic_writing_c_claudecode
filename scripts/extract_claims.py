@@ -3,8 +3,8 @@
 
 Deterministic feed for the claim-verification report (`/verify-claims`): finds each
 prose sentence that carries an `[EVID:author_year]` tag, so every cited claim can be
-checked against its evidence (medical-kag GraphRAG primary, `knowledge/evidence.md`
-fallback). Headings, tables, blockquotes, and code fences are skipped.
+checked against its evidence (`knowledge/evidence.md`, plus the Obsidian
+library's source text when connected). Headings, tables, blockquotes, and code fences are skipped.
 
 Usage:
   python scripts/extract_claims.py drafts/06_discussion.md          # readable table

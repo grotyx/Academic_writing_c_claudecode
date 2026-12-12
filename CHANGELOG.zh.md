@@ -1,5 +1,10 @@
 # 变更记录
 
+### v1.11.22 (261212)
+
+- medical-kag MCP 已从工作流中移除。删除了 `docs/medical_kag_protocol.md`；`/suggest-citation`、`/verify-claims`、`/cite-stance`、`/evidence-table` 和 `docs/citation_assist_protocol.md` 读取 `knowledge/evidence.md`，并在已连接时读取 Obsidian 文献库（RefWright，`rag-obsidian`）。Rule 1 和 STOP 表改为说明文献库与 `manuwright evidence import-obsidian`。
+- 引擎的发布规则（文档、版本、CHANGELOG、commit 与 push）从 `WORKFLOW.md` Rule 12 移到 `CLAUDE.md` 的 "Working on the engine"，论文文件夹中的代理不再通过 `manuwright rules` 收到它。`AGENTS.md` 指向该处。`GEMINI.md` 说明 Antigravity 可作为独立 verifier，并删除了 Phase 2、3 的模型推荐。
+
 ### v1.11.21 (261209)
 
 - 修复库路径含韩文等组合字符(如 `OneDrive-개인`)时 `manuwright check` 把已连接的 Obsidian 文献库报告为未连接的问题:macOS 以 NFD 列出库,代理以 NFC 保存。现在路径统一按 NFC 比较。

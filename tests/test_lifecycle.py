@@ -513,7 +513,7 @@ def test_guide_lists_prints_and_points_from_rules(capsys):
     assert lifecycle.rules(ENGINE, []) == 0
     workflow = (ENGINE / 'WORKFLOW.md').read_text(encoding='utf-8')
     expected = lifecycle.guide_refs(lifecycle.guide_files(ENGINE), workflow)
-    assert footer_names(capsys.readouterr().out) == expected and len(expected) >= 18
+    assert footer_names(capsys.readouterr().out) == expected and len(expected) >= 17
     assert lifecycle.rules(ENGINE, ['Draft Plan Mandatory']) == 0
     assert 'manuwright guide draft_plan_template' in capsys.readouterr().out
 

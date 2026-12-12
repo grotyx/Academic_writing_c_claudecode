@@ -12,7 +12,7 @@ args: target
 절차 (`/critical-review`와 **동일한 리뷰어 선택 UX**, role만 `editor`):
 
 1. 대상 텍스트를 확정한다.
-2. (선택·권장) **벤치마크 강화** — medical-kag MCP가 연결돼 있으면 `search`/`compare_interventions`/`best_evidence`로 해당 분야 high-impact 문헌의 설계·n·근거수준을 끌어와 "그 저널들이 실제로 뭘 싣는지"의 근거로 삼는다. 미연결 시 LLM 지식 + `scripts/search_pubmed.py`로 대체.
+2. (선택·권장) **벤치마크 강화** — `manuwright journal fit` 또는 `scripts/search_pubmed.py`(Obsidian 라이브러리가 연결돼 있으면 `search_library`)로 해당 분야 high-impact 문헌의 설계·n·근거수준을 찾아 "그 저널들이 실제로 뭘 싣는지"의 근거로 삼는다.
 3. 리뷰어(편집장)를 `AskUserQuestion`으로 선택받는다 (multiSelect, 최소 1개). **`/critical-review`와 같은 풀**을 개별 옵션으로 제시하고 **~2개 선택을 권장**한다(비용·다양성 — 서로 다른 계열로):
    - `minimax/minimax-m3` · `z-ai/glm-5.2` · `qwen/qwen3.7-max` · `deepseek/deepseek-v4-pro` (OpenRouter, `scripts/critical_models.txt`)
    - `Claude` (Claude Code면 서브에이전트 / Codex·셸이면 `--include-claude`) · `Codex`

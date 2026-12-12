@@ -27,7 +27,6 @@
 - **Revision claim checking**（`scripts/check_revision_claims.py`）— response letter の `[CHANGE]` claim を revised manuscript と照合
 - **LLM verifier prompt templates**（`docs/verifier_prompt_templates.md`）— constraint、semantic citation、data、logic/redundancy、style-conformance、citation-stance、revision-alignment の検証 prompt/schema
 - **Citation assist** — `/suggest-citation`（claim に最適な `[EVID:id]` を見つける）、`/verify-claims`（`scripts/extract_claims.py` 経由で文ごとに SUPPORTED/PARTIAL/UNSUPPORTED の claim マップを作成）、`/cite-stance`（支持/対立/言及、Scite 流）、`/evidence-table`（`scripts/evidence_table.py` 経由で「組み入れた研究のまとめ」表を作成、Elicit 流）（`docs/citation_assist_protocol.md`）
-- **ナレッジグラフ統合**（任意）— medical-kag MCP（GraphRAG）を上流の探索／conflict／GRADE 統合／参考文献エンジンとして利用し、`knowledge/evidence.md` を正典に保ち、`scripts/search_pubmed.py` をフォールバックとする（`docs/medical_kag_protocol.md`）
 - **プロセス強制 hooks**（`scripts/hooks/`）— SessionStart の contract 注入、PreToolUse の plan-first ゲート、PostToolUse の style/terminology lint、UserPromptSubmit の style 自動トリガー
 - **ワンショット検証**（`/verify`、`scripts/verify_all.py`）— citation ＋ number ＋ gate のチェックをまとめて実行
 - **Author response DOCX generation**（`scripts/compile_response_docx.py`）— DOCX-ready Markdown を `Author_response_220803_Final.docx` house style に変換
@@ -35,7 +34,7 @@
 - **PubMed 検索ツール** — 内蔵 Python スクリプト（MCP・外部パッケージ不要）
 - **共著者ディベート**（`/paper-debate`）— 執筆前の Claude–Codex 議論で分析計画・draft plan・論証構造・査読者応答を設計（`docs/debate_protocol.md`）
 - **マルチモデル批判的レビュー**（`/critical-review`）— 執筆後に Claude サブエージェント・Codex・OpenRouter モデルで senior reviewer/editor レベルの敵対的レビュー、合意度 × 重大度で順位付け（`docs/critical_review_protocol.md`）
-- **編集長 desk-screen**（`/editor-review`）— 機械的 QC を越えた high-impact ジャーナル編集長の実質評価: 論文の分野を特定し、その分野の high-impact ジャーナルが実際に掲載する水準でベンチマークして臨床的妥当性・scope fit・分析の妥当性を判定 → `SEND FOR PEER REVIEW`/`BORDERLINE`/`DESK REJECT` 判定 + 競争力のために追加すべき点（あるいは現実的な下位ジャーナル）。単一 Opus サブエージェントまたはマルチモデル panel；medical-kag ベンチマークは任意（`docs/critical_review_protocol.md` §5）
+- **編集長 desk-screen**（`/editor-review`）— 機械的 QC を越えた high-impact ジャーナル編集長の実質評価: 論文の分野を特定し、その分野の high-impact ジャーナルが実際に掲載する水準でベンチマークして臨床的妥当性・scope fit・分析の妥当性を判定 → `SEND FOR PEER REVIEW`/`BORDERLINE`/`DESK REJECT` 判定 + 競争力のために追加すべき点（あるいは現実的な下位ジャーナル）。単一 Opus サブエージェントまたはマルチモデル panel（`docs/critical_review_protocol.md` §5）
 - **AI-Draft De-bloat** — AI の痕跡（表層的な `-ing` 分析・AI 語彙・signposting）を除去し、disclosure を保ちつつ自然に読ませる writing-guide パス（`docs/writing_guide.md`）
 - **スラッシュコマンド** — エビデンス登録（`/search-evidence`、`/import-doi`）
 
@@ -72,8 +71,7 @@ project/
 │   ├── critical_review_protocol.md  # 外部マルチモデル敵対的レビュー
 │   ├── style_transform_protocol.md  # /style-pass 変換 + Style verifier
 │   ├── style_spec_template.md    # Style Spec テンプレート（手本を 1 つ束ねる）
-│   ├── citation_assist_protocol.md  # 引用候補提示 / 検証 / スタンス / 表
-│   └── medical_kag_protocol.md   # medical-kag MCP（GraphRAG）；evidence.md を正典とする
+│   └── citation_assist_protocol.md  # 引用候補提示 / 検証 / スタンス / 表
 ├── knowledge/                    # 参考資料
 │   ├── evidence.md               # 参考文献要約集
 │   ├── pdf/                      # 原本 PDF ファイル（gitignored, local only）

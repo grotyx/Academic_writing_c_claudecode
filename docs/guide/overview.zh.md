@@ -27,7 +27,6 @@
 - **Revision claim checking**（`scripts/check_revision_claims.py`）— 将 response letter 中的 `[CHANGE]` claim 与 revised manuscript 对照
 - **LLM verifier prompt templates**（`docs/verifier_prompt_templates.md`）— constraint、semantic citation、data、logic/redundancy、style-conformance、citation-stance、revision-alignment 验证 prompt/schema
 - **引用辅助** — `/suggest-citation`（为某条 claim 找到最匹配的 `[EVID:id]`）、`/verify-claims`（通过 `scripts/extract_claims.py` 生成逐句的 SUPPORTED/PARTIAL/UNSUPPORTED claim 地图）、`/cite-stance`（支持/反驳/仅提及，Scite 风格），以及 `/evidence-table`（通过 `scripts/evidence_table.py` 生成一张“纳入研究汇总”表，Elicit 风格）（`docs/citation_assist_protocol.md`）
-- **知识图谱集成**（可选）— medical-kag MCP（GraphRAG）作为上游的发现 / 冲突 / GRADE 综合 / 参考文献引擎，同时 `knowledge/evidence.md` 保持权威正本，`scripts/search_pubmed.py` 作为回退（`docs/medical_kag_protocol.md`）
 - **流程强制执行 hooks**（`scripts/hooks/`）— SessionStart 契约注入、PreToolUse 计划优先门、PostToolUse 风格/术语 lint，以及 UserPromptSubmit 风格自动触发
 - **一键验证**（`/verify`、`scripts/verify_all.py`）— 一并运行 citation + number + gate 检查
 - **Author response DOCX generation**（`scripts/compile_response_docx.py`）— 将 DOCX-ready Markdown 转换为 `Author_response_220803_Final.docx` house style
@@ -35,7 +34,7 @@
 - **PubMed 搜索工具** — 内置 Python 脚本（无需 MCP 或外部包）
 - **合著者辩论**（`/paper-debate`）— 写作前的 Claude–Codex 讨论，用于分析计划、draft plan、论证结构与审稿人回应（`docs/debate_protocol.md`）
 - **多模型批判性评审**（`/critical-review`）— 写作后由 Claude 子代理、Codex、OpenRouter 模型进行 senior reviewer/editor 级别的对抗性评审，按共识度 × 严重度排序（`docs/critical_review_protocol.md`）
-- **主编 desk-screen**（`/editor-review`）— 超越机械式 QC 的 high-impact 期刊主编实质评估：识别论文所属领域，并以该领域 high-impact 期刊的实际刊文水准进行基准比较，判定临床有效性、scope 契合度与分析充分性 → `SEND FOR PEER REVIEW`/`BORDERLINE`/`DESK REJECT` 结论 + 为具备竞争力需补充的内容（或现实的下层期刊）。单个 Opus 子代理或多模型 panel；可选 medical-kag 基准（`docs/critical_review_protocol.md` §5）
+- **主编 desk-screen**（`/editor-review`）— 超越机械式 QC 的 high-impact 期刊主编实质评估：识别论文所属领域，并以该领域 high-impact 期刊的实际刊文水准进行基准比较，判定临床有效性、scope 契合度与分析充分性 → `SEND FOR PEER REVIEW`/`BORDERLINE`/`DESK REJECT` 结论 + 为具备竞争力需补充的内容（或现实的下层期刊）。单个 Opus 子代理或多模型 panel（`docs/critical_review_protocol.md` §5）
 - **AI-Draft De-bloat** — 去除 AI 痕迹（空洞的 `-ing` 分析、AI 词汇、signposting）的 writing-guide 流程，在保留 disclosure 的同时让文本读起来自然（`docs/writing_guide.md`）
 - **斜杠命令** — 证据文献注册（`/search-evidence`、`/import-doi`）
 
@@ -72,8 +71,7 @@ project/
 │   ├── critical_review_protocol.md  # 外部多模型对抗性评审
 │   ├── style_transform_protocol.md  # /style-pass 转换 + Style verifier
 │   ├── style_spec_template.md       # Style Spec 模板（绑定一篇范例）
-│   ├── citation_assist_protocol.md  # 引用推荐 / 核验 / 立场 / 表格
-│   └── medical_kag_protocol.md      # medical-kag MCP（GraphRAG）；evidence.md 为正本
+│   └── citation_assist_protocol.md  # 引用推荐 / 核验 / 立场 / 表格
 ├── knowledge/                    # 参考资料
 │   ├── evidence.md               # 参考文献摘要汇编
 │   ├── pdf/                      # 原始 PDF 文件（gitignored, local only）

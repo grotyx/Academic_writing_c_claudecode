@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Format structured study records into a markdown evidence table (Elicit-style).
 
-Retrieval is the `/evidence-table` command's job (medical-kag structured data primary,
-`knowledge/evidence.md` fallback). This script is the deterministic formatting layer: it
+Retrieval is the `/evidence-table` command's job (`knowledge/evidence.md`, plus the
+Obsidian library's source text when connected). This script is the deterministic formatting layer: it
 takes a JSON list of study records and emits a clean markdown table -- a "summary of
 included studies" suitable for the Discussion or a PRISMA supplement.
 

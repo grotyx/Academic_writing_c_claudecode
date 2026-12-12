@@ -1,5 +1,10 @@
 # 변경 이력
 
+### v1.11.22 (261212)
+
+- medical-kag MCP 를 워크플로에서 뺐다. `docs/medical_kag_protocol.md` 를 지웠고, `/suggest-citation`·`/verify-claims`·`/cite-stance`·`/evidence-table` 과 `docs/citation_assist_protocol.md` 는 `knowledge/evidence.md` 와, 연결돼 있으면 Obsidian 라이브러리(RefWright, `rag-obsidian`)를 읽는다. Rule 1 과 STOP 표는 라이브러리와 `manuwright evidence import-obsidian` 을 안내한다.
+- 엔진 릴리스 규칙(문서, 버전, CHANGELOG, commit·push)을 `WORKFLOW.md` Rule 12 에서 `CLAUDE.md` 의 "Working on the engine" 으로 옮겼다. 이제 논문 폴더의 에이전트는 `manuwright rules` 로 이 규칙을 받지 않는다. `AGENTS.md` 는 그곳을 가리킨다. `GEMINI.md` 는 Antigravity 가 독립 verifier 가 될 수 있다고 적고, Phase 2·3 의 모델 권장은 지웠다.
+
 ### v1.11.21 (261209)
 
 - 볼트 경로에 한글 같은 조합 문자(`OneDrive-개인` 등)가 있으면 `manuwright check` 가 연결된 Obsidian 라이브러리를 연결되지 않았다고 보고하던 문제를 고쳤다. macOS 는 볼트 경로를 NFD 로, 에이전트는 NFC 로 저장한다. 이제 경로를 NFC 로 맞춰 비교한다.

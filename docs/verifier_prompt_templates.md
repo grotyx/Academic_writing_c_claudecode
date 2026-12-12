@@ -222,8 +222,8 @@ overclaiming by omission (Scite-style, but claim-specific). Advisory map, not a 
 Required inputs:
 
 - the manuscript claim (sentence)
-- each cited `[EVID:id]` entry in `knowledge/evidence.md` (+ summary / medical-kag data when available)
-- medical-kag `conflict find/detect` output when available (surfaces contrasting studies)
+- each cited `[EVID:id]` entry in `knowledge/evidence.md` (+ its summary, and the source text from the Obsidian library when available)
+- uncited `evidence.md` or library papers with the opposite result, when found (contrasting studies)
 
 Prompt:
 

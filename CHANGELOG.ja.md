@@ -1,5 +1,10 @@
 # 変更履歴
 
+### v1.11.22 (261212)
+
+- medical-kag MCP をワークフローから外した。`docs/medical_kag_protocol.md` を削除し、`/suggest-citation`・`/verify-claims`・`/cite-stance`・`/evidence-table` と `docs/citation_assist_protocol.md` は `knowledge/evidence.md` と、接続されていれば Obsidian ライブラリ（RefWright、`rag-obsidian`）を読む。Rule 1 と STOP 表はライブラリと `manuwright evidence import-obsidian` を案内する。
+- エンジンのリリース規則（文書、バージョン、CHANGELOG、commit・push）を `WORKFLOW.md` Rule 12 から `CLAUDE.md` の "Working on the engine" に移した。論文フォルダのエージェントは `manuwright rules` でこの規則を受け取らなくなった。`AGENTS.md` はそこを指す。`GEMINI.md` は Antigravity が独立 verifier になれると記し、Phase 2・3 のモデル推奨を削除した。
+
 ### v1.11.21 (261209)
 
 - 保管庫のパスに韓国語などの合成文字(`OneDrive-개인` など)があると、`manuwright check` が接続済みの Obsidian ライブラリを未接続と報告していた問題を修正。macOS は保管庫を NFD で、エージェントは NFC で保存する。パスは NFC にそろえて比較する。

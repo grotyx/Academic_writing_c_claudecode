@@ -27,7 +27,6 @@
 - **Revision claim checking** (`scripts/check_revision_claims.py`) — response letter의 `[CHANGE]` claim을 revised manuscript와 대조
 - **LLM verifier prompt templates** (`docs/verifier_prompt_templates.md`) — constraint, semantic citation, data, logic/redundancy, style-conformance, citation-stance, revision-alignment 검증 prompt/schema
 - **인용 보조** — `/suggest-citation`(claim에 가장 적합한 `[EVID:id]` 탐색), `/verify-claims`(`scripts/extract_claims.py`를 통한 문장별 SUPPORTED/PARTIAL/UNSUPPORTED claim 맵), `/cite-stance`(supporting/contrasting/mentioning, Scite 스타일), `/evidence-table`(`scripts/evidence_table.py`를 통한 "포함된 연구 요약" 표, Elicit 스타일) (`docs/citation_assist_protocol.md`)
-- **Knowledge graph 통합** (선택) — medical-kag MCP(GraphRAG)를 상류(upstream)의 discovery / conflict / GRADE 종합 / reference 엔진으로 활용하되, `knowledge/evidence.md`를 정본으로 유지하고 `scripts/search_pubmed.py`를 폴백으로 사용 (`docs/medical_kag_protocol.md`)
 - **프로세스 강제 hook** (`scripts/hooks/`) — SessionStart 계약 주입, PreToolUse plan-first 게이트, PostToolUse style/terminology lint, UserPromptSubmit style 자동 트리거
 - **일괄 검증** (`/verify`, `scripts/verify_all.py`) — citation + number + gate check를 함께 실행
 - **Author response DOCX generation** (`scripts/compile_response_docx.py`) — DOCX-ready Markdown을 `Author_response_220803_Final.docx` house style에 맞춰 변환
@@ -36,7 +35,7 @@
 - **PubMed 검색 도구** — 내장 Python 스크립트 (MCP 및 외부 패키지 불필요)
 - **공동 저자 토론** (`/paper-debate`) — 작성 전 Claude–Codex 토론으로 분석 계획·draft plan·논증 구조·리뷰어 응답 설계 (`docs/debate_protocol.md`)
 - **멀티모델 비판적 검토** (`/critical-review`) — 작성 후 Claude 서브에이전트·Codex·OpenRouter 모델로 senior reviewer/editor 수준의 적대적 검토, 합의도 × 심각도로 정렬 (`docs/critical_review_protocol.md`)
-- **편집장 desk-screen** (`/editor-review`) — 기계적 QC를 넘어선 high-impact 저널 편집장의 실질 평가: 논문의 분야를 식별하고 그 분야 high-impact 저널의 실제 게재물 기준으로 벤치마크해 임상 타당성·scope fit·분석 적절성을 판정 → `SEND FOR PEER REVIEW`/`BORDERLINE`/`DESK REJECT` 판정 + 경쟁력 위해 추가할 것(또는 현실적 하위 저널). 단일 Opus 서브에이전트 또는 멀티모델 panel; medical-kag 벤치마크 선택 (`docs/critical_review_protocol.md` §5)
+- **편집장 desk-screen** (`/editor-review`) — 기계적 QC를 넘어선 high-impact 저널 편집장의 실질 평가: 논문의 분야를 식별하고 그 분야 high-impact 저널의 실제 게재물 기준으로 벤치마크해 임상 타당성·scope fit·분석 적절성을 판정 → `SEND FOR PEER REVIEW`/`BORDERLINE`/`DESK REJECT` 판정 + 경쟁력 위해 추가할 것(또는 현실적 하위 저널). 단일 Opus 서브에이전트 또는 멀티모델 panel (`docs/critical_review_protocol.md` §5)
 - **AI-Draft De-bloat** — AI 흔적(피상적 `-ing` 분석·AI 어휘·신호어)을 제거해 disclosure를 유지하면서도 자연스럽게 읽히게 하는 writing-guide 패스 (`docs/writing_guide.md`)
 - **슬래시 명령어** — 근거 문헌 등록 (`/search-evidence`, `/import-doi`)
 
@@ -73,8 +72,7 @@ project/
 │   ├── critical_review_protocol.md  # 외부 멀티모델 적대적 검토
 │   ├── style_transform_protocol.md  # /style-pass 변환 + Style verifier
 │   ├── style_spec_template.md    # Style Spec 템플릿 (exemplar 1개 바인딩)
-│   ├── citation_assist_protocol.md  # 인용 제안 / 검증 / stance / 표
-│   └── medical_kag_protocol.md   # medical-kag MCP (GraphRAG); evidence.md 정본
+│   └── citation_assist_protocol.md  # 인용 제안 / 검증 / stance / 표
 ├── knowledge/                    # 참고 자료
 │   ├── evidence.md               # 참고문헌 요약 정리 자료집
 │   ├── pdf/                      # 원본 PDF 파일 — gitignored, 로컬 전용

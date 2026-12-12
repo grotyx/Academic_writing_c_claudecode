@@ -1,6 +1,6 @@
-# Academic Paper Writing Project (v1.11.21)
+# Academic Paper Writing Project (v1.11.22)
 
-## Shared Engine (v1.11.21)
+## Shared Engine (v1.11.22)
 
 This file contains the runtime-independent workflow. Read `docs/harness_guide.md` for manifest-based draft/revision/submission checks, plan approval hashes, numerical bindings, review packets and gated builds. Its explicit profile rules supersede legacy command examples below. Legacy phase/model examples remain descriptive, not model requirements. Human approvals must reflect an actual decision; never generate an approval to bypass a gate. The public template is not a safe place for private manuscript work: use a separate private project.
 
@@ -25,7 +25,7 @@ Folder tree (single/multi-paper, revision layout) and the per-file role table: `
 
 - **NEVER fabricate or hallucinate references**
 - **ALWAYS check `knowledge/evidence.md` first** before searching (avoid duplicate work)
-- **medical-kag MCP is discovery/analysis only, not a citation source:** register anything it surfaces in `knowledge/evidence.md` as `[EVID:id]` (verify PMID/DOI) **before** citing. evidence.md stays the canonical ledger; fall back to `scripts/search_pubmed.py` if the MCP is unavailable. (`docs/medical_kag_protocol.md`)
+- **The Obsidian reference library (RefWright, MCP `rag-obsidian`) is for discovery, not a citation source:** cite a paper only after `manuwright evidence import-obsidian <citekey>` (or manual registration with a verified PMID/DOI) puts it in `knowledge/evidence.md` as `[EVID:id]`. Without the library, use `scripts/search_pubmed.py`.
 - **Reference PDFs are local only:** store PDFs under `knowledge/pdf/`; do not commit copyrighted PDFs.
 - **Style anchors are separate from references:** keep writing-style material under `Style/`, not `knowledge/`.
 - **Style anchor mirror rule:** use matching basenames between PDF and md (e.g., `Style/PDF/landmark/weber_2007_sciatica.pdf` ↔ `Style/landmark/weber_2007_sciatica.md`).
@@ -232,7 +232,7 @@ These must match across **Abstract ↔ Methods ↔ Results ↔ Tables**:
 |---|---|
 | "이 숫자는 대충 맞을 거야" | `results/*.csv`와 대조. CSV에 없으면 쓰지 않는다. (`check_numbers.py`) |
 | "이 인용 어디서 본 것 같은데" | `knowledge/evidence.md`에서 `[EVID:id]` 확인. 없으면 인용 금지. (`check_citations.py`) |
-| "medical-kag가 찾았으니 바로 인용해도 돼" | 아니다. evidence.md에 `[EVID:id]`로 등록·PMID/DOI 확인 후에만 인용. (`docs/medical_kag_protocol.md`) |
+| "라이브러리에서 찾았으니 바로 인용해도 돼" | 아니다. evidence.md에 `[EVID:id]`로 등록(`manuwright evidence import-obsidian`)·PMID/DOI 확인 후에만 인용. |
 | "한 번만 더 보면 통과겠지" | 게이트 먼저. `status: PASS` 없이는 다음 섹션 진행 금지. |
 | "고친 김에 이 문장도 손봤어" | 검증 중 산출물 수정 금지. 판정을 모두 모은 뒤 한 번에, 그리고 전체 재검증. |
 | "리뷰어 말이 맞지만 반박하고 싶다" | 근거 없는 반박 금지. 반박은 1-2개로 제한하고 문헌으로 뒷받침. |
@@ -245,20 +245,6 @@ These must match across **Abstract ↔ Methods ↔ Results ↔ Tables**:
 Claude Code, Codex and Gemini CLI can coordinate the same workflow. Select available models by task capability and user preference, not a fixed brand ranking. Run deterministic checks through `manuwright verify|doctor|gate ...` in a paper folder (`python -m harness` in an engine checkout); see `docs/harness_guide.md`.
 
 Use a capable planner for design, a shell-capable analyst for reproducible analysis, an evidence-bound writer, and a separate semantic reviewer. If independent review is unavailable, record BLOCKED for required submission review; self-review is useful but must not be recorded as independent. Slash commands, hooks, MCPs and `codex:codex-rescue` are optional runtime-specific facilities, not portable requirements. Claude hooks only cover their configured tool events; shell writes and other runtimes require explicit checks.
-
-### 12. Documentation & Version Sync + Auto Commit-Push (문서·버전 동기화 + 자동 커밋·푸시)
-
-> **harness(scripts/·hooks/·docs/) 코드·버그·기능 변경 시 항상: (1) 영향받는 문서 갱신 → (2) 버전 bump → (3) 자동 commit+push.** 매번 사용자에게 묻지 않는다.
-
-**규칙:**
-
-- **문서 동기화 (코드 ↔ 문서 동시 변경):** 동작·CLI 플래그·스크립트를 바꾸면 **같은 변경 안에서** 관련 문서를 갱신한다 — `WORKFLOW.md`(명령 예시·규칙), `docs/`(해당 protocol), `review/gates/_TEMPLATE.GATE.md`, `AGENTS.md`, `README.md`/`.ko`/`.ja`/`.zh`(기능·설치 안내) + `CHANGELOG.md`/`.ko`/`.ja`/`.zh`. **문서 없는 코드 변경 금지.**
-- **버전 bump (semver):**
-  - **프로젝트 버전** = `WORKFLOW.md`·`CLAUDE.md`·`GEMINI.md` 헤더 + `harness/__init__.py` + plugin manifest 4종(`.claude-plugin/`·`.codex-plugin/`·`plugin.json`·`gemini-extension.json`, 테스트가 일치 확인) + README 4종 설치 예시의 태그(`@vX.Y.Z`). **cadence 느리게:** 개별 스크립트/플래그 추가·개선·문서·버그는 **patch**(1.5.3→1.5.4). minor는 **큰 마일스톤**(여러 기능 묶음, phase 단위 신규 역량, 워크플로 구조 변경)에만. 호환성 깨짐 = major. 작은 기능 하나마다 minor 올리지 말 것.
-  - 변경된 **개별 doc**은 자체 헤더 semver도 올린다 (예: `verification_protocol.md` 0.2.0→0.3.0).
-  - `CHANGELOG.md`·`.ko`·`.ja`·`.zh` 에 `### vX.Y.Z (YYMMDD)` 항목 추가 (오늘 날짜). 릴리스 태그(`manuwright update` 의 채널)는 `main` 의 tests 가 통과하면 `.github/workflows/release.yml` 이 `harness/__init__.py` 버전으로 `vX.Y.Z` 태그와 GitHub Release 를 자동 생성한다(이미 있으면 건너뜀). 수동으로 만들 필요 없음.
-- **자동 commit+push:** 변경이 **검증(테스트 green)되면** 사용자 확인 없이 commit + push 한다. 표준 커밋 메시지 형식 사용. protected 파일(`.gitignore`의 PDF/`profile/`/Style 앵커)은 자동 제외됨.
-- **STOP — 자동 push 금지, 먼저 확인:** ① 비공개/민감 데이터가 staged될 위험, ② 대규모 파괴적 변경, ③ 사용자 manuscript 본문(`drafts/` WIP)이 함께 휩쓸릴 때, ④ history 재작성·force-push·revert(명시 요청 시에만). 이 경우 멈추고 사용자에게 확인한다.
 
 ---
 
@@ -296,7 +282,7 @@ Phase 1: Setup
 ├── Check profile/journals.md — 목표 저널 인용 형식 확인 (et al. 규칙, volume 형식 등)
 ├── Check Style/own/ — 관련 스타일 앵커 논문 확인 (용어·톤 일관성 참고)
 ├── Search references: /search-evidence [query] 또는 scripts/search_pubmed.py
-├── (선택) medical-kag MCP: search/hybrid_search 발굴 + conflict find로 논쟁 파악 → evidence.md 등록 (docs/medical_kag_protocol.md; evidence.md 정본 유지, 미연결 시 search_pubmed.py로 fallback)
+├── (선택) Obsidian 라이브러리(RefWright): search_library 발굴 → `manuwright evidence import-obsidian <citekey>` 로 evidence.md 등록
 ├── Import by DOI: /import-doi [doi]
 ├── Audit evidence: `manuwright search audit` (PubMed 메타데이터 가중 대조 + 철회·우려 표명·정정 확인) + 항목마다 Claim Strength 기록
 ├── Save PDFs to knowledge/pdf/
@@ -304,7 +290,7 @@ Phase 1: Setup
 ├── 핵심 논문은 knowledge/summaries/에 상세 요약
 └── Read docs/writing_guide.md for target sections
 
-Phase 2: Statistical Analysis — Opus 권장 (analysis_plan)
+Phase 2: Statistical Analysis (analysis_plan)
 ├── Read docs/statistical_analysis_guide.md (분석 설계 원칙·검정 선택·보정)
 ├── Place raw data (CSV/XLSX) in data/
 ├── (선택) /paper-debate — 분석 접근을 통계 담당 공동 저자(Codex)와 토론 후 plan 작성
@@ -320,7 +306,7 @@ Phase 2: Statistical Analysis — Opus 권장 (analysis_plan)
 ├── Generate drafts/table_*.md from results CSV
 └── Generate figures → drafts/figures/ (`manuwright figure SPEC.json`: forest/bar/line from results CSV, provenance checked by verify)
 
-Phase 3: Draft Plan (원고 구성 계획) — Opus 권장
+Phase 3: Draft Plan (원고 구성 계획)
 ├── Step 0: Socratic 브레인스토밍 — 항목을 채우기 전 사용자에게 한 번에 하나씩 질문해 의도(key message) 정제 (draft_plan_template.md 상단; /paper-debate와 별개, R0 준비자료로 활용)
 ├── (선택) /paper-debate — key message·구조를 전략 담당 공동 저자(Codex)와 토론 후 plan 작성
 ├── Copy docs/draft_plan_template.md → drafts/draft_plan.md (또는 논문별 서브폴더)
@@ -385,7 +371,7 @@ Phase 6: QC (3 rounds CRITICAL, 6 rounds RECOMMENDED)
 ├── Round 6.5 (선택): Editorial desk-screen — /editor-review: high-impact 저널 편집장 관점 (임상 타당성·분야 scope fit·추가검증 roadmap·하위저널 추천; advisory, `docs/critical_review_protocol.md` §5)
 ├── Journal fit (선택, 투고 전): `manuwright journal fit [저널]` / `suggest` — 특정 저널 scope 적합성(PubMed 게재 기록·profile 제한·그 저널 편집자 리뷰) 또는 저널 추천; "Spine J 에 맞는지"·"어느 저널"에 자동 안내 (`docs/critical_review_protocol.md` §6, advisory)
 ├── Overclaim check: `manuwright claim-strength drafts` (인용 문장의 동사가 근거의 Claim Strength 보다 센지)
-├── Claim verification (선택): /verify-claims — 인용 문장별 SUPPORTED/PARTIAL/UNSUPPORTED 리포트 (docs/citation_assist_protocol.md; GraphRAG 주, evidence.md 보조)
+├── Claim verification (선택): /verify-claims — 인용 문장별 SUPPORTED/PARTIAL/UNSUPPORTED 리포트 (docs/citation_assist_protocol.md)
 ├── Document all rounds in review/qc_log.md
 └── Run study-specific checklist (checklist_guide.md — CONSORT/STROBE/PRISMA/CARE)
 
@@ -437,7 +423,7 @@ Phase 8: Revision (리뷰어 코멘트 수신 후)
 
 ## Quick Commands
 
-Full command catalog (setup, KAG, analysis, drafting, style, QC/verification, revision, finalize): `docs/workflow_reference.md`. Portable entry point: `python -m harness doctor|status|verify|packet|build` (`docs/harness_guide.md`).
+Full command catalog (setup, reference library, analysis, drafting, style, QC/verification, revision, finalize): `docs/workflow_reference.md`. Portable entry point: `python -m harness doctor|status|verify|packet|build` (`docs/harness_guide.md`).
 
 ---
 

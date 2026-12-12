@@ -2,7 +2,7 @@
 """Format `[EVID:id]` citations into a journal-style bibliography + convert in-text tags.
 
 **MCP-independent**: reads `knowledge/evidence.md` (the canonical citation ledger)
-only -- no medical-kag required. This is the Phase 7 conversion that turns the
+only -- no MCP server required. This is the Phase 7 conversion that turns the
 drafting-time `[EVID:author_year]` tags into a submission-ready reference list.
 
 Two styles:

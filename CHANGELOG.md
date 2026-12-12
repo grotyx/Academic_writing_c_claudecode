@@ -1,5 +1,10 @@
 # Changelog
 
+### v1.11.22 (261212)
+
+- The medical-kag MCP is no longer part of the workflow. `docs/medical_kag_protocol.md` is removed; `/suggest-citation`, `/verify-claims`, `/cite-stance`, `/evidence-table` and `docs/citation_assist_protocol.md` now read `knowledge/evidence.md` and, when connected, the Obsidian library (RefWright, `rag-obsidian`). Rule 1 and the STOP table name the library and `manuwright evidence import-obsidian`.
+- The engine's release rule (docs, version bump, CHANGELOGs, commit and push) moved from `WORKFLOW.md` Rule 12 to "Working on the engine" in `CLAUDE.md`, so agents in paper folders no longer receive it through `manuwright rules`. `AGENTS.md` points there. `GEMINI.md` now says Antigravity can be the independent verifier; the Phase 2 and 3 model recommendations are gone.
+
 ### v1.11.21 (261209)
 
 - `manuwright check` reported a connected Obsidian library as not connected when the vault path held Korean (or other composed) characters, such as `OneDrive-개인`: macOS lists the vault in NFD and the agents store it in NFC. Paths now compare in NFC.

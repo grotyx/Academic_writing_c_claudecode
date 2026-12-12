@@ -35,8 +35,7 @@ project/
 │   ├── critical_review_protocol.md  # 외부 멀티모델 적대적 검토 절차
 │   ├── style_transform_protocol.md  # /style-pass 변환 + Style Verifier
 │   ├── style_spec_template.md    # Style Spec 템플릿 (exemplar 바인딩)
-│   ├── citation_assist_protocol.md  # 출처 제안·claim 검증·stance·비교표 (GraphRAG)
-│   └── medical_kag_protocol.md   # medical-kag MCP 통합 (KG; evidence.md 정본)
+│   └── citation_assist_protocol.md  # 출처 제안·claim 검증·stance·비교표
 ├── knowledge/                    # Reference materials
 │   ├── evidence.md               # 참고문헌 요약 정리 자료집
 │   ├── pdf/                      # Original PDF files
@@ -150,7 +149,6 @@ project/
 | `profile/authors.md` | 저자 정보 (소속·연락처·ORCID·funding 문구 템플릿); gitignored — `profile/example_authors.md`를 복사해 작성 | Title page 작성 시 **반드시** 참조 — 직접 입력 금지 |
 | `profile/journals.md` | 저널별 인용 형식 (bracket vs superscript, et al. 기준, volume 형식); gitignored — `profile/example_journals.md`를 복사해 작성 | 참고문헌 목록 작성 시 확인 |
 | `knowledge/evidence.md` | 참고문헌 요약 정리 자료집 (논문별 요약·핵심·서지정보) | Phase 1 (setup) + 인용 시 참조 |
-| `docs/medical_kag_protocol.md` | medical-kag MCP 통합 (KG 발굴·conflict·GRADE·레퍼런스 포맷); evidence.md 정본 유지 규율·fallback | Phase 1·3·4·6·7 (MCP 사용 시) |
 | `knowledge/pdf/` | Original reference PDFs (**gitignored**; copyright-protected, local only) | When verifying claims |
 | `knowledge/summaries/` | 개별 논문 full-text 상세 요약 | 핵심 논문 상세 확인 시 |
 | `Style/` | 논문 스타일 앵커 전용 폴더. `own/`, `landmark/`, `target_journal/` md와 `PDF/` 원본을 분리 보관 | Phase 3-5 (저널 스타일, 팀 voice, 논증 구조 정렬) |
@@ -179,7 +177,7 @@ project/
 | `scripts/check_style.py` | manuscript를 `drafts/style_spec.md` 목표와 대조 (측정형 스타일 게이트) | Phase 5·6 (`/style-pass`, `Check style`) |
 | `scripts/extract_claims.py` | 초안의 `[EVID:id]` 문장 추출 (claim-verification 입력) | Phase 6 (`/verify-claims`) |
 | `scripts/evidence_table.py` | 구조화 study 레코드 → markdown 비교표 (included studies) | Phase 6 (`/evidence-table`) |
-| `docs/citation_assist_protocol.md` | 출처 제안 + claim 검증 + stance + 비교표 (GraphRAG 주, evidence.md 보조) | Phase 3·4·6 |
+| `docs/citation_assist_protocol.md` | 출처 제안 + claim 검증 + stance + 비교표 (evidence.md + Obsidian 라이브러리) | Phase 3·4·6 |
 | `docs/style_transform_protocol.md` | 초안→bound 학술/저널 스타일 변환 + Style Verifier·자동발동 | Phase 5 (`/style-pass`) |
 | `docs/style_spec_template.md` | Style Spec 템플릿 (exemplar 바인딩, 목표 metric) | Phase 5 (Style Spec 작성) |
 | `review/qc_log.md` | QC round documentation | Phase 6 (track all QC iterations) |
@@ -212,16 +210,14 @@ project/
 | `manuwright search audit` | evidence.md entries vs PubMed: metadata match, DOI mismatch, retraction, expression of concern, erratum |
 | `manuwright guide [name ...]` | Print engine guides cited as `docs/<name>.md` (a paper folder has no `docs/`); no name lists them |
 
-### Knowledge Graph (medical-kag MCP)
-> evidence.md 정본 유지 — 발굴/분석/포맷 보조. 미연결 시 search_pubmed.py로 fallback. 상세: `docs/medical_kag_protocol.md`
+### Reference library (Obsidian RefWright, optional)
+> 발굴용. 인용은 evidence.md 에 등록한 `[EVID:id]` 만. 상세: `docs/harness_guide.md` "Obsidian reference library".
 
 | Command | Action |
 |---------|--------|
-| `KAG search [topic]` | medical-kag `search`/`hybrid_search` 발굴 → evidence.md 등록 |
-| `KAG conflicts [topic/intervention]` | `conflict` find/detect — 상충 연구·overclaim 점검 (Phase 6) |
-| `KAG synthesize [intervention] [outcome]` | `conflict synthesize` — GRADE 근거 합성 (Discussion) |
-| `KAG compare [interv1] [interv2]` | `compare_interventions` (Discussion 비교) |
-| `KAG references [style/journal]` | `reference format_multiple` — 저널 스타일 참고문헌 목록 (Phase 7) |
+| `manuwright obsidian status` / `connect` | 라이브러리 플러그인과 에이전트 연결 상태 확인·연결 |
+| `rag-obsidian` `search_library` / `search_findings` | 라이브러리 논문·추출된 결과 검색 |
+| `manuwright evidence import-obsidian <citekey>...` | 라이브러리 노트 → evidence.md 항목 (`abstract-only`, 원문 확인 전) |
 
 ### Statistical Analysis
 | Command | Action |
@@ -277,7 +273,7 @@ project/
 | `Check coverage` | `python scripts/check_coverage.py drafts/03_introduction.md drafts/06_discussion.md --evidence knowledge/evidence.md --draft-plan drafts/draft_plan.md` 실행 (과잉인용·미등록인용·인용밀도 리포트; uncited는 중립. 기본 advisory, `--fail-on-over-citation`·`--fail-on-unknown`로 게이트화, `--max-citations-per-sentence N`로 임계 조정) |
 | `Check phase gate` | `python scripts/check_gate.py review/gates/phase_04_draft.GATE.md --artifact drafts/05_results.md --require-check constraint --require-check citation --require-check numbers --require-check logic --verify-hash artifact=drafts/05_results.md --cross-check citation=drafts/05_results.md --cross-check numbers=drafts/05_results.md --results results` 실행 (freshness + ledger↔live cross-check 포함) |
 | `/verify [artifacts]` | `python scripts/verify_all.py drafts/05_results.md --results results --evidence knowledge/evidence.md --gate review/gates/phase_04_draft.GATE.md --artifact drafts/05_results.md --require-check constraint --require-check citation --require-check numbers --require-check logic --verify-hash artifact=drafts/05_results.md --cross-check citation=drafts/05_results.md --cross-check numbers=drafts/05_results.md` — citation+number+gate freshness+cross-check 일괄 검증 |
-| `/suggest-citation [claim]` | claim에 맞는 `[EVID:id]` 출처 제안 (medical-kag GraphRAG 주, evidence.md 보조; `docs/citation_assist_protocol.md`) |
+| `/suggest-citation [claim]` | claim에 맞는 `[EVID:id]` 출처 제안 (evidence.md + Obsidian 라이브러리; `docs/citation_assist_protocol.md`) |
 | `/verify-claims [section]` | 인용 문장별 SUPPORTED/PARTIAL/UNSUPPORTED 리포트 → `review/claim_verification.md` (`extract_claims.py` + Semantic-Citation Verifier) |
 | `/cite-stance [claim/section]` | 인용이 claim을 지지/반박/언급인지 분류 (Discussion 균형·overclaim 가드; `docs/citation_assist_protocol.md`) |
 | `/evidence-table [topic/ids]` | 논문 비교표(included studies) 생성 (`scripts/evidence_table.py`; Discussion/PRISMA supplement) |
@@ -309,7 +305,7 @@ project/
 | `Compile manuscript` | Read `docs/docx_guide.md` → DOCX 변환 (규칙대로) |
 | `Set target journal` | `manuwright target --journal <id>` (questions-free; `manuwright target` in a terminal also sets the Word style) |
 | `Preview DOCX for co-authors` | `manuwright build --draft` → `output/draft_<time>/*_DRAFT_YYMMDD.docx` (not a submission; submission is `manuwright build`) |
-| `Format references for [journal]` | `python scripts/format_references.py drafts/03_introduction.md drafts/06_discussion.md --evidence knowledge/evidence.md --journal <preset> --fetch --convert` 실행 → 해당 저널 형식 서지목록 + `*_formatted.md` (프리셋 목록: `docs/harness_guide.md`; `project.json` 에 `"journal"` 을 넣으면 build 도 같은 형식; MCP 독립). medical-kag 연결 시 `KAG references`로 KG 기반 포맷도 가능 |
+| `Format references for [journal]` | `python scripts/format_references.py drafts/03_introduction.md drafts/06_discussion.md --evidence knowledge/evidence.md --journal <preset> --fetch --convert` 실행 → 해당 저널 형식 서지목록 + `*_formatted.md` (프리셋 목록: `docs/harness_guide.md`; `project.json` 에 `"journal"` 을 넣으면 build 도 같은 형식; MCP 독립) |
 | `Generate submission checklist` | Pre-submission verification |
 
 

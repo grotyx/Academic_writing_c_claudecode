@@ -27,7 +27,6 @@ This project provides a comprehensive framework for writing academic medical pap
 - **Revision claim checking** (`scripts/check_revision_claims.py`) — verifies response-letter `[CHANGE]` claims against revised manuscript files
 - **LLM verifier prompt templates** (`docs/verifier_prompt_templates.md`) — structured prompts for constraint, semantic-citation, data, logic/redundancy, style-conformance, citation-stance, and revision-alignment checks
 - **Citation assist** — `/suggest-citation` (find the best `[EVID:id]` for a claim), `/verify-claims` (per-sentence SUPPORTED/PARTIAL/UNSUPPORTED claim map via `scripts/extract_claims.py`), `/cite-stance` (supporting/contrasting/mentioning, Scite-style), and `/evidence-table` (a "summary of included studies" table via `scripts/evidence_table.py`, Elicit-style) (`docs/citation_assist_protocol.md`)
-- **Knowledge-graph integration** (optional) — the medical-kag MCP (GraphRAG) as an upstream discovery / conflict / GRADE-synthesis / reference engine, with `knowledge/evidence.md` kept canonical and `scripts/search_pubmed.py` as the fallback (`docs/medical_kag_protocol.md`)
 - **Process-enforcement hooks** (`scripts/hooks/`) — SessionStart contract injection, PreToolUse plan-first gate, PostToolUse style/terminology lint, and UserPromptSubmit style auto-trigger
 - **One-shot verification** (`/verify`, `scripts/verify_all.py`) — runs citation + number + gate checks together
 - **Author response DOCX generation** (`scripts/compile_response_docx.py`) — converts DOCX-ready Markdown to the `Author_response_220803_Final.docx` house style
@@ -36,7 +35,7 @@ This project provides a comprehensive framework for writing academic medical pap
 - **PubMed search tool** with built-in Python script (no MCP or external packages required)
 - **Co-author debate** (`/paper-debate`) — pre-writing Claude–Codex discussion for analysis plans, draft plans, argument structure, and reviewer responses (`docs/debate_protocol.md`)
 - **Multi-model critical review** (`/critical-review`) — post-writing adversarial review at senior reviewer/editor level via Claude subagent, Codex, and/or OpenRouter models, ranked by consensus × severity (`docs/critical_review_protocol.md`)
-- **Editorial desk-screen** (`/editor-review`) — a high-impact-journal editor's substantive call beyond mechanical QC: identifies the paper's field, benchmarks it against what that field's high-impact journals actually publish, and judges clinical validity, scope fit, and analysis adequacy — then a `SEND FOR PEER REVIEW` / `BORDERLINE` / `DESK REJECT` verdict with what to add to compete (or a realistic lower-tier journal). Single Opus subagent or multi-model panel; optional medical-kag benchmark (`docs/critical_review_protocol.md` §5)
+- **Editorial desk-screen** (`/editor-review`) — a high-impact-journal editor's substantive call beyond mechanical QC: identifies the paper's field, benchmarks it against what that field's high-impact journals actually publish, and judges clinical validity, scope fit, and analysis adequacy — then a `SEND FOR PEER REVIEW` / `BORDERLINE` / `DESK REJECT` verdict with what to add to compete (or a realistic lower-tier journal). Single Opus subagent or multi-model panel (`docs/critical_review_protocol.md` §5)
 - **AI-Draft De-bloat** — writing-guide pass that strips AI tells (hollow `-ing` analysis, AI vocabulary, signposting) so disclosed AI assistance still reads naturally (`docs/writing_guide.md`)
 - **Slash commands** for evidence registration (`/search-evidence`, `/import-doi`)
 
@@ -73,8 +72,7 @@ project/
 │   ├── critical_review_protocol.md  # External multi-model adversarial review
 │   ├── style_transform_protocol.md  # /style-pass transform + Style verifier
 │   ├── style_spec_template.md    # Style Spec template (bind one exemplar)
-│   ├── citation_assist_protocol.md  # Citation suggestion / verification / stance / table
-│   └── medical_kag_protocol.md   # medical-kag MCP (GraphRAG); evidence.md canonical
+│   └── citation_assist_protocol.md  # Citation suggestion / verification / stance / table
 ├── knowledge/                    # Reference materials
 │   ├── evidence.md               # Reference summary collection
 │   ├── pdf/                      # Original PDF files — gitignored, local only
