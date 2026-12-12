@@ -8,7 +8,7 @@
 - **マルチ論文プロジェクト対応** — 論文ごとのサブフォルダ整理
 - **ファイルバージョン管理システム** — 日付ベースのデフォルト、_v1、_REV1 スタイル
 - **Revision ワークフロー** — 専用 revision フォルダとファイル命名規則
-- **専門家チームシミュレーション** — 臨床専門家、方法論専門家、統計学者、編集者
+- **レビュー観点（lens）** — 臨床・方法・統計・編集のチェックリスト
 - **統計分析ワークフロー** — Python スクリプトの自動生成
 - **品質管理手順** — 最低3ラウンドの検証（6ラウンド推奨）＋ Revision QC 再実行ワークフロー
 - **研究タイプ別チェックリスト** — STROBE、CONSORT、PRISMA、CARE 等
@@ -54,7 +54,7 @@ project/
 │   ├── writing_guide.md          # セクション別執筆ガイド
 │   ├── drafting_protocol.md      # 必須 drafting sequence
 │   ├── section_templates.md      # セクション別 sentence patterns
-│   ├── expert_roles.md           # 専門家チームの役割と責任
+│   ├── expert_roles.md           # レビュー観点チェックリスト（臨床・方法・統計・編集）
 │   ├── checklist_guide.md        # 研究タイプ別チェックリスト
 │   ├── qc_guide.md               # 品質管理手順
 │   ├── verification_protocol.md  # 検証ゲート・4 Verifier・自律ループ・ゲート台帳
@@ -146,11 +146,11 @@ project/
 
 ## 主な機能
 
-### 専門家チームシミュレーション
-- **Dr. Researcher A**：臨床的視点（Introduction、Discussion）
-- **Dr. Researcher B**：方法論（Methods、Results、Tables）
-- **Dr. Statistician**：統計検証、節約原則、MCID/NNT 評価
-- **Dr. Editor**：最終校正、一貫性チェック
+### レビュー観点（lens）
+- **Clinical lens**：臨床的意義（Introduction、Discussion）
+- **Methods lens**：再現性・バイアス（Methods、Results、Tables）
+- **Statistics lens**：検定選択、節約原則、MCID/NNT 評価
+- **Editorial lens**：流れ、一貫性チェック
 
 ### 執筆前必須計画（Planning Before Writing）
 
@@ -254,7 +254,7 @@ Claude 統合スラッシュコマンド：
 | [docs/writing_guide.md](../../docs/writing_guide.md) | セクション別執筆ガイド ＋ Style Reference Tables ＋ Writing Principles (4 Pillars) |
 | [docs/drafting_protocol.md](../../docs/drafting_protocol.md) | outline → evidence-bound draft → style/QC pass の必須 drafting workflow |
 | [docs/section_templates.md](../../docs/section_templates.md) | セクション別 paragraph function と sentence patterns |
-| [docs/expert_roles.md](../../docs/expert_roles.md) | 専門家チームの説明 |
+| [docs/expert_roles.md](../../docs/expert_roles.md) | レビュー観点チェックリスト |
 | [docs/checklist_guide.md](../../docs/checklist_guide.md) | STROBE、CONSORT、PRISMA、CARE チェックリスト |
 | [docs/qc_guide.md](../../docs/qc_guide.md) | 品質管理手順（6ラウンド） |
 | [docs/verification_protocol.md](../../docs/verification_protocol.md) | 検証ゲート・4 Verifier 憲章・自律修正ループ・ゲート台帳 |

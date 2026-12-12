@@ -4,7 +4,7 @@
 Guidelines (see docs/writing_guide.md):
 - 4-6 paragraphs, 800-1200 words
 - Do NOT repeat Introduction background
-- Expert: Dr. Researcher A (clinical perspective)
+- Lens: clinical + statistics (docs/expert_roles.md)
 -->
 
 <!-- Paragraph 1: Main Finding -->

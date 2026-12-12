@@ -1,5 +1,10 @@
 # Changelog
 
+### v1.11.25 (261212)
+
+- The four "Dr." personas (Researcher A, Researcher B, Statistician, Editor) are now review lenses in `docs/expert_roles.md`: clinical, methods, statistics and editorial checklists of what to check and which questions to answer, without invented years of experience or role-play. The editorial lens takes sentence length, voice and hedging from the measured section cards instead of a fixed rule. A lens applied by the writing model is self-review, not independent review. WORKFLOW.md, the overviews, the section stubs and the statistics guide follow.
+- `init --refresh-rules` says "you wrote or edited them" when it keeps more than one file.
+
 ### v1.11.24 (261212)
 
 - Fixes from a review of v1.11.22-v1.11.23. A paper's unedited `GEMINI.md` is removed only when `AGENTS.md` is there to take its place, so a paper is never left without rules for Antigravity; a locked file is tried again next time without hiding the other updates; the message no longer promises a `.bak` for a removed file.

@@ -8,7 +8,7 @@
 - **멀티 논문 프로젝트 지원** — 논문별 서브폴더 정리
 - **파일 버전 관리 시스템** — 날짜 기본, _v1, _REV1 스타일
 - **Revision 워크플로우** — 전용 revision 폴더 및 파일 네이밍
-- **전문가 팀 시뮬레이션** — 임상 전문가, 방법론 전문가, 통계학자, 편집자
+- **검토 관점(lens)** — 임상·방법·통계·편집 체크리스트
 - **통계 분석 워크플로우** — Python 스크립트 자동 생성
 - **품질 관리 절차** — 최소 3라운드 검증 (6라운드 권장) + Revision QC 재수행 워크플로
 - **연구 유형별 체크리스트** — STROBE, CONSORT, PRISMA, CARE 등
@@ -55,7 +55,7 @@ project/
 │   ├── writing_guide.md          # 섹션별 작성 가이드
 │   ├── drafting_protocol.md      # 필수 drafting sequence
 │   ├── section_templates.md      # 섹션별 문장 패턴
-│   ├── expert_roles.md           # 전문가 팀 역할 및 책임
+│   ├── expert_roles.md           # 검토 관점 체크리스트 (임상·방법·통계·편집)
 │   ├── checklist_guide.md        # 연구 유형별 체크리스트
 │   ├── qc_guide.md               # 품질 관리 절차
 │   ├── verification_protocol.md  # 검증 게이트·4 Verifier·자율 루프·게이트 원장
@@ -153,11 +153,11 @@ project/
 
 ## 주요 기능
 
-### 전문가 팀 시뮬레이션
-- **Dr. Researcher A**: 임상적 관점 (Introduction, Discussion)
-- **Dr. Researcher B**: 방법론 (Methods, Results, Tables)
-- **Dr. Statistician**: 통계 검증, 절제 원칙, MCID/NNT 평가
-- **Dr. Editor**: 최종 교정, 일관성 검토
+### 검토 관점(lens)
+- **Clinical lens**: 임상적 의미 (Introduction, Discussion)
+- **Methods lens**: 재현성·bias (Methods, Results, Tables)
+- **Statistics lens**: 검정 선택, 절제 원칙, MCID/NNT 평가
+- **Editorial lens**: 흐름, 일관성 검토
 
 ### 작성 전 필수 계획 (Planning Before Writing)
 
@@ -283,7 +283,7 @@ Claude 통합 슬래시 명령어:
 | [docs/writing_guide.md](../../docs/writing_guide.md) | 섹션별 작성 가이드 + Style Reference Tables + Writing Principles (4 Pillars) |
 | [docs/drafting_protocol.md](../../docs/drafting_protocol.md) | outline → evidence-bound draft → style/QC pass 필수 drafting workflow |
 | [docs/section_templates.md](../../docs/section_templates.md) | 섹션별 paragraph function과 문장 패턴 |
-| [docs/expert_roles.md](../../docs/expert_roles.md) | 전문가 팀 설명 |
+| [docs/expert_roles.md](../../docs/expert_roles.md) | 검토 관점 체크리스트 |
 | [docs/checklist_guide.md](../../docs/checklist_guide.md) | STROBE, CONSORT, PRISMA, CARE 체크리스트 |
 | [docs/qc_guide.md](../../docs/qc_guide.md) | 품질 관리 절차 (6라운드) |
 | [docs/verification_protocol.md](../../docs/verification_protocol.md) | 검증 게이트·4 Verifier 헌장·자율 수정 루프·게이트 원장 |

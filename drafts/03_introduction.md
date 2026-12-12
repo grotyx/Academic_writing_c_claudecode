@@ -4,7 +4,7 @@
 Guidelines (see docs/writing_guide.md):
 - 3-4 paragraphs, 400-600 words
 - Funnel approach: broad context -> specific background -> knowledge gap -> study purpose
-- Expert: Dr. Researcher A (clinical perspective)
+- Lens: clinical (docs/expert_roles.md)
 - 15-25 references typical
 -->
 

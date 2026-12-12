@@ -1032,8 +1032,9 @@ def refresh_rules(engine, root, auto=False):
         return 0
     print(f"Agent rules {rule_changes(changed) if changed else 'current'}."
           ' Nothing else in the paper was changed.'
-          + (f" Kept {', '.join(kept)}: you wrote or edited it, so it was not replaced; `manuwright init "
-             '--refresh-rules` in that folder replaces it (with a .bak copy).' if kept else ''))
+          + (f" Kept {', '.join(kept)}: you wrote or edited {'it' if len(kept) == 1 else 'them'}, so "
+             f"{'it was' if len(kept) == 1 else 'they were'} not replaced; `manuwright init --refresh-rules` "
+             f"in that folder replaces {'it' if len(kept) == 1 else 'them'} (with a .bak copy)." if kept else ''))
     return 0
 
 

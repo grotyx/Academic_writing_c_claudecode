@@ -4,7 +4,7 @@
 Guidelines (see docs/writing_guide.md):
 - Past tense throughout
 - Be specific enough for reproduction
-- Expert: Dr. Researcher B (methodology)
+- Lens: methods + statistics (docs/expert_roles.md)
 -->
 
 ## Study Design and Setting

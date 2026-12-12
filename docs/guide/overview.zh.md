@@ -8,7 +8,7 @@
 - **多论文项目支持** — 按论文分子文件夹整理
 - **文件版本管理系统** — 日期默认、_v1、_REV1 样式
 - **Revision 工作流** — 专用 revision 文件夹和文件命名规则
-- **专家团队模拟** — 临床专家、方法学专家、统计学家、编辑
+- **审阅视角（lens）** — 临床、方法、统计、编辑清单
 - **统计分析工作流** — Python 脚本自动生成
 - **质量控制流程** — 至少3轮验证（推荐6轮）+ Revision QC 重跑工作流
 - **研究类型专用清单** — STROBE、CONSORT、PRISMA、CARE 等
@@ -54,7 +54,7 @@ project/
 │   ├── writing_guide.md          # 分节写作指南
 │   ├── drafting_protocol.md      # 必须遵循的 drafting sequence
 │   ├── section_templates.md      # 分节 sentence patterns
-│   ├── expert_roles.md           # 专家团队角色与职责
+│   ├── expert_roles.md           # 审阅视角清单（临床、方法、统计、编辑）
 │   ├── checklist_guide.md        # 研究类型专用清单
 │   ├── qc_guide.md               # 质量控制流程
 │   ├── verification_protocol.md  # 验证门·4 Verifier·自主循环·门台账
@@ -146,12 +146,12 @@ project/
 
 ## 主要功能
 
-### 专家团队模拟
+### 审阅视角（lens）
 
-- **Dr. Researcher A**：临床视角（Introduction、Discussion）
-- **Dr. Researcher B**：方法学（Methods、Results、Tables）
-- **Dr. Statistician**：统计验证、节约原则、MCID/NNT 评估
-- **Dr. Editor**：最终润色、一致性检查
+- **Clinical lens**：临床意义（Introduction、Discussion）
+- **Methods lens**：可重复性、偏倚（Methods、Results、Tables）
+- **Statistics lens**：检验选择、节约原则、MCID/NNT 评估
+- **Editorial lens**：行文、一致性检查
 
 ### 撰写前必须计划（Planning Before Writing）
 
@@ -258,7 +258,7 @@ Claude 集成斜杠命令：
 | [docs/writing_guide.md](../../docs/writing_guide.md) | 分节写作指南 + Style Reference Tables + Writing Principles (4 Pillars) |
 | [docs/drafting_protocol.md](../../docs/drafting_protocol.md) | outline → evidence-bound draft → style/QC pass 的必须 drafting workflow |
 | [docs/section_templates.md](../../docs/section_templates.md) | 分节 paragraph function 和 sentence patterns |
-| [docs/expert_roles.md](../../docs/expert_roles.md) | 专家团队说明 |
+| [docs/expert_roles.md](../../docs/expert_roles.md) | 审阅视角清单 |
 | [docs/checklist_guide.md](../../docs/checklist_guide.md) | STROBE、CONSORT、PRISMA、CARE 清单 |
 | [docs/qc_guide.md](../../docs/qc_guide.md) | 质量控制流程（6轮） |
 | [docs/verification_protocol.md](../../docs/verification_protocol.md) | 验证门·4 Verifier 章程·自主修正循环·门台账 |

@@ -359,7 +359,7 @@ output/revision/
 | `Analyze reviewer comments` | 코멘트 분류 (Major/Minor) 및 대응 전략 제안 |
 | `Draft response to reviewer [N]` | 특정 리뷰어 응답서 초안 작성 |
 | `Draft response letter` | 전체 응답서 초안 작성 |
-| `Review response letter` | Dr. Editor 관점에서 응답서 검토 |
+| `Review response letter` | editorial lens(`docs/expert_roles.md`)로 응답서 검토 |
 | `Check response completeness` | `python scripts/check_revision_claims.py drafts/revision/REV1/response_letter_REV1.md --strict` 실행 |
 | `Check response coverage` | `python scripts/check_response_coverage.py drafts/revision/REV1/response_letter_REV1.md --comments review/reviewer_comments_REV1.md` 실행 (모든 코멘트에 실제 응답 존재 확인) |
 | `Check revision gate` | `python scripts/check_gate.py review/gates/phase_08_revision.GATE.md --require-check constraint --require-check revision_claims --require-check response_alignment --require-check citation --require-check numbers --verify-hash artifact=drafts/revision/REV1/05_results_REV1.md --verify-hash evidence=knowledge/evidence.md --verify-hash results=results/table2_outcomes.csv` 실행 |

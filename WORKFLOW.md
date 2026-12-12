@@ -1,6 +1,6 @@
-# Academic Paper Writing Project (v1.11.24)
+# Academic Paper Writing Project (v1.11.25)
 
-## Shared Engine (v1.11.24)
+## Shared Engine (v1.11.25)
 
 This file contains the runtime-independent workflow. Read `docs/harness_guide.md` for manifest-based draft/revision/submission checks, plan approval hashes, numerical bindings, review packets and gated builds. Its explicit profile rules supersede legacy command examples below. Legacy phase/model examples remain descriptive, not model requirements. Human approvals must reflect an actual decision; never generate an approval to bypass a gate. The public template is not a safe place for private manuscript work: use a separate private project.
 
@@ -269,7 +269,7 @@ Use a capable planner for design, a shell-capable analyst for reproducible analy
 2. 섹션별로 Transition/Verb/Corrections 적용
 3. AI 초안인 경우 AI-Draft De-bloat 적용 (-ing 피상분석·AI어휘·신호어 제거; 충돌 패턴 제외)
 4. Writing Principles (4 Pillars) 기준으로 검토
-5. Dr. Editor 최종 polish
+5. Editorial lens 최종 점검 (`docs/expert_roles.md`)
 
 ---
 
@@ -330,13 +330,13 @@ Phase 4: Draft (in this order)
 ├── Apply Style/terminology.md and relevant Style anchors during drafting
 ├── (선택) /paper-debate — 핵심 섹션 논증 골격을 논리 담당 공동 저자(Codex)와 토론 후 작성
 ├── 04_methods.md      → establishes framework
-│   └── Expert: Dr. Researcher B (methodology)
+│   └── Lens: methods + statistics (`docs/expert_roles.md`)
 ├── 05_results.md      → narrative (refer to drafts/table_*.md)
-│   └── Expert: Dr. Researcher B
+│   └── Lens: methods + statistics
 ├── 03_introduction.md → background & gap
-│   └── Expert: Dr. Researcher A (clinical)
+│   └── Lens: clinical
 ├── 06_discussion.md   → interpretation (check vs intro)
-│   └── Expert: Dr. Researcher A
+│   └── Lens: clinical + statistics
 ├── 07_conclusion.md   → brief takeaway
 ├── 02_abstract.md     → summary (write LAST)
 ├── 01_title.md        → finalize (profile/authors.md 참조하여 저자·소속·ORCID·funding 기입)
@@ -357,16 +357,16 @@ Phase 5: Style Polish
 ├── Run `python scripts/lint_manuscript.py drafts --quiet` and fix high-priority findings
 ├── Apply writing_guide.md Writing Principles (4 Pillars)
 │   └── Clarity / Conciseness / Objectivity / Consistency
-└── Expert: Dr. Editor (final polish)
+└── Editorial lens (final polish)
 
 Phase 6: QC (3 rounds CRITICAL, 6 rounds RECOMMENDED)
 ├── Round 1: Number consistency — Claude 자동 + 사용자 확인 (qc_guide.md)
 ├── Round 2: Reference verification — Claude + 사용자 (evidence.md 대조)
-├── Round 3: Logic & flow check — Dr. Editor (section 간 흐름)
-├── Round 4: Terminology/abbreviation/tense + style metrics — Dr. Editor + lint + check_style.py vs Style Spec (권장)
+├── Round 3: Logic & flow check — editorial lens (section 간 흐름)
+├── Round 4: Terminology/abbreviation/tense + style metrics — editorial lens + lint + check_style.py vs Style Spec (권장)
 ├── (권장) Check crossrefs / Check abbreviations — Table·Figure 참조 정합 + 약어 정의 advisory 점검
-├── Round 5: Statistical quality — Dr. Statistician (권장)
-├── Round 6: Critical review — 내부(Dr. Editor + Dr. Statistician) + (선택) /critical-review 외부 멀티모델 (overclaiming/bias/일반화, 권장)
+├── Round 5: Statistical quality — statistics lens (권장)
+├── Round 6: Critical review — 내부(editorial + statistics lens) + (선택) /critical-review 외부 멀티모델 (overclaiming/bias/일반화, 권장)
 ├── Round 6.5 (선택): Editorial desk-screen — /editor-review: high-impact 저널 편집장 관점 (임상 타당성·분야 scope fit·추가검증 roadmap·하위저널 추천; advisory, `docs/critical_review_protocol.md` §5)
 ├── Journal fit (선택, 투고 전): `manuwright journal fit [저널]` / `suggest` — 특정 저널 scope 적합성(PubMed 게재 기록·profile 제한·그 저널 편집자 리뷰) 또는 저널 추천; "Spine J 에 맞는지"·"어느 저널"에 자동 안내 (`docs/critical_review_protocol.md` §6, advisory)
 ├── Overclaim check: `manuwright claim-strength drafts` (인용 문장의 동사가 근거의 Claim Strength 보다 센지)
@@ -412,7 +412,7 @@ Phase 8: Revision (리뷰어 코멘트 수신 후)
 | 2 → 3 | analysis_plan.md created & approved, all analyses complete, tables generated |
 | 3 → 4 | draft_plan.md created & approved — 10개 필수 항목 완결 (key message, tone/voice, essential refs, evidence gap, claim→citation mapping, table/figure plan, intro/discussion outline, limitation points, target word count) — Rule 8 참조 |
 | 4 → 5 | All sections drafted, numbers match tables |
-| 5 → 6 | Writing style rules applied, Dr. Editor reviewed |
+| 5 → 6 | Writing style rules applied, editorial lens applied |
 | 6 → 7 | Minimum 3 QC rounds passed (6 recommended), checklist complete |
 | 7 → Submit | Co-author approved, journal requirements met, versioned files in output/ |
 | Submit → 8 | Reviewer comments received |
@@ -438,12 +438,8 @@ Full command catalog (setup, reference library, analysis, drafting, style, QC/ve
 
 `python scripts/search_pubmed.py search|fetch|doi|related ...` — options in `docs/workflow_reference.md` (Tools).
 
-### Expert Simulation
-When drafting, invoke experts from `docs/expert_roles.md`:
-- **Dr. Researcher A**: Clinical perspective (Introduction, Discussion)
-- **Dr. Researcher B**: Methodology (Methods, Results, Tables)
-- **Dr. Statistician**: Statistical validation
-- **Dr. Editor**: Final polish, consistency check
+### Review Lenses
+`docs/expert_roles.md` has four checklists to apply while drafting and reviewing: clinical (Introduction, Discussion), methods (Methods, Results, Tables), statistics (every number and test) and editorial (flow, consistency, final polish). A lens applied by the model that wrote the text is self-review, not independent review (Rule 9).
 
 ### Statistical Analysis (Phase 2)
 

@@ -8,7 +8,7 @@ This project provides a comprehensive framework for writing academic medical pap
 - **Multi-paper project support** with per-paper subfolder organization
 - **File versioning system** (date-based default, _v1, _REV1 styles)
 - **Revision workflow** with dedicated revision folders and file naming
-- **Expert team simulation** (Clinical Expert, Methodology Expert, Statistician, Editor)
+- **Review lenses**: clinical, methods, statistics and editorial checklists
 - **Statistical analysis workflow** with Python script generation
 - **Quality control procedures** with minimum 3-round verification (6 rounds recommended) plus revision QC re-run workflow
 - **Study-type specific checklists** (STROBE, CONSORT, PRISMA, CARE, etc.)
@@ -55,7 +55,7 @@ project/
 │   ├── writing_guide.md          # Section-by-section writing guide
 │   ├── drafting_protocol.md      # Mandatory drafting sequence
 │   ├── section_templates.md      # Section-specific sentence patterns
-│   ├── expert_roles.md           # Expert team roles & responsibilities
+│   ├── expert_roles.md           # Review lenses (clinical, methods, statistics, editorial)
 │   ├── checklist_guide.md        # Study-type specific checklists
 │   ├── qc_guide.md               # Quality control procedures
 │   ├── verification_protocol.md  # Verification gates, 4 verifiers, autonomous loop
@@ -155,12 +155,12 @@ Both tracks run the same engine and rules. Details: [docs/harness_guide.md](../.
 
 ## Key Features
 
-### Expert Team Simulation
+### Review Lenses
 
-- **Dr. Researcher A**: Clinical perspective (Introduction, Discussion)
-- **Dr. Researcher B**: Methodology (Methods, Results, Tables)
-- **Dr. Statistician**: Statistical validation, parsimony, MCID/NNT assessment
-- **Dr. Editor**: Final polish, consistency check
+- **Clinical lens**: patient relevance (Introduction, Discussion)
+- **Methods lens**: reproducibility, bias (Methods, Results, Tables)
+- **Statistics lens**: test choice, parsimony, MCID/NNT assessment
+- **Editorial lens**: flow, consistency check
 
 ### Mandatory Planning Before Writing
 
@@ -289,7 +289,7 @@ Slash commands for Claude integration:
 | [docs/writing_guide.md](../../docs/writing_guide.md) | Section-by-section writing guide + Style Reference Tables + Writing Principles (4 Pillars) |
 | [docs/drafting_protocol.md](../../docs/drafting_protocol.md) | Mandatory drafting workflow from outline to evidence-bound draft to style/QC pass |
 | [docs/section_templates.md](../../docs/section_templates.md) | Section-specific paragraph functions and sentence patterns |
-| [docs/expert_roles.md](../../docs/expert_roles.md) | Expert team descriptions |
+| [docs/expert_roles.md](../../docs/expert_roles.md) | Review lens checklists |
 | [docs/checklist_guide.md](../../docs/checklist_guide.md) | STROBE, CONSORT, PRISMA, CARE checklists |
 | [docs/qc_guide.md](../../docs/qc_guide.md) | Quality control procedures |
 | [docs/verification_protocol.md](../../docs/verification_protocol.md) | Verification gates, 4 verifier charters, autonomous fix loop, gate ledger |

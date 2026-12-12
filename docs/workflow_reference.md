@@ -19,7 +19,7 @@ project/
 │   ├── writing_guide.md          # Section-by-section writing guide
 │   ├── drafting_protocol.md      # Mandatory drafting sequence
 │   ├── section_templates.md      # Section-specific sentence patterns
-│   ├── expert_roles.md           # Expert team roles & responsibilities
+│   ├── expert_roles.md           # Review lenses (clinical, methods, statistics, editorial)
 │   ├── checklist_guide.md        # Study-type specific checklists (STROBE, CONSORT, etc.)
 │   ├── qc_guide.md               # Quality control & consistency verification
 │   ├── verification_protocol.md  # 검증 게이트·4 Verifier·자율 루프·게이트 원장
@@ -131,7 +131,7 @@ project/
 | `docs/writing_guide.md` | Detailed section guidelines | When drafting specific sections |
 | `docs/drafting_protocol.md` | Mandatory outline → evidence-bound draft → style pass → QC workflow | Before drafting any section |
 | `docs/section_templates.md` | Section-specific paragraph functions and sentence patterns | Phase 4 drafting |
-| `docs/expert_roles.md` | Expert team descriptions | When drafting or reviewing (Phase 4-5) |
+| `docs/expert_roles.md` | Review lens checklists | When drafting or reviewing (Phase 4-5) |
 | `docs/checklist_guide.md` | Study-type checklists (STROBE, CONSORT, PRISMA, CARE) | Phase 6 (QC) and before submission |
 | `docs/qc_guide.md` | Consistency & accuracy verification procedures | Phase 6 (QC rounds) |
 | `docs/statistical_analysis_guide.md` | Statistical methods, test selection, templates | Phase 2 (analysis) |
@@ -258,7 +258,7 @@ project/
 | `Apply writing style to [section]` | Apply Natural Academic Writing rules |
 | `Check transitions` | Find weak transitions (but, however overuse) |
 | `Upgrade verbs in [section]` | Replace basic verbs with academic alternatives |
-| `Polish as Dr. Editor` | Final language refinement |
+| `Polish (editorial lens)` | Final language refinement |
 
 ### QC & Verification
 | Command | Action |
@@ -287,7 +287,7 @@ project/
 | `Analyze reviewer comments` | Comment 분류 (Major/Minor) 및 대응 전략 제안 |
 | `Draft response to reviewer [N]` | 특정 리뷰어 응답서 초안 작성 |
 | `Draft response letter` | 전체 응답서 초안 작성 |
-| `Review response letter` | Dr. Editor 관점에서 응답서 검토 |
+| `Review response letter` | editorial lens 로 응답서 검토 |
 | `Check response completeness` | `python scripts/check_revision_claims.py drafts/revision/REV1/response_letter_REV1.md --strict` 실행 |
 | `Check response coverage` | `python scripts/check_response_coverage.py drafts/revision/REV1/response_letter_REV1.md --comments review/reviewer_comments_REV1.md` 실행 (모든 리뷰어 코멘트에 실제 응답이 있는지 — 미응답·빈 응답·placeholder 차단) |
 | `Compile response letter` | `python scripts/compile_response_docx.py drafts/revision/REV1/response_letter_REV1.md` 실행 |

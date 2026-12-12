@@ -1,9 +1,9 @@
-# Statistical Analysis Guide (v0.3.1)
+# Statistical Analysis Guide (v0.3.2)
 
 > 분석 접근을 확정하기 전에 `/paper-debate <분석 주제> stats`로 통계 담당 공동 저자(Codex)와 토론할 수 있다 (작성 전, 선택). 절차: `docs/debate_protocol.md`.
 
 > 통계 분석 수행 및 결과 정리를 위한 상세 가이드
-> Dr. Statistician의 역할을 기반으로 작성됨
+> `docs/expert_roles.md` 의 statistics lens 를 자세히 풀어 쓴 가이드
 
 ---
 
@@ -177,7 +177,7 @@ analysis_plan.md 작성 시:
 
 ## 5. Statistical Test Selection
 
-### Dr. Statistician's Decision Tree
+### Test Selection Decision Tree
 
 ```
 Is the outcome variable continuous or categorical?
@@ -789,6 +789,6 @@ def compare_groups(df, outcome_var, group_var):
 
 ---
 
-*Last updated: v0.3.1*
-*Based on Dr. Statistician role from expert_roles.md*
+*Last updated: v0.3.2*
+*Expands the statistics lens in expert_roles.md*
 *References: NEJM 2019 statistical guidelines, CONSORT 2025 (see docs/checklist_guide.md), SAMPL guidelines, ICMJE recommendations*

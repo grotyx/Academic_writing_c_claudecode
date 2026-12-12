@@ -628,6 +628,21 @@ def test_refresh_rules_updates_only_agent_files(tmp_path, capsys):
     assert 'manuwright approve' in (paper / 'AGENTS.md').read_text(encoding='utf-8')
 
 
+def test_the_kept_message_agrees_with_the_number_of_files(tmp_path, capsys):
+    paper = tmp_path / 'paper'
+    lifecycle.init(ENGINE, [str(paper)])
+    for name in ('AGENTS.md', 'CLAUDE.md'):
+        (paper / name).write_text('# My own notes\n', encoding='utf-8')
+    capsys.readouterr()
+    assert lifecycle.refresh_rules(ENGINE, paper, auto=True) == 0
+    out = capsys.readouterr().out
+    assert 'Kept AGENTS.md, CLAUDE.md: you wrote or edited them, so they were not replaced' in out
+    assert 'replaces them (with a .bak copy)' in out
+    (paper / 'AGENTS.md').write_text((ENGINE / 'docs' / 'agent_bootstrap.md').read_text(encoding='utf-8'), encoding='utf-8')
+    assert lifecycle.refresh_rules(ENGINE, paper, auto=True) == 0
+    assert 'Kept CLAUDE.md: you wrote or edited it, so it was not replaced' in capsys.readouterr().out
+
+
 def test_refresh_leaves_a_template_checkout_alone(tmp_path, capsys):
     # The template imports WORKFLOW.md from CLAUDE.md only; AGENTS.md must not be replaced either.
     for name in ('AGENTS.md', 'CLAUDE.md'):
