@@ -1,10 +1,10 @@
 # Shared manuscript engine (v1.7.12)
 
-Project release: v1.11.22. Python 3.10+ (`doctor` warns on older interpreters); install `requirements.txt`, or `requirements-dev.txt` (adds pytest) for development. Run commands from the repository root. On Windows replace `python` with `py` if needed. Real manuscripts belong in a separate private project; the repository's tracked drafts are public templates, and `.gitignore` cannot protect edits to tracked files.
+Project release: v1.11.23. Python 3.10+ (`doctor` warns on older interpreters); install `requirements.txt`, or `requirements-dev.txt` (adds pytest) for development. Run commands from the repository root. On Windows replace `python` with `py` if needed. Real manuscripts belong in a separate private project; the repository's tracked drafts are public templates, and `.gitignore` cannot protect edits to tracked files.
 
 ## Runtime setup
 
-`WORKFLOW.md` contains shared rules. Claude reads `CLAUDE.md`, Codex reads the case-sensitive `AGENTS.md`, and Gemini reads `GEMINI.md`; each points to the shared rules. These are bootstrap instructions, not proof that a given CLI loaded them. Claude hooks and slash commands are optional conveniences; no hook can guarantee all shell writes are intercepted.
+`WORKFLOW.md` contains shared rules. Claude reads `CLAUDE.md`, Codex and Antigravity read the case-sensitive `AGENTS.md`; each points to the shared rules. These are bootstrap instructions, not proof that a given CLI loaded them. Claude hooks and slash commands are optional conveniences; no hook can guarantee all shell writes are intercepted.
 
 ```sh
 python -m harness doctor
@@ -47,12 +47,12 @@ The installed engine folder is itself the plugin and marketplace root, so every 
 Setup and updates (installed CLI):
 
 ```sh
-manuwright init my-paper            # starter folder: project.json, plan templates (unapproved), evidence.md, AGENTS/CLAUDE/GEMINI.md
+manuwright init my-paper            # starter folder: project.json, plan templates (unapproved), evidence.md, AGENTS.md, CLAUDE.md
 manuwright rules "Citation"         # print one WORKFLOW section (or all with no argument; --path for the file); ends with the guides it cites
 manuwright guide writing_guide      # print an engine guide the rules cite as docs/<name>.md (several names allowed; none = list)
 manuwright update --check           # compare with the newest vX.Y.Z tag
 manuwright check                    # version, agent plugins (path + version), main model, key, auto-update, stale paper rules; fix per item
-manuwright init --refresh-rules --all   # refresh the agent rules of every registered paper (.bak kept; --auto: only unedited copies manuwright wrote, matched by docs/agent_bootstrap.sha256; update runs it, and the session hook refreshes the opened paper)
+manuwright init --refresh-rules --all   # refresh the agent rules of every registered paper (.bak kept; --auto: only unedited copies manuwright wrote, matched by docs/agent_bootstrap.sha256; update runs it, and the session hook refreshes the opened paper; an unedited GEMINI.md from an earlier version is removed, an edited one kept)
 manuwright journal fit [journal] | suggest | profile <journal> --url URL   # journal scope fit / suggestions (advisory; critical_review_protocol.md section 6)
 manuwright mode academic|strict|off  # academic writing mode (default academic)
 manuwright style learn <papers>     # measure a corpus of good papers (PDF/DOCX/MD/TXT) into the personal library

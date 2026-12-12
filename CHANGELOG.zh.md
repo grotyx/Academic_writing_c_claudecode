@@ -1,5 +1,10 @@
 # 变更记录
 
+### v1.11.23 (261212)
+
+- 移除了 `GEMINI.md`：Antigravity 读取 `AGENTS.md`。`manuwright init` 不再生成它；规则刷新（update、会话开始、`init --refresh-rules`）会删除论文中由 ManuWright 写入且未经编辑的副本，编辑过的副本保留。引擎仓库的 `GEMINI.md` 也已删除。
+- 精简规则文件：`AGENTS.md` 不再重述稿件工作流，而是指向 `WORKFLOW.md`；Rule 9 的钩子段落只说明钩子强制什么，细节见 `docs/harness_guide.md`；删除了 Rule 4 中的 TodoWrite 提示。
+
 ### v1.11.22 (261212)
 
 - medical-kag MCP 已从工作流中移除。删除了 `docs/medical_kag_protocol.md`；`/suggest-citation`、`/verify-claims`、`/cite-stance`、`/evidence-table` 和 `docs/citation_assist_protocol.md` 读取 `knowledge/evidence.md`，并在已连接时读取 Obsidian 文献库（RefWright，`rag-obsidian`）。Rule 1 和 STOP 表改为说明文献库与 `manuwright evidence import-obsidian`。

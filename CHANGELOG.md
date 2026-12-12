@@ -1,5 +1,10 @@
 # Changelog
 
+### v1.11.23 (261212)
+
+- `GEMINI.md` is gone: Antigravity reads `AGENTS.md`. `manuwright init` no longer writes it, and a rules refresh (update, session start, `init --refresh-rules`) removes a paper's unedited copy that ManuWright wrote; an edited one stays. The engine repository's `GEMINI.md` is deleted too.
+- Shorter rule files: `AGENTS.md` points to `WORKFLOW.md` instead of restating the manuscript workflow; Rule 9's hook paragraph says what the hooks enforce and leaves the details to `docs/harness_guide.md`; the optional TodoWrite note in Rule 4 is gone.
+
 ### v1.11.22 (261212)
 
 - The medical-kag MCP is no longer part of the workflow. `docs/medical_kag_protocol.md` is removed; `/suggest-citation`, `/verify-claims`, `/cite-stance`, `/evidence-table` and `docs/citation_assist_protocol.md` now read `knowledge/evidence.md` and, when connected, the Obsidian library (RefWright, `rag-obsidian`). Rule 1 and the STOP table name the library and `manuwright evidence import-obsidian`.

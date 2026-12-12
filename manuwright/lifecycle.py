@@ -900,7 +900,8 @@ ANALYSIS_PLAN = """# Analysis Plan
 """
 
 
-BOOTSTRAP_FILES = ('AGENTS.md', 'CLAUDE.md', 'GEMINI.md')
+BOOTSTRAP_FILES = ('AGENTS.md', 'CLAUDE.md')
+RETIRED_FILES = ('GEMINI.md',)  # Antigravity reads AGENTS.md; an unedited copy is removed, an edited one kept
 
 
 def _rule_hash(data):
@@ -945,6 +946,10 @@ def rule_status(engine, root):
             continue
         digest = _rule_hash(path.read_bytes())
         status[name] = 'current' if digest == known[-1] else 'outdated' if digest in known else 'yours'
+    for name in RETIRED_FILES:
+        path = root / name
+        if path.is_file() and not path.is_symlink() and _rule_hash(path.read_bytes()) in known:
+            status[name] = 'retired'
     return status
 
 
@@ -988,6 +993,10 @@ def refresh_files(engine, root, auto=False):
             kept.append(name)
             continue
         target = root / name
+        if state == 'retired':  # an exact copy manuwright wrote, so nothing of the author's is lost
+            target.unlink()
+            changed.append(f'removed {name}')
+            continue
         if target.is_symlink():  # writing through a link would replace a file outside the paper
             kept.append(name)
             continue
@@ -1004,7 +1013,8 @@ def refresh_rules(engine, root, auto=False):
     if reason:
         print(f'kept the agent rules: {reason}.')
         return 0
-    print(f"Agent rules {'updated: ' + ', '.join(changed) + ' (previous copies saved as .bak)' if changed else 'current'}."
+    done = ', '.join(c if c.startswith('removed ') else f'updated {c}' for c in changed)
+    print(f"Agent rules {done + ' (previous copies saved as .bak)' if changed else 'current'}."
           ' Nothing else in the paper was changed.'
           + (f" Kept {', '.join(kept)}: you wrote or edited it, so it was not replaced; `manuwright init "
              '--refresh-rules` in that folder replaces it (with a .bak copy).' if kept else ''))
@@ -1019,7 +1029,7 @@ def stale_papers(engine):
         try:
             if is_template_checkout(root) or pin_problem(engine, root):
                 continue
-            if 'outdated' in rule_status(engine, root).values():
+            if {'outdated', 'retired'} & set(rule_status(engine, root).values()):
                 stale.append(root)
         except OSError:
             continue
@@ -1129,8 +1139,8 @@ def init(engine, args):
         if refresh:
             return refresh_rules(engine, root, auto=auto)
         print(f'manuwright: {root / "project.json"} already exists; nothing changed. After an update, '
-              f'`manuwright init --refresh-rules` brings this paper\'s agent rules (AGENTS.md, CLAUDE.md, '
-              'GEMINI.md) up to date.', file=sys.stderr)
+              f'`manuwright init --refresh-rules` brings this paper\'s agent rules (AGENTS.md, CLAUDE.md) '
+              'up to date.', file=sys.stderr)
         return 1
     if refresh:  # refreshing rules never turns a folder into a new paper
         print(f'manuwright: {root} has no project.json, so it is not a ManuWright paper folder; nothing changed. '
@@ -1169,7 +1179,6 @@ def _create_paper(engine, root):
         '.gitignore': PAPER_GITIGNORE,
         'AGENTS.md': bootstrap,
         'CLAUDE.md': bootstrap,
-        'GEMINI.md': bootstrap,
         'review/gates/_TEMPLATE.GATE.md': (engine / 'review' / 'gates' / '_TEMPLATE.GATE.md').read_text(encoding='utf-8'),
     }
     folders = ('data', 'drafts', 'knowledge/pdf', 'results', 'review/gates', 'output')
@@ -1652,7 +1661,7 @@ def agents(engine, args):
                     failed += 1
                     print(f'[{agent}] exit {code}; continuing with the next agent')
                     break
-    print('Mandatory rules come from each paper folder (CLAUDE.md / AGENTS.md / GEMINI.md, see manuwright init).')
+    print('Mandatory rules come from each paper folder (CLAUDE.md / AGENTS.md, see manuwright init).')
     if mode == 'install' and not dry:
         try:
             from manuwright import obsidian

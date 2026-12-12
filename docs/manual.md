@@ -25,7 +25,7 @@ Screenshots are renders of the terminals' text captured during that run (the ses
 
 ```sh
 uv tool install manuwright
-# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.22
+# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.23
 manuwright agents install                       # plugins/skills for your agents; offers Obsidian
 manuwright init my-paper && cd my-paper
 manuwright target                              # this paper: target journal + Word style (menus)
@@ -49,19 +49,19 @@ The easiest way, for a first-time user, is the one-line installer: it asks which
 
 ```sh
 # macOS: Terminal
-curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.22/install/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.23/install/install.sh | bash
 ```
 
 ```powershell
 # Windows: PowerShell (not as administrator)
-[Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.22/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
+[Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.23/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
 ```
 
 Step by step instead:
 
 ```sh
 uv tool install manuwright
-# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.22
+# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.23
 manuwright doctor                  # python_supported, hooks.ok, warnings
 manuwright agents install --dry-run
 manuwright agents install          # Claude Code, Codex, Antigravity, opencode, Muse
@@ -79,7 +79,7 @@ manuwright init my-paper
 cd my-paper
 ```
 
-`init` creates `project.json`, `data/analysis_plan.md` and `drafts/draft_plan.md` (templates, not approved), `knowledge/evidence.md`, the agent rule files (`AGENTS.md`, `CLAUDE.md`, `GEMINI.md`) and empty `results/`, `review/`, `output/`. It never overwrites a file and never approves anything. Keep real manuscripts in a private folder, not in a public clone of the template.
+`init` creates `project.json`, `data/analysis_plan.md` and `drafts/draft_plan.md` (templates, not approved), `knowledge/evidence.md`, the agent rule files (`AGENTS.md`, `CLAUDE.md`) and empty `results/`, `review/`, `output/`. It never overwrites a file and never approves anything. Keep real manuscripts in a private folder, not in a public clone of the template.
 
 Put the data in `data/` (for example `data/raw_data.csv` or `.xlsx`).
 
@@ -539,7 +539,7 @@ manuwright init --refresh-rules --all     # every registered paper: update its a
 manuwright check                          # one report of what is current, with the fix for each ✗
 ```
 
-`check` also shows the writing mode and whether a learned style exists. Agent rules (`AGENTS.md`/`CLAUDE.md`/`GEMINI.md`) update themselves (v1.9.5): `manuwright update` refreshes every registered paper, and opening a paper folder in Claude Code or Codex refreshes that paper at session start (Windows included). Only unedited copies ManuWright wrote are replaced (.bak kept). A file you wrote or edited, a deleted file and a paper that pins another engine version are left alone until you run `manuwright init --refresh-rules` in that folder (v1.9.6). In a folder without `project.json` (an older paper that copied the template) it changes nothing; move such a folder as in `docs/migration_guide.md`. Several papers in one folder: instead of `project.json`, one `project.<paper>.json` per paper, with each paper's files in `drafts/<paper>/`, `data/<paper>/`, `results/<paper>/` and `review/<paper>/`. Inside a paper's subfolder commands find its manifest without `--project`.
+`check` also shows the writing mode and whether a learned style exists. Agent rules (`AGENTS.md`/`CLAUDE.md`) update themselves (v1.9.5): `manuwright update` refreshes every registered paper, and opening a paper folder in Claude Code or Codex refreshes that paper at session start (Windows included). Only unedited copies ManuWright wrote are replaced (.bak kept). A file you wrote or edited, a deleted file and a paper that pins another engine version are left alone until you run `manuwright init --refresh-rules` in that folder (v1.9.6). In a folder without `project.json` (an older paper that copied the template) it changes nothing; move such a folder as in `docs/migration_guide.md`. Several papers in one folder: instead of `project.json`, one `project.<paper>.json` per paper, with each paper's files in `drafts/<paper>/`, `data/<paper>/`, `results/<paper>/` and `review/<paper>/`. Inside a paper's subfolder commands find its manifest without `--project`.
 
 Auto-update waits when a registered paper pins the engine (`"engine": ">=1.8,<1.9"` in `project.json`) or holds a fresh review that an engine change would invalidate. Roll back with `manuwright update --to <version>`.
 

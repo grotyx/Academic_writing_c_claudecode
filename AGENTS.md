@@ -29,16 +29,7 @@ Never stage or commit these unless the user explicitly overrides the rule:
 
 ## Manuscript Workflow
 
-- Do not run statistical analysis before an approved `analysis_plan.md` exists.
-- Do not draft manuscript sections before an approved `draft_plan.md` exists (run the Step 0 Socratic brainstorming in `docs/draft_plan_template.md` before filling it).
-- Draft sections in the order defined by `WORKFLOW.md`: Methods, Results, Introduction, Discussion, Conclusion, Abstract, Title.
-- Apply terminology rules from `Style/terminology.md` during drafting and polishing.
-- Use `docs/drafting_protocol.md`, `docs/section_templates.md`, and `docs/writing_guide.md` for manuscript work.
-- Run the manuscript lint script with `python scripts/lint_manuscript.py drafts --quiet`.
-- Style transformation: when asked to make text academic/journal-style, follow `docs/style_transform_protocol.md` — load the bound `drafts/style_spec.md` + its exemplar and transform section-by-section. The auto-trigger/auto-lint hooks are Claude Code-only, so on Codex/shell run the measurable check explicitly (`python scripts/check_style.py check <section> --spec drafts/style_spec.md`) and the Style-Conformance verifier (`docs/verifier_prompt_templates.md`).
-- Pass the verification gate after each produce step (Phase 3/4/8): dispatch the Constraint/Citation/Data/Logic verifier subagents **in parallel** against a frozen artifact per `docs/verification_protocol.md` (fix Constraint/spec violations first). Never proceed past a gate without a recorded `status: PASS` in `review/gates/`. On PASS, record a `provenance:` sha256 of the artifact (plus evidence/results where the gate depends on them; required for revision) and re-check freshness with `check_gate.py --verify-hash` — a changed file makes the PASS stale. For the deterministic dimensions (`citation` / `numbers` / `revision_claims`), also cross-check the ledger against a live re-run with `check_gate.py --cross-check LABEL=PATH` — a recorded `PASS` that disagrees with the live checker (stale or fabricated) fails the gate. On FAIL, fix and re-verify (max 2 retries) before escalating to the user.
-- Tag citations as `[EVID:author_year]` during drafting; do not cite evidence entries unless Source Status is `verified`, `full-text-reviewed`, or `abstract-only` (the last requires claim-scope review). Use only numbers present in `results/*.csv`.
-- Complete and document mandatory QC rounds before final submission files are prepared.
+Follow `WORKFLOW.md`: plan-first (Rules 7-8), gates (Rule 9), grounding (Rule 1), drafting order and QC. Cite an evidence entry only when its Source Status is `verified`, `full-text-reviewed` or `abstract-only` (the last needs claim-scope review). Hooks do not see shell writes or other runtimes, so run `python -m harness verify` before calling a step done.
 
 ## Git Hygiene
 

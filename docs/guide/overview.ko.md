@@ -48,7 +48,6 @@ project/
 ├── WORKFLOW.md                   # 핵심 규칙 및 설정 (Claude/Codex/Gemini 공유)
 ├── CLAUDE.md                     # Claude Code 부트스트랩; @WORKFLOW.md로 WORKFLOW.md를 import
 ├── AGENTS.md                     # Codex/agent 시작 규칙; WORKFLOW.md를 source of truth로 참조
-├── GEMINI.md                     # Gemini 부트스트랩; WORKFLOW.md 참조
 ├── README.md                     # 영문 README
 ├── .gitattributes                # 줄바꿈 정책 (text=auto eol=lf; OneDrive/Windows 동기화의 CRLF 변경 방지)
 ├── docs/                         # 참조 가이드
@@ -133,7 +132,7 @@ project/
 |---|---|---|
 | 받기 | `git clone` / "Use this template" | `uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@vX.Y.Z` |
 | 논문 시작 | 복사한 폴더 안에서 작업 | `manuwright init my-paper` |
-| 에이전트 | Claude Code 는 `.claude/`, Codex/Gemini 는 `AGENTS.md`/`GEMINI.md` | `manuwright agents install` (Claude Code, Codex, Antigravity, opencode, Muse) |
+| 에이전트 | Claude Code 는 `.claude/`, Codex/Antigravity 는 `AGENTS.md` | `manuwright agents install` (Claude Code, Codex, Antigravity, opencode, Muse) |
 | 업데이트 | `git pull`(clone) 또는 공개 엔진 파일 교체 | `manuwright update`; 선택형 `manuwright config set auto-update on`(patch 만, 유효한 리뷰를 stale 로 만들지 않음) |
 
 두 방식 모두 같은 엔진과 규칙을 씀. 자세한 내용: [docs/harness_guide.md](../../docs/harness_guide.md), 이전: [docs/migration_guide.md](../../docs/migration_guide.md), 설계: [docs/distribution_plan.md](../../docs/distribution_plan.md).

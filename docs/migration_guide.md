@@ -17,4 +17,4 @@ Optional. A copied template folder keeps working as it is (Track A). Move a pape
 
 Rollback: uninstall the adapters (`claude plugin uninstall manuwright`, `codex plugin remove manuwright`, ...), restore the hook entries, and keep using the copied engine.
 
-Updating a copied template (Track A): a ZIP or "Use this template" copy has no upstream. Replace the public engine files (`scripts/`, `harness/`, `docs/`, `.claude/commands/`, `.claude/settings.json`, `WORKFLOW.md`, `CLAUDE.md`, `AGENTS.md`, `GEMINI.md`, `Style/terminology.md`) from the new release after diffing your local edits. A real `git clone` can `git pull`.
+Updating a copied template (Track A): a ZIP or "Use this template" copy has no upstream. Replace the public engine files (`scripts/`, `harness/`, `docs/`, `.claude/commands/`, `.claude/settings.json`, `WORKFLOW.md`, `CLAUDE.md`, `AGENTS.md`, `Style/terminology.md`) from the new release after diffing your local edits, and delete an old `GEMINI.md` (Antigravity reads `AGENTS.md`). A real `git clone` can `git pull`.

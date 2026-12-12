@@ -530,8 +530,9 @@ def test_guide_mentions_are_found_in_korean_text_and_any_path_form():
 
 def test_paper_rules_say_where_the_guides_are(tmp_path):
     lifecycle.init(ENGINE, [str(tmp_path / 'paper')])
-    for name in ('AGENTS.md', 'CLAUDE.md', 'GEMINI.md'):
+    for name in ('AGENTS.md', 'CLAUDE.md'):
         assert 'manuwright guide <name>' in (tmp_path / 'paper' / name).read_text(encoding='utf-8')
+    assert not (tmp_path / 'paper' / 'GEMINI.md').exists()  # Antigravity reads AGENTS.md
 
 
 def ship(monkeypatch, *older):
@@ -632,11 +633,11 @@ def test_refresh_rules_updates_only_agent_files(tmp_path, capsys):
 
 
 def test_refresh_leaves_a_template_checkout_alone(tmp_path, capsys):
-    # The template imports WORKFLOW.md from CLAUDE.md only; AGENTS.md and GEMINI.md must not be replaced either.
-    for name in ('AGENTS.md', 'CLAUDE.md', 'GEMINI.md'):
+    # The template imports WORKFLOW.md from CLAUDE.md only; AGENTS.md must not be replaced either.
+    for name in ('AGENTS.md', 'CLAUDE.md'):
         (tmp_path / name).write_text((ENGINE / name).read_text(encoding='utf-8'), encoding='utf-8')
     assert lifecycle.refresh_rules(ENGINE, tmp_path) == 0
-    for name in ('AGENTS.md', 'CLAUDE.md', 'GEMINI.md'):
+    for name in ('AGENTS.md', 'CLAUDE.md'):
         assert (tmp_path / name).read_text(encoding='utf-8') == (ENGINE / name).read_text(encoding='utf-8')
         assert not (tmp_path / (name + '.bak')).exists()
     assert 'template checkout' in capsys.readouterr().out
@@ -655,14 +656,14 @@ def test_rules_refresh_automatically_but_never_replaces_the_authors_own_file(tmp
     (root / 'AGENTS.md').write_bytes(old.replace('\n', '\r\n').encode('utf-8'))  # Windows line endings
     (root / 'CLAUDE.md').write_text('# My own notes\nOLIF study.\n', encoding='utf-8')
     (root / 'GEMINI.md').write_text(old + 'Always cite the 2019 cohort.\n', encoding='utf-8')  # edited copy
-    assert lifecycle.rule_status(ENGINE, root) == {'AGENTS.md': 'outdated', 'CLAUDE.md': 'yours', 'GEMINI.md': 'yours'}
+    assert lifecycle.rule_status(ENGINE, root) == {'AGENTS.md': 'outdated', 'CLAUDE.md': 'yours'}  # edited GEMINI.md: theirs
     # update path: --auto replaces only unedited copies manuwright wrote
     assert lifecycle.refresh_rules(ENGINE, root, auto=True) == 0
     assert (root / 'AGENTS.md').read_text(encoding='utf-8') == bootstrap
     assert (root / 'AGENTS.md.bak').read_bytes() == old.replace('\n', '\r\n').encode('utf-8')  # bytes kept as they were
     assert (root / 'CLAUDE.md').read_text(encoding='utf-8').startswith('# My own notes')
     assert (root / 'GEMINI.md').read_text(encoding='utf-8').endswith('2019 cohort.\n')
-    assert 'Kept CLAUDE.md, GEMINI.md' in capsys.readouterr().out
+    assert 'Kept CLAUDE.md:' in capsys.readouterr().out
     # session start does the same for the paper it opens, and registers it
     (root / 'GEMINI.md').write_text(old, encoding='utf-8')
     (root / 'CLAUDE.md').write_bytes('# Notizen \xfc\n'.encode('latin-1'))  # not UTF-8: the author's, never a crash
@@ -670,15 +671,15 @@ def test_rules_refresh_automatically_but_never_replaces_the_authors_own_file(tmp
     hook = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(hook)
     note = hook.refresh_agent_rules(root / 'drafts')
-    assert 'updated GEMINI.md' in note and 'CLAUDE.md' not in note
-    assert (root / 'GEMINI.md').read_text(encoding='utf-8') == bootstrap
+    assert 'AGENT RULES: removed GEMINI.md' in note and 'CLAUDE.md' not in note  # an unedited retired copy goes
+    assert not (root / 'GEMINI.md').exists()
     assert (root / 'CLAUDE.md').read_bytes() == '# Notizen \xfc\n'.encode('latin-1')
     assert str((root / 'project.json').resolve()) in json.loads((lifecycle.home() / 'projects.json').read_text())
     assert hook.refresh_agent_rules(root) == ''  # current now: nothing to say
     assert hook.refresh_agent_rules(ENGINE) == ''  # the engine checkout is never touched
     # a deleted rule file is not recreated automatically
-    (root / 'GEMINI.md').unlink()
-    assert lifecycle.refresh_files(ENGINE, root, auto=True)[0] == [] and not (root / 'GEMINI.md').exists()
+    (root / 'AGENTS.md').unlink()
+    assert lifecycle.refresh_files(ENGINE, root, auto=True)[0] == [] and not (root / 'AGENTS.md').exists()
     # a paper pinned to another engine version is left alone
     (root / 'AGENTS.md').write_bytes(old.encode('utf-8'))  # LF bytes: differ from the CRLF .bak on every OS
     (root / 'project.json').write_text('{"artifacts": [], "engine": "<1.0"}', encoding='utf-8')
@@ -687,7 +688,7 @@ def test_rules_refresh_automatically_but_never_replaces_the_authors_own_file(tmp
     # the manual command still replaces the author's file on request; an earlier, different .bak is kept
     assert lifecycle.refresh_rules(ENGINE, root) == 0
     assert (root / 'CLAUDE.md').read_text(encoding='utf-8') == bootstrap
-    assert (root / 'GEMINI.md').read_text(encoding='utf-8') == bootstrap  # written again on request
+    assert not (root / 'GEMINI.md').exists()  # retired: never written again
     assert (root / 'AGENTS.md.bak').read_bytes() == old.replace('\n', '\r\n').encode('utf-8')
     assert len(list(root.glob('AGENTS.md.*.bak'))) == 1
 

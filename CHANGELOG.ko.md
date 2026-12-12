@@ -1,5 +1,10 @@
 # 변경 이력
 
+### v1.11.23 (261212)
+
+- `GEMINI.md` 를 없앴다. Antigravity 는 `AGENTS.md` 를 읽는다. `manuwright init` 은 더 이상 만들지 않고, 규칙 갱신(update, 세션 시작, `init --refresh-rules`)은 ManuWright 가 만든 뒤 손대지 않은 논문의 사본을 지운다. 고친 사본은 그대로 둔다. 엔진 저장소의 `GEMINI.md` 도 지웠다.
+- 규칙 파일을 줄였다. `AGENTS.md` 는 원고 워크플로를 다시 적지 않고 `WORKFLOW.md` 를 가리킨다. Rule 9 의 훅 문단은 훅이 무엇을 강제하는지만 적고 상세는 `docs/harness_guide.md` 로 넘긴다. Rule 4 의 TodoWrite 안내는 지웠다.
+
 ### v1.11.22 (261212)
 
 - medical-kag MCP 를 워크플로에서 뺐다. `docs/medical_kag_protocol.md` 를 지웠고, `/suggest-citation`·`/verify-claims`·`/cite-stance`·`/evidence-table` 과 `docs/citation_assist_protocol.md` 는 `knowledge/evidence.md` 와, 연결돼 있으면 Obsidian 라이브러리(RefWright, `rag-obsidian`)를 읽는다. Rule 1 과 STOP 표는 라이브러리와 `manuwright evidence import-obsidian` 을 안내한다.

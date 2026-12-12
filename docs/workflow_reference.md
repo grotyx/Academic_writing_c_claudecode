@@ -10,7 +10,6 @@ project/
 ├── WORKFLOW.md                   # This file - shared core rules & config (Claude/Codex/Gemini)
 ├── CLAUDE.md                     # Claude Code bootstrap; imports this file via @WORKFLOW.md
 ├── AGENTS.md                     # Codex/agent bootstrap rules; points to WORKFLOW.md as source of truth
-├── GEMINI.md                     # Gemini bootstrap; points to WORKFLOW.md
 ├── .gitattributes                # Line-ending policy (text=auto eol=lf; prevents CRLF churn from OneDrive/Windows sync)
 ├── docs/                         # Reference guides (read when needed)
 │   ├── manual.md / manual.ko.md  # Author walk-through, empty folder to submission (en / ko)

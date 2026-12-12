@@ -68,7 +68,7 @@ Standalone tools (same flags as scripts/*.py; project paths default to the curre
   manuwright <tool> --help    shows that tool's own options
 Setup and updates:
   init [folder]              starter paper folder (never overwrites, never approves)
-  init --refresh-rules [--all] [--auto]   in an existing paper (or --all registered papers): update only the agent rules (AGENTS/CLAUDE/GEMINI.md); --auto keeps files you wrote or edited
+  init --refresh-rules [--all] [--auto]   in an existing paper (or --all registered papers): update only the agent rules (AGENTS.md, CLAUDE.md); --auto keeps files you wrote or edited
   check [--setup]            one report: version, agent adapters, Node, VS Code, Obsidian library, main model, key,
                              auto-update, writing mode, papers (--setup: only what the installer sets up;
                              --only claude,codex,agy: only those agents)

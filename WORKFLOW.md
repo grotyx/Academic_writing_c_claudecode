@@ -1,6 +1,6 @@
-# Academic Paper Writing Project (v1.11.22)
+# Academic Paper Writing Project (v1.11.23)
 
-## Shared Engine (v1.11.22)
+## Shared Engine (v1.11.23)
 
 This file contains the runtime-independent workflow. Read `docs/harness_guide.md` for manifest-based draft/revision/submission checks, plan approval hashes, numerical bindings, review packets and gated builds. Its explicit profile rules supersede legacy command examples below. Legacy phase/model examples remain descriptive, not model requirements. Human approvals must reflect an actual decision; never generate an approval to bypass a gate. The public template is not a safe place for private manuscript work: use a separate private project.
 
@@ -89,7 +89,6 @@ These must match across **Abstract ↔ Methods ↔ Results ↔ Tables**:
 - Run **minimum 3 QC rounds** before submission
 - Follow `docs/qc_guide.md` for detailed procedures
 - Document all checks in `review/qc_log.md`
-- **진행 추적(선택):** QC 라운드·게이트 항목을 TodoWrite로 추적해 가시성을 높일 수 있다. 단 이는 **세션용 보조 도구일 뿐 정본(authoritative record)이 아니다** — 영속 기록은 `review/qc_log.md`와 `review/gates/`가 담당한다.
 
 ### 5. File Versioning (파일 버전 관리)
 
@@ -220,7 +219,7 @@ These must match across **Abstract ↔ Methods ↔ Results ↔ Tables**:
 - **Verifier 모델:** 글을 쓴 모델과 다른 회사 모델이 우선이다. Codex 나 Antigravity CLI 가 설치돼 있으면 Draft 게이트의 네 Verifier 를 `manuwright critical-review --target <산출물> --role verifier --writer <글쓴 에이전트> --context <소스> --out review/verifier` 로 그 모델이 판정한다(기본 Codex `gpt-6.2-sol`, Antigravity `gemini-4-neon-high`; 게이트 원장 `verifier_model` 에 그 모델을 적는다). 저장된 검토자가 없으면 원고가 어디로 가는지 저자에게 알리고 동의를 받은 뒤 `--yes` 를 붙인다. Revision 게이트의 Revision-claims·Response-alignment 는 여기에 없다. 다른 회사 CLI 가 없으면 서브에이전트나 인간 검토자. 특정 모델의 우위를 가정하지 않는다.
 - **인용 grounding:** 초안에서 모든 인용은 `[EVID:author_year]` 태그로 표기 (Phase 7에서 저널 형식 변환).
 - **수치 grounding:** 원고 결과 수치는 `results/*.csv`에 존재하는 값만 사용.
-- **Hook 강제 (결정적):** `.claude/settings.json`의 PreToolUse 훅(`Write/Edit/MultiEdit`)이 plan-first를 강제 — 완료·승인된 `draft_plan.md` 없이 섹션 작성, 완료·승인된 `analysis_plan.md` 없이 분석 스크립트 생성을 **차단**한다(Rule 7·8, fail-open). 미완성 템플릿/미체크 승인 plan은 plan으로 인정하지 않는다 — 승인 체크박스(`- [x] 사용자 승인 완료`)가 **없어도** 미승인. 훅은 `scripts/hooks/run.sh` 런처로 실행(Windows 는 `py`, macOS/Linux 는 `python3` 우선 — 어디서나 강제 유지). SessionStart 훅이 본 계약(+활성 Style Spec)을 매 세션 주입. PostToolUse 훅(`lint_on_edit.py`)이 draft 편집마다 용어·표기 lint를 표면화하고, UserPromptSubmit 훅(`style_intent.py`)이 "학술적으로 바꿔줘" 류 입력에 style-pass protocol을 자동 주입한다. **학술 문체 모드**(`manuwright mode academic|strict|off`, 기본 academic): SessionStart 훅이 핵심 스타일 카드를, UserPromptSubmit 훅이 "서론 써줘" 류 섹션 작성 요청에 해당 섹션 카드(`docs/academic_style/`, `manuwright style card <section>`)를 주입하고, PostToolUse 훅이 편집마다 AI 말투·축약형·긴 문장 등 학술 문장 검사 결과를 표면화한다. `strict` 는 고위험 문장이 든 원고 쓰기를 PreToolUse 에서 차단한다. SubagentStart 훅이 서브에이전트에도 핵심 카드를 주고, 논문 폴더에서는 매 프롬프트에 한 줄 리마인더가 붙으며, "학술 모드 꺼줘"·"academic mode strict" 로 대화 중 전환한다. 목표치는 고급 저널 공개 원저 33편의 실측값(`docs/academic_style/reference_profile.json`, 숫자만)이다. 결정적 검증은 `/verify`(`scripts/verify_all.py`)로 일괄 실행.
+- **Hook 강제:** Claude Code·Codex 에서는 PreToolUse 훅이 plan-first(Rule 7·8)를 강제한다. 완료·승인된 plan 이 없으면 섹션·분석 스크립트 쓰기를 막는다(훅 오류 시에는 통과). 편집마다 용어·학술 문체 검사 결과가 표시되고, 학술 문체 모드는 `manuwright mode academic|strict|off`(strict 는 고위험 문장 쓰기를 차단), 섹션 카드는 `manuwright style card <section>`. 훅은 셸 쓰기와 다른 런타임을 보지 못하므로 결정적 검증은 `/verify`(`scripts/verify_all.py`, `manuwright verify`)로 한다. 훅 목록: `docs/harness_guide.md`.
 
 **게이트 배치·병렬·freshness:** Phase별 게이트(3 Claim→Citation 사전검증 · 4 섹션 게이트 · 6 경량 · 8 응답 게이트), 병렬 검출, freshness 해시 규칙은 `docs/verification_protocol.md` §7/§3.1/§6 참조. PASS 시 산출물 sha256를 `provenance:`에 기록하고, 산출물이 바뀌면 stale로 보고 재검증(`check_gate.py --verify-hash`). **결정적 차원(citation/numbers/revision_claims)은 `check_gate.py --cross-check`로 원장의 `PASS`를 정본 checker 즉석 재실행과 대조** — 안 돌리고 적은 가짜 PASS나 stale PASS를 모순으로 차단(소스 미도달 시 loud FAIL).
 

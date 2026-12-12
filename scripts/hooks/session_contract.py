@@ -85,7 +85,8 @@ def refresh_agent_rules(folder: Path) -> str:
         pass  # the registry is a convenience; the note below still reaches the author
     if not changed:
         return ""
-    return (f"AGENT RULES: updated {', '.join(changed)} in this paper to the installed ManuWright version "
+    done = ', '.join(c if c.startswith('removed ') else f'updated {c}' for c in changed)
+    return (f"AGENT RULES: {done} in this paper to the installed ManuWright version "
             "(old copies saved as .bak); the new rules apply fully from the next session. Tell the author in one line.")
 
 

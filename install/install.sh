@@ -1,13 +1,13 @@
 #!/bin/bash
 # ManuWright + RefWright: everything a paper needs, in one run (macOS).
 # Paste into Terminal (Applications > Utilities > Terminal):
-#   curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.22/install/install.sh | bash
+#   curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.23/install/install.sh | bash
 # Safe to run again: every step checks first and skips what is already there.
 # Installs into your user account only (no administrator password): uv, Node.js, Claude Code,
 # ManuWright, VS Code, Obsidian + RefWright, and the AI tools you subscribe to (Claude Code, Codex,
 # Antigravity), and connects them.
 set -u
-MW_VERSION="${MW_VERSION:-1.11.22}"
+MW_VERSION="${MW_VERSION:-1.11.23}"
 APPS="${MW_APPS_DIR:-/Applications}"
 VAULT="${MW_VAULT:-$HOME/RefWright-Library}"
 PAPER="${MW_PAPER:-$HOME/Papers/first-paper}"

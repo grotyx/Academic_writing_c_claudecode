@@ -1,5 +1,10 @@
 # 変更履歴
 
+### v1.11.23 (261212)
+
+- `GEMINI.md` を廃止した。Antigravity は `AGENTS.md` を読む。`manuwright init` はもう作らず、規則の更新（update、セッション開始、`init --refresh-rules`）は ManuWright が作ったまま編集されていない論文のコピーを削除する。編集したコピーは残す。エンジンリポジトリの `GEMINI.md` も削除した。
+- 規則ファイルを短くした。`AGENTS.md` は原稿ワークフローを書き直さず `WORKFLOW.md` を指す。Rule 9 のフック段落はフックが何を強制するかだけを記し、詳細は `docs/harness_guide.md` に任せる。Rule 4 の TodoWrite の案内を削除した。
+
 ### v1.11.22 (261212)
 
 - medical-kag MCP をワークフローから外した。`docs/medical_kag_protocol.md` を削除し、`/suggest-citation`・`/verify-claims`・`/cite-stance`・`/evidence-table` と `docs/citation_assist_protocol.md` は `knowledge/evidence.md` と、接続されていれば Obsidian ライブラリ（RefWright、`rag-obsidian`）を読む。Rule 1 と STOP 表はライブラリと `manuwright evidence import-obsidian` を案内する。

@@ -47,7 +47,6 @@ project/
 ├── WORKFLOW.md                   # コアルール・設定（Claude/Codex/Gemini で共有）
 ├── CLAUDE.md                     # Claude Code ブートストラップ；@WORKFLOW.md で WORKFLOW.md を import
 ├── AGENTS.md                     # Codex/agent 起動ルール；WORKFLOW.md を source of truth とする
-├── GEMINI.md                     # Gemini ブートストラップ；WORKFLOW.md を参照
 ├── README.md                     # 英語版 README
 ├── .gitattributes                # 改行コードポリシー (text=auto eol=lf；OneDrive/Windows 同期による CRLF 変更を防止)
 ├── docs/                         # 参照ガイド
@@ -126,7 +125,7 @@ project/
 |---|---|---|
 | 入手 | `git clone` / "Use this template" | `uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@vX.Y.Z` |
 | 論文の開始 | コピーしたフォルダ内で作業 | `manuwright init my-paper` |
-| エージェント | Claude Code は `.claude/`、Codex/Gemini は `AGENTS.md`/`GEMINI.md` | `manuwright agents install`（Claude Code、Codex、Antigravity、opencode、Muse） |
+| エージェント | Claude Code は `.claude/`、Codex/Antigravity は `AGENTS.md` | `manuwright agents install`（Claude Code、Codex、Antigravity、opencode、Muse） |
 | 更新 | `git pull`（clone）または公開エンジンファイルの置換 | `manuwright update`；任意の `manuwright config set auto-update on`（patch のみ、有効なレビューを stale にしない） |
 
 両方式とも同じエンジンと規則を使う。詳細：[docs/harness_guide.md](../../docs/harness_guide.md)、移行：[docs/migration_guide.md](../../docs/migration_guide.md)、設計：[docs/distribution_plan.md](../../docs/distribution_plan.md)。

@@ -48,7 +48,6 @@ project/
 ├── WORKFLOW.md                   # Core rules & configuration (shared by Claude/Codex/Gemini)
 ├── CLAUDE.md                     # Claude Code bootstrap; imports WORKFLOW.md via @WORKFLOW.md
 ├── AGENTS.md                     # Codex/agent bootstrap rules; points to WORKFLOW.md as source of truth
-├── GEMINI.md                     # Gemini bootstrap; points to WORKFLOW.md
 ├── README.md                     # This file
 ├── .gitattributes                # Line-ending policy (text=auto eol=lf; prevents CRLF churn from OneDrive/Windows sync)
 ├── docs/                         # Reference guides
@@ -135,7 +134,7 @@ project/
 |---|---|---|
 | Get it | `git clone` / "Use this template" | `uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@vX.Y.Z` |
 | Start a paper | work inside the copied folder | `manuwright init my-paper` |
-| Agents | Claude Code via `.claude/`; Codex/Gemini via `AGENTS.md`/`GEMINI.md` | `manuwright agents install` (Claude Code, Codex, Antigravity, opencode, Muse) |
+| Agents | Claude Code via `.claude/`; Codex/Antigravity via `AGENTS.md` | `manuwright agents install` (Claude Code, Codex, Antigravity, opencode, Muse) |
 | Update | `git pull` (clones) or replace public engine files | `manuwright update`; opt-in `manuwright config set auto-update on` (patch-only, never stales fresh reviews) |
 
 Both tracks run the same engine and rules. Details: [docs/harness_guide.md](../../docs/harness_guide.md), migration: [docs/migration_guide.md](../../docs/migration_guide.md), design: [docs/distribution_plan.md](../../docs/distribution_plan.md).

@@ -47,7 +47,6 @@ project/
 ├── WORKFLOW.md                   # 核心规则与配置（Claude/Codex/Gemini 共享）
 ├── CLAUDE.md                     # Claude Code 引导文件；通过 @WORKFLOW.md 导入 WORKFLOW.md
 ├── AGENTS.md                     # Codex/agent 启动规则；以 WORKFLOW.md 为 source of truth
-├── GEMINI.md                     # Gemini 引导文件；指向 WORKFLOW.md
 ├── README.md                     # 英文 README
 ├── .gitattributes                # 换行符策略 (text=auto eol=lf；防止 OneDrive/Windows 同步导致的 CRLF 变更)
 ├── docs/                         # 参考指南
@@ -126,7 +125,7 @@ project/
 |---|---|---|
 | 获取 | `git clone` / "Use this template" | `uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@vX.Y.Z` |
 | 开始论文 | 在复制的文件夹中工作 | `manuwright init my-paper` |
-| 智能体 | Claude Code 用 `.claude/`，Codex/Gemini 用 `AGENTS.md`/`GEMINI.md` | `manuwright agents install`（Claude Code、Codex、Antigravity、opencode、Muse） |
+| 智能体 | Claude Code 用 `.claude/`，Codex/Antigravity 用 `AGENTS.md` | `manuwright agents install`（Claude Code、Codex、Antigravity、opencode、Muse） |
 | 更新 | `git pull`（clone）或替换公开引擎文件 | `manuwright update`；可选 `manuwright config set auto-update on`（仅 patch，不会让有效评审变为 stale） |
 
 两种方式使用相同的引擎与规则。详情：[docs/harness_guide.md](../../docs/harness_guide.md)，迁移：[docs/migration_guide.md](../../docs/migration_guide.md)，设计：[docs/distribution_plan.md](../../docs/distribution_plan.md)。
