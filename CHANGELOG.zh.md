@@ -1,5 +1,9 @@
 # 变更记录
 
+### v1.11.27 (261216)
+
+- 一行安装的 Windows 版已在实机上测试。README 和手册删去"尚未测试"，并注明 Windows 需在普通(非管理员)PowerShell 中运行。
+
 ### v1.11.26 (261212)
 
 - WORKFLOW.md 的 plan-first 规则改为附带理由、只写一次。Rule 7、8 原先把同一要求重复三四次（“반드시”“NEVER”“拒绝”），现在是一句带理由的话（看过结果后才选定的分析不能报告为预先计划；计划前写的文字大多要重写）。仅靠大写强调的“MUST FOLLOW”“MANDATORY”“3 rounds CRITICAL”“ALWAYS”改为普通措辞。引用诚信与门控规则以及 STOP 表未变。

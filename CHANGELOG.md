@@ -1,5 +1,9 @@
 # Changelog
 
+### v1.11.27 (261216)
+
+- The one-line Windows installer has been tested on a real PC: the READMEs and the manuals say so and tell Windows users to run it in a normal (not administrator) PowerShell, instead of "written but not yet tested".
+
 ### v1.11.26 (261212)
 
 - WORKFLOW.md states each plan-first rule once, with its reason: Rules 7 and 8 had the same requirement three or four times ("반드시", "NEVER", "refuse"), now one sentence saying why (an analysis chosen after seeing results cannot be reported as pre-planned; prose written before the plan is mostly rewritten). Capitals-only emphasis ("MUST FOLLOW", "MANDATORY", "3 rounds CRITICAL", "ALWAYS") became plain wording. The citation-integrity and gate rules and the STOP table are unchanged.

@@ -25,7 +25,7 @@ Screenshots are renders of the terminals' text captured during that run (the ses
 
 ```sh
 uv tool install manuwright
-# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.26
+# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.27
 manuwright agents install                       # plugins/skills for your agents; offers Obsidian
 manuwright init my-paper && cd my-paper
 manuwright target                              # this paper: target journal + Word style (menus)
@@ -45,23 +45,23 @@ manuwright build --project project.json
 
 ## 1. Install and check
 
-The easiest way, for a first-time user, is the one-line installer: it asks which AI you subscribe to (1 Claude, 2 ChatGPT, 3 Google Gemini; several allowed) and installs only those tools (Claude Code, Codex, Antigravity), then installs and connects the rest (uv, Node.js, ManuWright, VS Code + the matching extensions, Obsidian + RefWright with a new library vault) and opens a first paper folder in VS Code. Afterwards: in Obsidian click "Trust author and enable plugins" and keep Obsidian open; in VS Code trust the folder and sign in to each AI you chose (the Claude or Codex icon; for Antigravity, type `agy` in VS Code's terminal). Anything already installed is skipped, except that a Node.js older than 18 is left in place and a current one is added beside it, and a newer ManuWright is never downgraded. Windows is written but not yet tested on a real PC.
+The easiest way, for a first-time user, is the one-line installer: it asks which AI you subscribe to (1 Claude, 2 ChatGPT, 3 Google Gemini; several allowed) and installs only those tools (Claude Code, Codex, Antigravity), then installs and connects the rest (uv, Node.js, ManuWright, VS Code + the matching extensions, Obsidian + RefWright with a new library vault) and opens a first paper folder in VS Code. Afterwards: in Obsidian click "Trust author and enable plugins" and keep Obsidian open; in VS Code trust the folder and sign in to each AI you chose (the Claude or Codex icon; for Antigravity, type `agy` in VS Code's terminal). Anything already installed is skipped, except that a Node.js older than 18 is left in place and a current one is added beside it, and a newer ManuWright is never downgraded. On Windows, run it in a normal (not administrator) PowerShell; it has been tested on a real PC.
 
 ```sh
 # macOS: Terminal
-curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.26/install/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.27/install/install.sh | bash
 ```
 
 ```powershell
 # Windows: PowerShell (not as administrator)
-[Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.26/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
+[Net.ServicePointManager]::SecurityProtocol='Tls12'; iex ([Text.Encoding]::UTF8.GetString((iwr https://raw.githubusercontent.com/grotyx/Academic_writing_c_claudecode/v1.11.27/install/install.ps1 -UseBasicParsing).RawContentStream.ToArray()))
 ```
 
 Step by step instead:
 
 ```sh
 uv tool install manuwright
-# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.26
+# or: pip install manuwright  |  a pinned tag: uv tool install git+https://github.com/grotyx/Academic_writing_c_claudecode@v1.11.27
 manuwright doctor                  # python_supported, hooks.ok, warnings
 manuwright agents install --dry-run
 manuwright agents install          # Claude Code, Codex, Antigravity, opencode, Muse
